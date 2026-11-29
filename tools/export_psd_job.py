@@ -317,6 +317,76 @@ def safe_local_filename(name: str, max_bytes: int = 160) -> str:
     return f"{stem}{suffix}"
 
 
+def sanitize_ocr_filename(name: str) -> str:
+    """
+    Sanitizes filenames using the exact same rules as gdrive_ocr_job.sanitize_filename
+    (illegal chars : " < > | * ? \\r \\n \\ /, collapse underscores, max 150 UTF-8 bytes
+    preserving a 45-byte tail).
+    """
+    illegal_chars = set(':"<>|*?\r\n\\/')
+    cleaned = "".join("_" if c in illegal_chars else c for c in (name or ""))
+    cleaned = re.sub(r"_+", "_", cleaned).strip("_ ")
+    cleaned = cleaned or "chapter"
+
+    max_bytes = 150
+    if len(cleaned.encode("utf-8")) > max_bytes:
+        tail_budget = 45
+        tail = cleaned
+        while len(tail.encode("utf-8")) > tail_budget:
+            tail = tail[1:]
+        head = cleaned
+        head_budget = max_bytes - tail_budget - 1
+        while len(head.encode("utf-8")) > head_budget:
+            head = head[:-1]
+        cleaned = f"{head.rstrip('_ ')}_{tail.lstrip('_ ')}"
+    return cleaned
+
+
+def build_ocr_style_mtp_filename(
+    manga_name: str = "",
+    chapter_num: str = "",
+    folder_name: str = "",
+    folder_id: str = "",
+    fallback_stem: str = "",
+) -> str:
+    """
+    Builds the .mtp filename using the exact same naming convention as gdrive_ocr_job.py
+    based on manga_name and chapter_num, with fallbacks to folder_name, fallback_stem,
+    and folder_id.
+    """
+    manga_title = (manga_name or "").strip()
+    c_str = str(chapter_num or "").strip()
+    if c_str.endswith(".0"):
+        c_str = c_str[:-2]
+    if c_str.startswith("ตอนที่"):
+        chap_display = c_str
+    elif c_str.startswith("ตอน"):
+        chap_display = f"ตอนที่ {c_str[3:].strip()}"
+    elif c_str:
+        chap_display = f"ตอนที่ {c_str}"
+    else:
+        chap_display = ""
+
+    clean_folder_name = (folder_name or "").strip()
+    clean_fallback_stem = (fallback_stem or "").strip()
+    clean_folder_id = (folder_id or "").strip()
+
+    if manga_title and chap_display:
+        mtp_raw_name = f"(ชั่วคราว) {manga_title} {chap_display}"
+    elif manga_title:
+        mtp_raw_name = f"(ชั่วคราว) {manga_title}"
+    elif clean_folder_name:
+        mtp_raw_name = f"(ชั่วคราว) {clean_folder_name}"
+    elif clean_fallback_stem:
+        mtp_raw_name = f"(ชั่วคราว) {clean_fallback_stem}"
+    elif clean_folder_id:
+        mtp_raw_name = f"(ชั่วคราว) chapter_{clean_folder_id[:8]}"
+    else:
+        mtp_raw_name = "(ชั่วคราว) chapter"
+
+    return f"{sanitize_ocr_filename(mtp_raw_name)}.mtp"
+
+
 def download_images_from_gdrive(folder_url_or_id, output_dir, drive_service=None):
     """Downloads images & files from Google Drive folder with UTF-8 length safety."""
     out_path = Path(output_dir)
@@ -990,6 +1060,14 @@ def run_export_psd_pipeline(args):
     # 1. Initialize Google Drive Service
     drive_service = get_drive_service(args.google_access_token)
     mtp_only = getattr(args, "mtp_only", False)
+
+    folder_real_name = ""
+    if not manga_name and drive_service and folder_id:
+        try:
+            meta = drive_service.files().get(fileId=folder_id, fields="name").execute()
+            folder_real_name = (meta.get("name") or "").strip()
+        except Exception:
+            pass
 
     # 2. Load MangaToolPlus Project (.mtp) FIRST (download only .mtp from Drive before raw images)
     image_files = []
@@ -1730,14 +1808,18 @@ def run_export_psd_pipeline(args):
     if "originalOcrData" not in project_data:
         project_data["originalOcrData"] = source_ocr_data
 
-    # Determine output .mtp filename and save to psd_out_dir & work_dir
+    # Determine output .mtp filename using the exact same naming convention as gdrive_ocr_job.py
+    fallback_stem = ""
     if selected_mtp:
-        clean_stem = re.sub(r"_updated$", "", selected_mtp.stem, flags=re.IGNORECASE) or selected_mtp.stem
-        mtp_filename = safe_local_filename(f"{clean_stem}.mtp")
-        base_name = clean_stem
-    else:
-        mtp_filename = safe_local_filename(f"chapter_{chapter_num}.mtp" if chapter_num else "project.mtp")
-        base_name = Path(mtp_filename).stem
+        fallback_stem = re.sub(r"_updated$", "", selected_mtp.stem, flags=re.IGNORECASE) or selected_mtp.stem
+    mtp_filename = build_ocr_style_mtp_filename(
+        manga_name=manga_name,
+        chapter_num=chapter_num,
+        folder_name=folder_real_name,
+        folder_id=folder_id,
+        fallback_stem=fallback_stem,
+    )
+    base_name = Path(mtp_filename).stem
 
     out_mtp_path = psd_out_dir / mtp_filename
     with open(out_mtp_path, "w", encoding="utf-8") as f_out:
