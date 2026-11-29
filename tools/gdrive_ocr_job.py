@@ -149,33 +149,44 @@ def image_to_data_url(image_path: Path, quality=90):
     return data_url, w, h
 
 
+class _RapidOCRCompat:
+    """Drop-in RapidOCR wrapper (pad 32px + tilted +-15 deg retry) compatible with gdrive_ocr_job."""
+    def __init__(self):
+        from rapidocr_onnxruntime import RapidOCR
+        self._engine = RapidOCR(use_cls=False)
+
+    def _run_crop(self, img_np):
+        import cv2
+        if img_np is None or img_np.size == 0:
+            return []
+        ocr_in = cv2.copyMakeBorder(img_np, 32, 32, 32, 32, cv2.BORDER_REPLICATE)
+        res, _ = self._engine(ocr_in)
+        texts = [r[1].strip() for r in (res or []) if r[1].strip()]
+        if not texts:
+            ch, cw = ocr_in.shape[:2]
+            for angle in (15, -15):
+                M = cv2.getRotationMatrix2D((cw / 2.0, ch / 2.0), angle, 1.0)
+                rot = cv2.warpAffine(ocr_in, M, (cw, ch), borderMode=cv2.BORDER_REPLICATE)
+                r_rot, _ = self._engine(rot, box_thresh=0.2, text_score=0.2)
+                texts = [r[1].strip() for r in (r_rot or []) if r[1].strip()]
+                if texts:
+                    break
+        return texts
+
+    def ocr(self, img_np, cls=False):
+        texts = self._run_crop(img_np)
+        if not texts:
+            return [[]]
+        return [[[[[0, 0], [1, 0], [1, 1], [0, 1]], (t, 0.95)] for t in texts]]
+
+    def predict(self, img_np):
+        return [{"rec_texts": self._run_crop(img_np)}]
+
+
 def get_paddle_ocr_engine(lang="ch"):
-    """Initializes in-process PaddleOCR engine."""
-    from paddleocr import PaddleOCR
-    print(f"⚙️ Initializing PaddleOCR engine (lang='{lang}')...")
-    # For PaddleOCR 3.x / PaddleX: disable doc unwarping and doc orientation
-    # to avoid heavy downloads and unnecessary page-level warping on crops
-    init_kwargs = {
-        "lang": lang,
-        "use_doc_orientation_classify": False,
-        "use_doc_unwarping": False,
-        "use_textline_orientation": False,
-        "enable_mkldnn": False,
-    }
-    try:
-        ocr = PaddleOCR(**init_kwargs)
-    except (TypeError, ValueError):
-        try:
-            ocr = PaddleOCR(lang=lang, use_angle_cls=False, enable_mkldnn=False)
-        except Exception:
-            try:
-                ocr = PaddleOCR(lang=lang, enable_mkldnn=False)
-            except Exception:
-                ocr = PaddleOCR(lang=lang)
-    except Exception as e:
-        print(f"⚠️ Fallback init PaddleOCR: {e}")
-        ocr = PaddleOCR(lang=lang)
-    return ocr
+    """Initializes local RapidOCR (ONNX, use_cls=False, pad=32px + tilted retry)."""
+    print(f"⚙️ Initializing RapidOCR engine (lang='{lang}', pad=32px)...")
+    return _RapidOCRCompat()
 
 
 def box_iou(b1, b2):
@@ -206,47 +217,110 @@ def filter_overlapping_boxes(boxes, iou_thresh=0.4):
     return kept
 
 
+_KOHARU_SESS = None
+_YOLO_BEST_MODEL = None
+
+
 def detect_text_boxes_yolo(img_path, model_path, tile_height=2000):
     """
-    Detects text boxes using YOLO best.pt model.
-    Supports vertical tiling for ultra-long webtoon images.
+    Ensemble text detector: koharu-768px (ONNX, class=text) + models/best.pt (YOLO, conf>=0.50),
+    1:1 square sliding window (step=60%), expand +-8px & merge overlap.
     """
-    from PIL import Image
+    global _KOHARU_SESS, _YOLO_BEST_MODEL
+    import cv2
     import numpy as np
-    from ultralytics import YOLO
+    from PIL import Image
 
-    model = YOLO(model_path)
     with Image.open(img_path) as pil_img:
         img_w, img_h = pil_img.size
-        img_np = np.array(pil_img.convert("RGB"))
+        img_rgb = np.array(pil_img.convert("RGB"))
 
-    boxes = []
-    # If image is long vertical strip, tile vertically to maintain high resolution
-    if img_h > tile_height:
-        y1 = 0
-        step = tile_height - 200  # 200px overlap
-        while y1 < img_h:
-            y2 = min(img_h, y1 + tile_height)
-            tile = img_np[y1:y2, :]
-            results = model.predict(tile, verbose=False, conf=0.2, iou=0.4)
-            for r in results:
-                for b in r.boxes:
-                    coords = b.xyxy[0].cpu().numpy().tolist()
-                    bx1, by1, bx2, by2 = coords
-                    boxes.append([int(bx1), int(by1 + y1), int(bx2), int(by2 + y1)])
-            if y2 >= img_h:
-                break
-            y1 += step
-    else:
-        results = model.predict(img_np, verbose=False, conf=0.2, iou=0.4)
-        for r in results:
-            for b in r.boxes:
-                coords = b.xyxy[0].cpu().numpy().tolist()
-                bx1, by1, bx2, by2 = coords
-                boxes.append([int(bx1), int(by1), int(bx2), int(by2)])
+    win = max(768, img_w)
+    step = max(256, int(win * 0.6))
+    y_starts = list(range(0, max(1, img_h - win + 1), step))
+    if not y_starts or y_starts[-1] + win < img_h:
+        y_starts.append(max(0, img_h - win))
 
-    boxes = filter_overlapping_boxes(boxes, iou_thresh=0.4)
-    return boxes, img_w, img_h, img_np
+    raw_boxes = []
+
+    # 1. Koharu-768px ONNX (text class == 0)
+    koharu_path = Path(model_path).parent / "koharu-768px" / "model.onnx"
+    if koharu_path.exists():
+        try:
+            import onnxruntime as ort
+            if _KOHARU_SESS is None:
+                so = ort.SessionOptions()
+                so.enable_cpu_mem_arena = False
+                so.enable_mem_pattern = False
+                _KOHARU_SESS = ort.InferenceSession(str(koharu_path), sess_options=so, providers=["CPUExecutionProvider"])
+            inp_name = _KOHARU_SESS.get_inputs()[0].name
+            mean = np.array([0.485, 0.456, 0.406], dtype=np.float32)
+            std = np.array([0.229, 0.224, 0.225], dtype=np.float32)
+            for y0 in y_starts:
+                y1 = min(img_h, y0 + win)
+                sl = img_rgb[y0:y1, :]
+                sh, sw = sl.shape[:2]
+                inp = ((cv2.resize(sl, (768, 768)).astype(np.float32) / 255.0 - mean) / std).transpose(2, 0, 1)[None]
+                dets, logits = _KOHARU_SESS.run(None, {inp_name: inp})
+                probs = 1.0 / (1.0 + np.exp(-np.clip(logits[0], -50.0, 50.0)))
+                keep = (probs.max(axis=-1) > 0.30) & (probs.argmax(axis=-1) == 0)
+                for cx, cy, bw, bh in dets[0][keep]:
+                    x1 = max(0, int((cx - bw / 2) * sw))
+                    y1_b = max(0, int((cy - bh / 2) * sh)) + y0
+                    x2 = min(sw, int((cx + bw / 2) * sw))
+                    y2_b = min(sh, int((cy + bh / 2) * sh)) + y0
+                    if (x2 - x1) >= 8 and (y2_b - y1_b) >= 8:
+                        raw_boxes.append([x1, y1_b, x2, y2_b])
+        except Exception as ke:
+            print(f"⚠️ koharu-768px failed: {ke}")
+
+    # 2. YOLO best.pt (conf >= 0.50)
+    if model_path and Path(model_path).exists():
+        try:
+            from ultralytics import YOLO
+            if _YOLO_BEST_MODEL is None:
+                _YOLO_BEST_MODEL = YOLO(str(model_path))
+            for y0 in y_starts:
+                y1 = min(img_h, y0 + win)
+                tile = img_rgb[y0:y1, :]
+                results = _YOLO_BEST_MODEL.predict(tile, verbose=False, conf=0.50, iou=0.4)
+                for r in results:
+                    for b in r.boxes:
+                        bx1, by1, bx2, by2 = b.xyxy[0].cpu().numpy().tolist()
+                        raw_boxes.append([int(bx1), int(by1 + y0), int(bx2), int(by2 + y0)])
+        except Exception as ye:
+            print(f"⚠️ best.pt failed: {ye}")
+
+    # 3. Expand +-8px & iteratively merge overlapping boxes
+    pad = 8
+    exp_boxes = [
+        [max(0, b[0] - pad), max(0, b[1] - pad), min(img_w, b[2] + pad), min(img_h, b[3] + pad)]
+        for b in raw_boxes
+    ]
+    merged = True
+    while merged:
+        merged = False
+        next_boxes = []
+        used = [False] * len(exp_boxes)
+        for i in range(len(exp_boxes)):
+            if used[i]:
+                continue
+            ax1, ay1, ax2, ay2 = exp_boxes[i]
+            used[i] = True
+            for j in range(i + 1, len(exp_boxes)):
+                if used[j]:
+                    continue
+                bx1, by1, bx2, by2 = exp_boxes[j]
+                if min(ax2, bx2) > max(ax1, bx1) and min(ay2, by2) > max(ay1, by1):
+                    ax1, ay1 = min(ax1, bx1), min(ay1, by1)
+                    ax2, ay2 = max(ax2, bx2), max(ay2, by2)
+                    used[j] = True
+                    merged = True
+            next_boxes.append([ax1, ay1, ax2, ay2])
+        exp_boxes = next_boxes
+
+    exp_boxes.sort(key=lambda b: (b[1], b[0]))
+    return exp_boxes, img_w, img_h, img_rgb
 
 
 def extract_text_from_paddle(res, lang="ch"):

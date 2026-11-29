@@ -1,0 +1,8 @@
+{ 
+  "width":768,
+  "height":768,
+  "model":"model.onnx",
+  "rfdetr_seg":true,
+  "class_names_to_use":["text"],
+  "class_names_to_use_for_panel":["panel"]
+}

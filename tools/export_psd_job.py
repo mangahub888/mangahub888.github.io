@@ -1381,7 +1381,7 @@ def run_export_psd_pipeline(args):
 
                     if ocr_c == doc_c:
                         score = 1.0
-                    elif ocr_c in doc_c or doc_c in ocr_c:
+                    elif (ocr_c in doc_c or doc_c in ocr_c) and (min(len(ocr_c), len(doc_c)) >= 3 or (min(len(ocr_c), len(doc_c)) >= 2 and min(len(ocr_c), len(doc_c)) / max(len(ocr_c), len(doc_c)) >= 0.35)):
                         ratio = min(len(ocr_c), len(doc_c)) / max(len(ocr_c), len(doc_c))
                         score = 0.85 + ratio * 0.14
                     else:
@@ -1427,7 +1427,7 @@ def run_export_psd_pipeline(args):
 
             if matched_doc_entry:
                 c_num = matched_doc_entry["num"]
-                thai_trans = matched_doc_entry["thai_str"]
+                thai_trans = (matched_doc_entry["thai_str"] or "").replace("【", "[").replace("】", "]")
                 if not l.get("id"):
                     l["id"] = f"ocr_layer_{Path(fname).stem}_{c_num}"
                 if not l.get("type"):
@@ -1485,9 +1485,21 @@ def run_export_psd_pipeline(args):
                 else:
                     continue
 
-                # Dilate mask for smooth edge blending
-                kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
-                patch_mask = cv2.dilate(patch_mask, kernel)
+                # Build CV text stroke mask inside box (expand=30) before big-lama.pt
+                try:
+                    gray_p = cv2.cvtColor(patch_crop, cv2.COLOR_BGR2GRAY)
+                    bg_med = float(np.median(gray_p))
+                    diff_p = np.abs(gray_p.astype(np.float32) - bg_med)
+                    stroke_m = ((diff_p > 28) & (patch_mask > 0)).astype(np.uint8) * 255
+                    if cv2.countNonZero(stroke_m) > 15:
+                        k_txt = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (31, 31))
+                        patch_mask = cv2.dilate(stroke_m, k_txt)
+                    else:
+                        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+                        patch_mask = cv2.dilate(patch_mask, kernel)
+                except Exception:
+                    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+                    patch_mask = cv2.dilate(patch_mask, kernel)
 
                 # Inpaint bubble
                 try:
@@ -1527,6 +1539,23 @@ def run_export_psd_pipeline(args):
                     l["inpaintModel"] = None
                     l["patchRect"] = [min_x, min_y, max_x, max_y]
                     l["inpaintVisible"] = True
+                    try:
+                        g_clean = cv2.cvtColor(cleaned_patch, cv2.COLOR_BGR2GRAY)
+                        bm, bs = float(g_clean.mean()), float(g_clean.std())
+                        if bm >= 235 and bs < 18:
+                            bc = "white"
+                        elif bm >= 180 and bs < 28:
+                            bc = "off_white"
+                        elif bm <= 70 and bs < 28:
+                            bc = "black"
+                        else:
+                            bc = "gradient"
+                        is_dk = (bc == "black") or (bc == "gradient" and bm < 140)
+                        l["_fillColor"] = "#FFFFFF" if is_dk else "#0F0F0F"
+                        l["_strokeColor"] = "#0F0F0F" if is_dk else "#FFFFFF"
+                        l["_strokeWidth"] = 3 if bc == "gradient" else 0
+                    except Exception:
+                        pass
                 except Exception as inp_err:
                     print(f"   ⚠️ Inpaint error #{num}: {inp_err}")
 
@@ -1631,7 +1660,7 @@ def run_export_psd_pipeline(args):
                 "fontFamily": font_family,
                 "weight": "bold",
                 "style": "normal",
-                "color": "#000000",
+                "color": l.get("_fillColor", "#0F0F0F"),
                 "rot": 0,
                 "align": "center",
                 "textAlign": "center",
@@ -1640,8 +1669,8 @@ def run_export_psd_pipeline(args):
                 "opacity": 1,
                 "visible": True,
                 "selected": False,
-                "strokeWidth": 3,
-                "strokeColor": "#FFFFFF",
+                "strokeWidth": l.get("_strokeWidth", 0),
+                "strokeColor": l.get("_strokeColor", "#FFFFFF"),
                 "strokePosition": "outside",
                 "strokeOpacity": 1,
                 "blendMode": "source-over",
