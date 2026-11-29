@@ -184,8 +184,14 @@ function doGet(e) {
       return createJsonResponse({ status: 'error', message: 'รหัสผ่านไม่ถูกต้อง (Unauthorized)' });
     }
 
+    if (action === 'GET_DATA_VERSION') {
+      const dvq = getDataVersion_();
+      return createJsonResponse({ status: 'success', version: dvq.version, updatedAt: dvq.updatedAt, actor: dvq.actor, action: dvq.action });
+    }
+
     if (action === 'GET_DASHBOARD_DATA') {
-      return createJsonResponse({ status: 'success', data: getDashboardData(params.forceRefresh === 'true') });
+      const dvBefore = getDataVersion_();
+      return createJsonResponse({ status: 'success', data: getDashboardData(params.forceRefresh === 'true'), dataVersion: dvBefore });
     }
 
     return createJsonResponse({ status: 'error', message: 'Unknown GET action: ' + action });
@@ -198,6 +204,8 @@ function doGet(e) {
  * POST Handler (Handles both Frontend JSON API and Telegram Webhook)
  */
 function doPost(e) {
+  let result;
+  let auditCtx = null;
   try {
     if (!e || !e.postData || !e.postData.contents) {
       return createJsonResponse({ status: 'error', message: 'Empty request body' });
@@ -249,9 +257,25 @@ function doPost(e) {
       });
     }
 
-    let result;
+    // Cheap data-version probe (Script Properties only, no sheet reads)
+    if (action === 'GET_DATA_VERSION') {
+      const dvq = getDataVersion_();
+      return createJsonResponse({ status: 'success', version: dvq.version, updatedAt: dvq.updatedAt, actor: dvq.actor, action: dvq.action, data: dvq });
+    }
+
+    // Read version BEFORE touching sheets so clients know which version their data matches
+    let dataVersion = getDataVersion_();
+
+    // Audited write actions: snapshot sheets for audit diff
+    if (AUDITED_ACTIONS_[action]) {
+      auditCtx = beginAuditedWrite_(action, payload);
+    }
 
     switch (action) {
+      case 'GET_AUDIT_LOGS': {
+        const logs = getAuditLogs_(payload);
+        return createJsonResponse({ status: 'success', logs: logs, data: { logs: logs } });
+      }
       // --- INIT / DASHBOARD ---
       case 'INIT_SHEETS':
         result = initializeAllSheets();
@@ -706,17 +730,32 @@ function doPost(e) {
         return createJsonResponse({ status: 'error', message: 'Unknown action: ' + action });
     }
 
+    if (auditCtx) {
+      const ctx = auditCtx;
+      auditCtx = null;
+      result = finishAuditedWrite_(ctx, payload, result);
+      if (ctx.dataVersion) dataVersion = ctx.dataVersion;
+    } else if (isDataWriteAction_(action) && !(result && result.error)) {
+      // Non-audited write: bump after flush
+      dataVersion = bumpDataVersion_(action, auditActor_(payload));
+    }
+
     if (result && result.error) {
-      return createJsonResponse({ status: result.status || 'error', message: result.error, data: result });
+      return createJsonResponse({ status: result.status || 'error', message: result.error, data: result, dataVersion: dataVersion });
     }
 
     if (result && result.status && result.data !== undefined) {
-      return createJsonResponse(result);
+      return createJsonResponse(Object.assign({}, result, { dataVersion: dataVersion }));
     }
 
-    return createJsonResponse({ status: 'success', data: result });
+    return createJsonResponse({ status: 'success', data: result, dataVersion: dataVersion });
   } catch (err) {
     console.error('Error in doPost:', err);
+    if (auditCtx) {
+      const ctx = auditCtx;
+      auditCtx = null;
+      try { finishAuditedWrite_(ctx, {}, { error: err.toString() }); } catch (ae) { console.error(ae); }
+    }
     return createJsonResponse({ status: 'error', message: err.toString() });
   }
 }
@@ -1174,9 +1213,7 @@ function getNextId() {
  * CREATE: บันทึกข้อมูลใหม่
  */
 function addManga(manga) {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet();
     let headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => h.toString().toLowerCase().trim());
     
@@ -1262,14 +1299,11 @@ function addManga(manga) {
   } catch (err) {
     return { error: 'Add Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
 function addTeamMember(member) {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(TEAM_SHEET_NAME);
     const id = 'T' + new Date().getTime();
     sheet.appendRow([id, member.name, member.role, member.status || 'Active']);
@@ -1278,14 +1312,11 @@ function addTeamMember(member) {
   } catch (err) {
     return { error: 'Add Member Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
 function deleteTeamMember(id) {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(TEAM_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
     for (let i = 1; i < data.length; i++) {
@@ -1299,14 +1330,11 @@ function deleteTeamMember(id) {
   } catch (err) {
     return { error: 'Delete Member Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
 function updateTeamMember(id, updatedMember) {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(TEAM_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
     const headers = data[0].map(h => h.toString().toLowerCase().trim());
@@ -1328,7 +1356,6 @@ function updateTeamMember(id, updatedMember) {
   } catch (err) {
     return { error: 'Update Member Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -1336,9 +1363,7 @@ function updateTeamMember(id, updatedMember) {
  * UPDATE: แก้ไขข้อมูลมังงะ
  */
 function updateManga(id, updatedManga) {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet();
     let data = sheet.getDataRange().getValues();
     let headers = data[0].map(h => h.toString().toLowerCase().trim());
@@ -1433,7 +1458,6 @@ function updateManga(id, updatedManga) {
   } catch (err) {
     return { error: 'Update Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -1445,9 +1469,7 @@ function updateManga(id, updatedManga) {
  * BATCH UPDATE: อัปเดตลิงก์ Google Docs รวมงานแปลสำหรับหลายมังงะพร้อมกัน
  */
 function batchUpdateMangaDocLinks(docLinksMap) {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet();
     ensureSheetHeaders(sheet, SHEET_NAME);
     const data = sheet.getDataRange().getValues();
@@ -1480,7 +1502,6 @@ function batchUpdateMangaDocLinks(docLinksMap) {
   } catch (err) {
     return { error: 'Batch Update Manga Doc Links Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -1488,9 +1509,7 @@ function batchUpdateMangaDocLinks(docLinksMap) {
  * BATCH UPDATE: อัปเดตแพลตฟอร์มสำหรับหลายมังงะพร้อมกัน
  */
 function batchUpdateMangaPlatforms(platformsMap, defaultPlatforms) {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet();
     ensureSheetHeaders(sheet, SHEET_NAME);
     const data = sheet.getDataRange().getValues();
@@ -1540,7 +1559,6 @@ function batchUpdateMangaPlatforms(platformsMap, defaultPlatforms) {
   } catch (err) {
     return { error: 'Batch Update Manga Platforms Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -1548,9 +1566,7 @@ function batchUpdateMangaPlatforms(platformsMap, defaultPlatforms) {
  * BATCH UPDATE: อัปเดตลิงก์แพลตฟอร์ม (ReadRealmURL, KairewURL, ChaplyURL) สำหรับหลายมังงะพร้อมกัน
  */
 function batchUpdateMangaPlatformUrls(urlsMap) {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet();
     ensureSheetHeaders(sheet, SHEET_NAME);
     const data = sheet.getDataRange().getValues();
@@ -1610,14 +1626,11 @@ function batchUpdateMangaPlatformUrls(urlsMap) {
   } catch (err) {
     return { error: 'Batch Update Manga Platform URLs Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
 function deleteManga(id) {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet();
     const data = sheet.getDataRange().getValues();
     
@@ -1640,7 +1653,6 @@ function deleteManga(id) {
   } catch (err) {
     return { error: 'Delete Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -1771,9 +1783,7 @@ function isDoneStatusValue_(val) {
 }
 
 function addQueue(queueData) {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(QUEUE_SHEET_NAME);
     const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => h.toString().toLowerCase().trim());
     
@@ -1879,14 +1889,11 @@ function addQueue(queueData) {
   } catch (err) {
     return { error: 'Add Queue Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
 function updateQueueStep(queueId, step, status, assignee, link, note, typesetType) {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(QUEUE_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
     const headers = data[0].map(h => h.toString().toLowerCase().trim());
@@ -2075,14 +2082,11 @@ function updateQueueStep(queueId, step, status, assignee, link, note, typesetTyp
   } catch (err) {
     return { error: 'Update Step Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
 function bulkUpdateQueueStep(queueIds, step, status, assignee) {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     if (!queueIds || !Array.isArray(queueIds) || queueIds.length === 0) {
       return { error: 'กรุณาเลือกรายการคิวงานที่ต้องการอัปเดต' };
     }
@@ -2297,7 +2301,6 @@ function bulkUpdateQueueStep(queueIds, step, status, assignee) {
     console.error('bulkUpdateQueueStep error:', err);
     return { error: 'Bulk Update Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -2372,9 +2375,7 @@ function syncMangaStatus(mangaId, chapter) {
 }
 
 function deleteQueueItem(id) {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(QUEUE_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
     const headers = data.length > 0 ? data[0].map(h => h.toString().toLowerCase().trim()) : [];
@@ -2420,7 +2421,6 @@ function deleteQueueItem(id) {
   } catch (err) {
     return { error: err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -2460,9 +2460,7 @@ function extractLinkForStep(allLinks, stepKey) {
 }
 
 function updateFullQueueItem(queueId, updateData) {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(QUEUE_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
     const headers = data[0].map(h => h.toString().toLowerCase().trim());
@@ -2624,7 +2622,6 @@ function updateFullQueueItem(queueId, updateData) {
   } catch (e) {
     return { error: 'Update Failed: ' + e.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -2720,9 +2717,7 @@ function createAutoQueueTrigger() {
 }
 
 function movePendingQueueToCurrentMonth() {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(QUEUE_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
     const headers = data[0].map(h => h.toString().toLowerCase().trim());
@@ -2765,7 +2760,6 @@ function movePendingQueueToCurrentMonth() {
     console.error('Move Pending Error:', err);
     return "เกิดข้อผิดพลาด: " + err.toString();
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -2790,9 +2784,7 @@ function getBudgetPayees() {
 }
 
 function addBudgetPayee(payee) {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(BUDGET_PAYEE_SHEET_NAME);
     const id = 'P' + new Date().getTime();
     sheet.appendRow([id, payee.name, payee.taxid, payee.bankaccount || '', payee.bankname || '', payee.note || '']);
@@ -2801,14 +2793,11 @@ function addBudgetPayee(payee) {
   } catch (err) {
     return { error: 'Add Payee Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
 function updateBudgetPayee(id, updated) {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(BUDGET_PAYEE_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
     const headers = data[0].map(h => h.toString().toLowerCase().trim());
@@ -2832,14 +2821,11 @@ function updateBudgetPayee(id, updated) {
   } catch (err) {
     return { error: 'Update Payee Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
 function deleteBudgetPayee(id) {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(BUDGET_PAYEE_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
     for (let i = 1; i < data.length; i++) {
@@ -2853,7 +2839,6 @@ function deleteBudgetPayee(id) {
   } catch (err) {
     return { error: 'Delete Payee Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -2863,9 +2848,7 @@ function getBudgetTransactions() {
 }
 
 function addBudgetTransaction(trans) {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(BUDGET_TRANSACTION_SHEET_NAME);
     const id = 'TR' + new Date().getTime();
     const date = trans.date ? new Date(trans.date) : new Date();
@@ -2884,14 +2867,11 @@ function addBudgetTransaction(trans) {
   } catch (err) {
     return { error: 'Add Transaction Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
 function updateBudgetTransaction(id, trans) {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(BUDGET_TRANSACTION_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
     if (data.length <= 1) return { error: 'No data' };
@@ -2924,14 +2904,11 @@ function updateBudgetTransaction(id, trans) {
   } catch (err) {
     return { error: 'Update Transaction Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
 function deleteBudgetTransaction(id) {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(BUDGET_TRANSACTION_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
     for (let i = 1; i < data.length; i++) {
@@ -2945,7 +2922,6 @@ function deleteBudgetTransaction(id) {
   } catch (err) {
     return { error: 'Delete Transaction Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -3010,9 +2986,7 @@ function syncPaidClaimsToBudget(payload) {
   }
 
   const targetIds = new Set(payload.claimIds.map(id => String(id).trim().toLowerCase()));
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(BUDGET_TRANSACTION_SHEET_NAME);
     const claims = getPayoutClaims();
     const transactions = getBudgetTransactions();
@@ -3092,7 +3066,6 @@ function syncPaidClaimsToBudget(payload) {
     console.error('syncPaidClaimsToBudget error:', err);
     return { error: 'Sync Paid Claims Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -3258,9 +3231,7 @@ function addMangaSale(sale) {
   if (!mId || mId === '0' || mId.toLowerCase() === 'undefined' || mId.toLowerCase() === 'null') {
     return { error: 'ไม่สามารถเพิ่มรายการได้: ขาดข้อมูล mangaid' };
   }
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(MANGA_SALES_SHEET_NAME);
     const lastCol = sheet.getLastColumn();
     if (lastCol === 0) throw new Error("MangaSales sheet headers missing.");
@@ -3292,14 +3263,11 @@ function addMangaSale(sale) {
     console.error('addMangaSale Error:', err);
     return { error: 'Add Sale Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
 function bulkAddMangaSales(salesArray) {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(60000);
     const sheet = getSheet(MANGA_SALES_SHEET_NAME);
     const lastCol = sheet.getLastColumn();
     const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => h.toString().toLowerCase().trim());
@@ -3359,14 +3327,11 @@ function bulkAddMangaSales(salesArray) {
     console.error('bulkAddMangaSales Error:', err);
     return { error: 'Bulk Add Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
 function deleteMangaSale(index) {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(MANGA_SALES_SHEET_NAME);
     sheet.deleteRow(Number(index) + 2);
     invalidateCache('manga_sales');
@@ -3374,14 +3339,11 @@ function deleteMangaSale(index) {
   } catch (err) {
     return { error: 'Delete Sale Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
 function clearMangaSales() {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(MANGA_SALES_SHEET_NAME);
     const lastRow = sheet.getLastRow();
     const lastCol = sheet.getLastColumn();
@@ -3394,7 +3356,6 @@ function clearMangaSales() {
     console.error('clearMangaSales Error:', err);
     return { error: 'Clear MangaSales Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -3414,9 +3375,7 @@ function clearGrowthSheet(sheetName) {
 }
 
 function clearAllPlatformSheets() {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     clearGrowthSheet(MANGA_SALES_SHEET_NAME);
     clearGrowthSheet(READREALM_GROWTH_SHEET_NAME);
     clearGrowthSheet(KAIREW_GROWTH_SHEET_NAME);
@@ -3435,7 +3394,6 @@ function clearAllPlatformSheets() {
     console.error('clearAllPlatformSheets Error:', err);
     return { error: err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -3449,9 +3407,7 @@ function clearAllPlatformSheets() {
  * และอัปเดตเข้าสู่ชีต MangaSales พร้อมจัดเรียงกำไรสูงสุดไว้บน ขาดทุนไว้ล่าง
  */
 function calculateAndSyncMonthlyMangaSales(targetMonth) {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(60000);
 
     // 1. จัดการ Format ของเดือนเป้าหมาย (เช่น "2026-10", "2026-11")
     let customMonthlySalesMap = null;
@@ -4005,7 +3961,6 @@ function calculateAndSyncMonthlyMangaSales(targetMonth) {
     console.error('calculateAndSyncMonthlyMangaSales error:', err);
     return { error: 'คำนวณและกระทบยอดรายเดือนล้มเหลว: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -4924,9 +4879,7 @@ function scrapeRawUrl(url, pattern, scanGroup) {
 }
 
 function addRawTracker(item) {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(RAW_TRACKER_SHEET_NAME);
     const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => h.toString().toLowerCase().trim());
 
@@ -4991,14 +4944,11 @@ function addRawTracker(item) {
   } catch (err) {
     return { error: 'Add Tracker Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
 function updateRawTracker(trackerId, updateData) {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(RAW_TRACKER_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
     const headers = data[0].map(h => h.toString().toLowerCase().trim());
@@ -5047,14 +4997,11 @@ function updateRawTracker(trackerId, updateData) {
   } catch (err) {
     return { error: 'Update Tracker Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
 function deleteRawTracker(trackerId) {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(RAW_TRACKER_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
     const idCol = data[0].map(h => h.toString().toLowerCase().trim()).indexOf('trackerid');
@@ -5069,7 +5016,6 @@ function deleteRawTracker(trackerId) {
   } catch (err) {
     return { error: 'Delete Tracker Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -8787,9 +8733,7 @@ function submitPayoutClaim(payload) {
   if (!payload || !payload.staffName) {
     return { error: 'กรุณาระบุชื่อพนักงานที่ขอเบิก' };
   }
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(PAYOUT_CLAIMS_SHEET_NAME);
     const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => h.toString().toLowerCase().trim());
     
@@ -8835,15 +8779,12 @@ function submitPayoutClaim(payload) {
     console.error('submitPayoutClaim error:', err);
     return { error: err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
 function updatePayoutClaimStatus(claimId, status, note) {
   if (!claimId || !status) return { error: 'ข้อมูลไม่ครบถ้วน' };
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(PAYOUT_CLAIMS_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
     if (data.length <= 1) return { error: 'ไม่พบข้อมูลใบขอเบิก' };
@@ -8912,15 +8853,12 @@ function updatePayoutClaimStatus(claimId, status, note) {
     console.error('updatePayoutClaimStatus error:', err);
     return { error: err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
 function updatePayoutClaim(claimId, updateData) {
   if (!claimId || !updateData) return { error: 'ข้อมูลไม่ครบถ้วน' };
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(PAYOUT_CLAIMS_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
     if (data.length <= 1) return { error: 'ไม่พบข้อมูลใบขอเบิก' };
@@ -8959,7 +8897,6 @@ function updatePayoutClaim(claimId, updateData) {
     console.error('updatePayoutClaim error:', err);
     return { error: err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -9339,9 +9276,7 @@ function triggerExportPsdWorkflow(params) {
 
 function runExportPsdBatchJob(payload) {
   payload = payload || {};
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(15000);
     const maxBatch = Number(payload.maxBatch || 2);
     const respectActiveLock = Boolean(payload.respectActiveLock);
     const forceRun = Boolean(payload.force);
@@ -9525,15 +9460,12 @@ function runExportPsdBatchJob(payload) {
     console.error('runExportPsdBatchJob error:', err);
     return { success: false, error: err.toString() };
   } finally {
-    try { lock.releaseLock(); } catch (e) {}
   }
 }
 
 function completeExportPsd(payload) {
   payload = payload || {};
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(QUEUE_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
     if (data.length <= 1) return { error: 'No queue data' };
@@ -9633,7 +9565,6 @@ function completeExportPsd(payload) {
       // Auto-Chaining: เมื่อ Export PSD ตอนนี้เสร็จสมบูรณ์ สั่งรันตอนถัดไปที่แปลเสร็จและรอคิวอยู่ทันที
       if (!payload.skipChain) {
         try {
-           lock.releaseLock();
         } catch (e) {}
         try {
           triggerNextPendingExportPsd();
@@ -9648,7 +9579,6 @@ function completeExportPsd(payload) {
     console.error('completeExportPsd error:', err);
     return { success: false, error: err.toString() };
   } finally {
-    try { lock.releaseLock(); } catch (e) {}
   }
 }
 
@@ -9669,9 +9599,7 @@ function triggerNextPendingExportPsd() {
  * เพื่อซิงค์สถานะ psdstatus เป็น 'เสร็จแล้ว' อัตโนมัติ
  */
 function syncPsdStatusFromDrive() {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(45000);
     const sheet = getSheet(QUEUE_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
     if (data.length <= 1) return { success: true, updatedCount: 0, updated: [] };
@@ -9807,7 +9735,6 @@ function syncPsdStatusFromDrive() {
     console.error('syncPsdStatusFromDrive error:', err);
     return { success: false, error: err.toString() };
   } finally {
-    try { lock.releaseLock(); } catch (e) {}
   }
 }
 
@@ -9872,9 +9799,7 @@ function scheduledMangaOcr6HourJob() {
   }
 
   let psdScheduleResult = null;
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(15000);
     const queue = getWorkQueue(true);
     const mangaList = getMangaList();
 
@@ -9981,7 +9906,6 @@ function scheduledMangaOcr6HourJob() {
       }
     }
 
-    try { lock.releaseLock(); } catch (e) {}
 
     // 2. ตรวจสอบและสั่งรันคิวงานที่แปลเสร็จแล้วและรอ Export PSD ต่อเนื่องในรอบเดียวกัน
     try {
@@ -10008,7 +9932,6 @@ function scheduledMangaOcr6HourJob() {
     console.error('scheduledMangaOcr6HourJob error:', err);
     return { error: err.toString() };
   } finally {
-    try { lock.releaseLock(); } catch (e) {}
   }
 }
 
@@ -10160,9 +10083,7 @@ function getMangaOcrStatus() {
 
 function saveReadRealmGrowthData(payload) {
   if (!payload) return { error: 'No payload provided' };
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const comics = payload.comics || [];
     const recordedAt = payload.pipeline_recorded_at || new Date().toISOString();
     const dateRef = payload.date_reference || recordedAt.substring(0, 10);
@@ -10288,7 +10209,6 @@ function saveReadRealmGrowthData(payload) {
   } catch (err) {
     return { error: 'Save ReadRealm Growth Data Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -10388,9 +10308,7 @@ function getReadRealmGrowthData() {
 
 function saveKairewGrowthData(payload) {
   if (!payload) return { error: 'No payload provided' };
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const comics = payload.comics || [];
     const recordedAt = payload.pipeline_recorded_at || new Date().toISOString();
     const dateRef = payload.date_reference || recordedAt.substring(0, 10);
@@ -10502,7 +10420,6 @@ function saveKairewGrowthData(payload) {
   } catch (err) {
     return { error: 'Save Kairew Growth Data Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -10597,9 +10514,7 @@ function getKairewGrowthData() {
 
 function saveChaplyGrowthData(payload) {
   if (!payload) return { error: 'No payload provided' };
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const comics = payload.comics || [];
     const recordedAt = payload.pipeline_recorded_at || new Date().toISOString();
     const dateRef = payload.date_reference || recordedAt.substring(0, 10);
@@ -10709,7 +10624,6 @@ function saveChaplyGrowthData(payload) {
   } catch (err) {
     return { error: 'Save Chaply Growth Data Failed: ' + err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -10880,9 +10794,7 @@ function deleteProjectIdeasTrigger() {
  */
 function saveProjectIdeasData(payload) {
   if (!payload) return { error: 'No payload provided' };
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     let allItems = [];
     if (Array.isArray(payload.items) && payload.items.length > 0) {
       allItems = payload.items;
@@ -10966,7 +10878,6 @@ function saveProjectIdeasData(payload) {
     console.error('saveProjectIdeasData error:', err);
     return { error: err.toString() };
   } finally {
-    try { lock.releaseLock(); } catch (e) {}
   }
 }
 
@@ -11017,9 +10928,7 @@ function getProjectIdeasTriggerStatus() {
  * อัปเดตคิวงานทั้งหมดที่มีชื่อ kikkuk/kikuk ดึงคำเสร็จแล้ว ในช่องดึงคำออโต้ (OcrStatus) ให้เป็น 'skip'
  */
 function batchSetKikkukDoneOcrToSkip() {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(QUEUE_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
     if (data.length <= 1) return { count: 0, message: 'No data' };
@@ -11063,7 +10972,6 @@ function batchSetKikkukDoneOcrToSkip() {
     console.error('batchSetKikkukDoneOcrToSkip error:', err);
     return { error: err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -11071,9 +10979,7 @@ function batchSetKikkukDoneOcrToSkip() {
  * อัปเดตคิวงานทั้งหมดที่ขั้นตอน 3. QC ดึงคำ (ExtractStatus) ของ Kikkuk ยังไม่ได้เริ่มดำเนินการ ('รอเริ่ม' หรือว่าง) ให้เป็น 'skip'
  */
 function batchSetKikkukPendingExtractToSkip() {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(QUEUE_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
     if (data.length <= 1) return { count: 0, message: 'No data' };
@@ -11110,7 +11016,6 @@ function batchSetKikkukPendingExtractToSkip() {
     console.error('batchSetKikkukPendingExtractToSkip error:', err);
     return { error: err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -11119,9 +11024,7 @@ function batchSetKikkukPendingExtractToSkip() {
  * อัปเดตคิวงานทั้งหมดที่มีคนแปลชื่อ 'pratchaya' ไม่ต้องดึงคำออโต้ (OcrStatus='skip') และคิวซีดึงคำ (ExtractStatus='skip')
  */
 function batchSetPratchayaOcrAndExtractToSkip() {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(QUEUE_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
     if (data.length <= 1) return { count: 0, message: 'No data' };
@@ -11174,7 +11077,6 @@ function batchSetPratchayaOcrAndExtractToSkip() {
     console.error('batchSetPratchayaOcrAndExtractToSkip error:', err);
     return { error: err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -11184,9 +11086,7 @@ function batchSetPratchayaOcrAndExtractToSkip() {
  */
 function completeMangaOcr(payload) {
   payload = payload || {};
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(QUEUE_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
     if (data.length <= 1) return { error: 'No queue data' };
@@ -11254,7 +11154,6 @@ function completeMangaOcr(payload) {
     console.error('completeMangaOcr error:', err);
     return { error: err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -11266,9 +11165,7 @@ function completeMangaOcr(payload) {
  * ตั้งค่าเริ่มต้นให้คอลัมน์ ExtractorName (QC ดึงคำ) เป็น 'Kikkuk' สำหรับทุกแถวที่ยังว่างอยู่
  */
 function batchSetDefaultKikkukExtractor() {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(QUEUE_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
     if (data.length <= 1) return { success: true, updated: 0 };
@@ -11294,7 +11191,6 @@ function batchSetDefaultKikkukExtractor() {
     console.error('batchSetDefaultKikkukExtractor error:', err);
     return { success: false, error: err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -11307,9 +11203,7 @@ function batchSetDefaultKikkukExtractor() {
  * ตั้งค่าเริ่มต้นให้คอลัมน์ TypesetterName (ขั้นตอนงานลงคำ) เป็น 'Tilly' (โดยดูชื่อจาก TeamMembers) สำหรับทุกแถวที่ยังว่างอยู่
  */
 function batchSetDefaultTypesetterTilly() {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(QUEUE_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
     if (data.length <= 1) return { success: true, updatedCount: 0 };
@@ -11345,14 +11239,11 @@ function batchSetDefaultTypesetterTilly() {
   } catch (err) {
     return { success: false, error: err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
 function batchSetDefaultTranslatorRe() {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(QUEUE_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
     if (data.length <= 1) return { success: true, updatedCount: 0 };
@@ -11402,7 +11293,6 @@ function batchSetDefaultTranslatorRe() {
     console.error('batchSetDefaultTranslatorRe error:', err);
     return { success: false, error: err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -11410,9 +11300,7 @@ function batchSetDefaultTranslatorRe() {
  * ตั้งค่า TypesetterName ที่ยังว่างอยู่ในคิวงานทั้งหมดเป็นผู้ลงคำหลักของเรื่อง (LockedTypesetter) หรือ 'Tilly'
  */
 function batchSetDefaultTypesetterTilly() {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(QUEUE_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
     if (data.length <= 1) return { success: true, updatedCount: 0 };
@@ -11452,7 +11340,6 @@ function batchSetDefaultTypesetterTilly() {
     console.error('batchSetDefaultTypesetterTilly error:', err);
     return { success: false, error: err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -11462,9 +11349,7 @@ function batchSetDefaultTypesetterTilly() {
  * ข้ามแถวที่ขั้นตอนนั้น "เสร็จแล้ว" เพื่อไม่ให้กระทบยอดค่าใช้จ่ายย้อนหลัง
  */
 function batchSetDefaultPublisherPoster() {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(QUEUE_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
     if (data.length <= 1) return { success: true, publisherUpdated: 0, posterUpdated: 0 };
@@ -11514,14 +11399,11 @@ function batchSetDefaultPublisherPoster() {
     console.error('batchSetDefaultPublisherPoster error:', err);
     return { success: false, error: err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
 function triggerNextPendingMangaOcr() {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(15000);
     const queue = getWorkQueue(true);
     const mangaList = getMangaList();
 
@@ -11607,7 +11489,6 @@ function triggerNextPendingMangaOcr() {
     console.error('triggerNextPendingMangaOcr error:', err);
     return { success: false, error: err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -11615,9 +11496,7 @@ function triggerNextPendingMangaOcr() {
  * สแกน Google Drive สำหรับตอนที่มีไฟล์ .mtp อยู่แล้ว และอัปเดตเข้า WorkQueue ว่าเสร็จแล้วทันที
  */
 function syncOcrStatusFromDrive() {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(60000);
     const sheet = getSheet(QUEUE_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
     if (data.length <= 1) return { count: 0, message: 'No data' };
@@ -11683,7 +11562,6 @@ function syncOcrStatusFromDrive() {
     console.error('syncOcrStatusFromDrive error:', err);
     return { error: err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }
 
@@ -11847,9 +11725,7 @@ function findChaptersWithMtpMissingTxt(payload) {
  * โดยคงลิงก์ [อัป Raw] และลิงก์ของขั้นตอนอื่นๆ ไว้ครบถ้วน
  */
 function cleanupOcrWorkLinks() {
-  const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(30000);
     const sheet = getSheet(QUEUE_SHEET_NAME);
     const data = sheet.getDataRange().getValues();
     if (data.length <= 1) return { success: true, updatedCount: 0 };
@@ -11893,6 +11769,5 @@ function cleanupOcrWorkLinks() {
     console.error('cleanupOcrWorkLinks error:', err);
     return { success: false, error: err.toString() };
   } finally {
-    lock.releaseLock();
   }
 }

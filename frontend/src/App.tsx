@@ -6,6 +6,7 @@ import {
   getSavedPasscode,
   setSavedPasscode,
 } from "@/api/gasClient"
+import { DataSyncLayer } from "@/components/ui/DataSyncLayer"
 import { PasscodeGate } from "@/components/views/PasscodeGate"
 import { DashboardView } from "@/components/views/DashboardView"
 import { QueueView } from "@/components/views/QueueView"
@@ -339,6 +340,28 @@ export default function App() {
     }
   }
 
+  // Refetch all data without full page reload (used by "new data available" prompt)
+  const handleSyncRefresh = async () => {
+    toast.loading("กำลังดึงข้อมูลล่าสุดจาก Google Sheets...", { id: "sync-refresh" })
+    try {
+      const fresh = await callGasApi("GET_DASHBOARD_DATA", {
+        month: queueMonth,
+        year: queueYear,
+      })
+      if (fresh) {
+        if (Array.isArray(fresh.manga)) setMangaList(fresh.manga)
+        if (Array.isArray(fresh.team)) setTeamList(fresh.team)
+        if (Array.isArray(fresh.queue)) setQueueList(fresh.queue)
+        queryClient.setQueryData(["initialDashboardData", passcode], fresh)
+      }
+      await queryClient.invalidateQueries({ queryKey: ["financialData"] })
+      await queryClient.invalidateQueries({ queryKey: ["budgetData"] })
+      toast.success("อัปเดตข้อมูลล่าสุดเรียบร้อยแล้ว", { id: "sync-refresh" })
+    } catch (err: any) {
+      toast.error(err.message || "ซิงค์ข้อมูลไม่สำเร็จ", { id: "sync-refresh" })
+    }
+  }
+
   const updateQueueCache = (newQueue: any[]) => {
     setQueueList(newQueue)
   }
@@ -479,6 +502,7 @@ export default function App() {
   return (
     <div className="min-h-screen flex bg-[#0b0f19] text-slate-100">
       <Toaster richColors position="top-right" />
+      <DataSyncLayer enabled={Boolean(passcode)} onRefresh={handleSyncRefresh} />
 
       {/* Mobile Sidebar Overlay */}
       {sidebarOpen && (

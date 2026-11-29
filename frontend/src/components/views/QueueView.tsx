@@ -31,7 +31,8 @@ import {
   parseQueueDate,
   resolveMangaName,
 } from "@/lib/utils"
-import { callGasApi } from "@/api/gasClient"
+import { callGasApi, getActorName, setActorName } from "@/api/gasClient"
+import { AuditLogModal } from "@/components/modals/AuditLogModal"
 import { useGitHubActionsStatus } from "@/lib/useGitHubActionsStatus"
 import { AutoOcrStatusBanner } from "@/components/ui/AutoOcrStatusBanner"
 import { toast } from "sonner"
@@ -48,6 +49,8 @@ import {
   RefreshCw,
   FileText,
   Play,
+  History,
+  UserCircle,
 } from "lucide-react"
 
 interface QueueViewProps {
@@ -114,6 +117,22 @@ export function QueueView({
 
   // Step Modal state
   const [stepModalOpen, setStepModalOpen] = React.useState(false)
+  const [auditOpen, setAuditOpen] = React.useState(false)
+  const [auditQid, setAuditQid] = React.useState<string | undefined>(undefined)
+  const [auditTitle, setAuditTitle] = React.useState<string | undefined>(undefined)
+  const [deletingIds, setDeletingIds] = React.useState<Set<string>>(new Set())
+  const [actor, setActor] = React.useState(getActorName())
+  const handleSetActor = () => {
+    const name = window.prompt("ชื่อผู้ใช้งาน (บันทึกในประวัติการแก้ไข):", actor || "")
+    if (name === null) return
+    setActorName(name)
+    setActor(name.trim())
+  }
+  const openAudit = (qid?: string, title?: string) => {
+    setAuditQid(qid)
+    setAuditTitle(title)
+    setAuditOpen(true)
+  }
   const [activeStepItem, setActiveStepItem] = React.useState<any | null>(null)
   const [activeStepKey, setActiveStepKey] = React.useState("")
   const [backupQueue, setBackupQueue] = React.useState<any[]>([])
@@ -614,12 +633,20 @@ export function QueueView({
   const handleDeleteQueue = async (id: string) => {
     if (!window.confirm("ยืนยันการลบคิวงานนี้หรือไม่? ข้อมูลจะถูกลบถาวร"))
       return
+    if (deletingIds.has(String(id))) return
+    setDeletingIds((p) => new Set(p).add(String(id)))
     try {
       const res = await callGasApi("DELETE_QUEUE_ITEM", { id })
       toast.success("ลบคิวงานเรียบร้อยแล้ว")
       if (res.queue) onQueueChange(res.queue)
     } catch (err: any) {
       toast.error(err.message || "ลบคิวงานไม่สำเร็จ")
+    } finally {
+      setDeletingIds((p) => {
+        const n = new Set(p)
+        n.delete(String(id))
+        return n
+      })
     }
   }
 
@@ -885,6 +912,12 @@ export function QueueView({
                 <span>แสดงงานรอ Publish & โพสต์ ({publishPostCount} ตอน)</span>
               </>
             )}
+          </Button>
+          <Button variant="outline" onClick={handleSetActor} title="ตั้งชื่อผู้ใช้งานสำหรับบันทึกประวัติ">
+            <UserCircle className="h-4 w-4" /> {actor || "ตั้งชื่อผู้ใช้"}
+          </Button>
+          <Button variant="outline" onClick={() => openAudit()}>
+            <History className="h-4 w-4" /> ประวัติการแก้ไข
           </Button>
           <Button onClick={onOpenAddQueue}>
             <Plus className="h-4 w-4" /> เพิ่มคิวงาน
@@ -1592,9 +1625,19 @@ export function QueueView({
                           <Pencil className="h-3.5 w-3.5 text-indigo-400" />
                         </Button>
                         <Button
+                          variant="outline"
+                          size="icon"
+                          className="h-8 w-8 shrink-0"
+                          onClick={() => openAudit(String(qid), String(q.mangatitle || q.title || qid))}
+                          title="ประวัติการแก้ไข"
+                        >
+                          <History className="h-3.5 w-3.5 text-amber-400" />
+                        </Button>
+                        <Button
                           variant="destructive"
                           size="icon"
                           className="h-8 w-8 shrink-0"
+                          disabled={deletingIds.has(String(qid))}
                           onClick={() => handleDeleteQueue(qid)}
                           title="ลบคิวงาน"
                         >
@@ -1609,6 +1652,8 @@ export function QueueView({
           </TableBody>
         </Table>
       </Card>
+
+      <AuditLogModal open={auditOpen} onClose={() => setAuditOpen(false)} queueId={auditQid} title={auditTitle} />
 
       {/* Step Update Modal */}
       <StepUpdateModal
