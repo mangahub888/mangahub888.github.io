@@ -204,7 +204,7 @@ export function AuditLogModal({
               <TableHeader>
                 <TableRow className="border-[#26334d] hover:bg-transparent">
                   <TableHead className="whitespace-nowrap text-xs">เวลา</TableHead>
-                  <TableHead className="whitespace-nowrap text-xs">ผู้ทำรายการ</TableHead>
+                  <TableHead className="whitespace-nowrap text-xs">ผู้รับผิดชอบ / ผู้ทำรายการ</TableHead>
                   {!queueId && (
                     <TableHead className="whitespace-nowrap text-xs">เรื่อง / ตอน</TableHead>
                   )}

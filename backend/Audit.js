@@ -51,6 +51,49 @@ const DATA_WRITE_ACTIONS_ = {
   SAVE_KAIREW_GROWTH_DATA: 1, SAVE_CHAPLY_GROWTH_DATA: 1, SAVE_READREALM_GROWTH_DATA: 1
 };
 
+// Step <-> WorkQueue responsible-person column mapping
+const AUDIT_STEP_NAME_COL_ = {
+  upload: 'uploadername',
+  raw: 'uploadername',
+  ocr: 'ocrname',
+  extract: 'extractorname',
+  translate: 'translatorname',
+  psd: 'psdname',
+  typeset: 'typesettername',
+  publish: 'publishername',
+  post: 'postername'
+};
+
+const AUDIT_FIELD_TO_STEP_ = {
+  uploadstatus: 'upload', uploadername: 'upload', uploadtime: 'upload',
+  ocrstatus: 'ocr', ocrname: 'ocr', ocrtime: 'ocr',
+  extractstatus: 'extract', extractorname: 'extract', extracttime: 'extract',
+  translatestatus: 'translate', translatorname: 'translate', translatetime: 'translate',
+  psdstatus: 'psd', psdname: 'psd', psdtime: 'psd',
+  typesetstatus: 'typeset', typesettername: 'typeset', typesettime: 'typeset', typesettype: 'typeset', typesetratetype: 'typeset',
+  publishstatus: 'publish', publishername: 'publish', publishtime: 'publish',
+  poststatus: 'post', postername: 'post', posttime: 'post'
+};
+
+const AUDIT_NAME_FIELDS_ = {
+  uploadername: 1,
+  ocrname: 1,
+  extractorname: 1,
+  translatorname: 1,
+  psdname: 1,
+  typesettername: 1,
+  publishername: 1,
+  postername: 1
+};
+
+const AUDIT_QUEUE_STEP_ACTIONS_ = {
+  UPDATE_QUEUE_STEP: 1,
+  BULK_UPDATE_QUEUE_STEP: 1,
+  UPDATE_FULL_QUEUE_ITEM: 1,
+  COMPLETE_MANGA_OCR: 1,
+  COMPLETE_EXPORT_PSD: 1
+};
+
 function isDataWriteAction_(action) {
   return !!(DATA_WRITE_ACTIONS_[action] || AUDITED_ACTIONS_[action]);
 }
@@ -72,7 +115,8 @@ function bumpDataVersion_(action, actor) {
   try {
     try { SpreadsheetApp.flush(); } catch (fe) { console.error(fe); }
     const cur = getDataVersion_();
-    const next = { version: cur.version + 1, updatedAt: new Date().toISOString(), actor: actor || 'Unknown', action: action || '' };
+    const cleanActor = actor ? String(actor).trim() : '';
+    const next = { version: cur.version + 1, updatedAt: new Date().toISOString(), actor: cleanActor || 'Unknown', action: action || '' };
     PropertiesService.getScriptProperties().setProperty(DATA_VERSION_PROP_, JSON.stringify(next));
     return next;
   } catch (e) {
@@ -119,10 +163,114 @@ function beginAuditedWrite_(action, payload) {
   return ctx;
 }
 
-function auditActor_(payload) {
+function auditHeaderActor_(payload) {
   const p = payload || {};
   const a = p.actor || p.updatedBy || p.editor || p.username;
+  return a ? String(a).trim() : '';
+}
+
+function auditActor_(payload) {
+  const p = payload || {};
+  const a = p.actor || p.updatedBy || p.workerName || p.worker || p.employee || p.staffName || p.editor || p.username;
   return a ? String(a).trim() || 'Unknown' : 'Unknown';
+}
+
+function auditPayloadStepName_(payload, step, nameColHeader) {
+  const p = payload || {};
+  if (nameColHeader && p[nameColHeader] !== undefined && p[nameColHeader] !== null) {
+    const direct = String(p[nameColHeader]).trim();
+    if (direct && direct !== '__KEEP__') return direct;
+  }
+  if (p.updateData && nameColHeader && p.updateData[nameColHeader] !== undefined && p.updateData[nameColHeader] !== null) {
+    const nested = String(p.updateData[nameColHeader]).trim();
+    if (nested && nested !== '__KEEP__') return nested;
+  }
+  const pStep = p.step ? String(p.step).toLowerCase().trim() : '';
+  if (step && pStep === step) {
+    const cand = p.workerName || p.worker || p.assignee;
+    if (cand !== undefined && cand !== null) {
+      const s = String(cand).trim();
+      if (s && s !== '__KEEP__') return s;
+    }
+  }
+  return '';
+}
+
+function resolveStepActorFromRows_(step, hdrs, br, ar, payload, action) {
+  const nameCol = AUDIT_STEP_NAME_COL_[step];
+  if (!nameCol) return '';
+  const nameIdx = hdrs ? hdrs.indexOf(nameCol) : -1;
+  const newName = (ar && nameIdx >= 0) ? String(ar[nameIdx] || '').trim() : '';
+  if (newName) return newName;
+  const payloadName = auditPayloadStepName_(payload, step, nameCol);
+  if (payloadName) return payloadName;
+  const oldName = (br && nameIdx >= 0) ? String(br[nameIdx] || '').trim() : '';
+  if (oldName) return oldName;
+  if (action === 'COMPLETE_MANGA_OCR' && step === 'ocr') return 'GitHub Actions (Auto OCR)';
+  if (action === 'COMPLETE_EXPORT_PSD' && step === 'psd') return 'GitHub Actions (Auto PSD)';
+  return '';
+}
+
+function resolveWorkQueueEntryMeta_(ctx, field, ov, nv, hdrs, br, ar, payload, headerActor, fallbackActor, baseNote) {
+  const isStepActionRowEdit = Boolean(br && ar && AUDIT_QUEUE_STEP_ACTIONS_[ctx.action]);
+  const step = isStepActionRowEdit ? AUDIT_FIELD_TO_STEP_[field] : '';
+  let resolvedActor = fallbackActor || 'Unknown';
+
+  if (step) {
+    const stepActor = resolveStepActorFromRows_(step, hdrs, br, ar, payload, ctx.action);
+    if (stepActor) resolvedActor = stepActor;
+  } else if (isStepActionRowEdit && (ctx.action === 'UPDATE_QUEUE_STEP' || ctx.action === 'BULK_UPDATE_QUEUE_STEP') && (!fallbackActor || fallbackActor === 'Unknown')) {
+    const reqStep = payload && payload.step ? String(payload.step).toLowerCase().trim() : '';
+    if (reqStep) {
+      const reqActor = resolveStepActorFromRows_(reqStep, hdrs, br, ar, payload, ctx.action);
+      if (reqActor) resolvedActor = reqActor;
+    }
+  }
+
+  let note = baseNote;
+  if (isStepActionRowEdit && AUDIT_NAME_FIELDS_[field]) {
+    note += '; เปลี่ยนผู้รับผิดชอบ: ' + (ov || '(ว่าง)') + ' → ' + (nv || '(ว่าง)');
+  }
+  if (headerActor && resolvedActor && headerActor.toLowerCase() !== resolvedActor.toLowerCase()) {
+    note += '; by=' + headerActor;
+  }
+  return { actor: resolvedActor || 'Unknown', note: note };
+}
+
+function resolveVersionActor_(ctx, payload, after, entries, headerActor) {
+  let versionActor = ctx.actor || 'Unknown';
+  if (ctx.action === 'UPDATE_QUEUE_STEP' || ctx.action === 'BULK_UPDATE_QUEUE_STEP') {
+    const reqStep = payload && payload.step ? String(payload.step).toLowerCase().trim() : '';
+    const qa = after[QUEUE_SHEET_NAME];
+    const qb = ctx.snaps[QUEUE_SHEET_NAME];
+    const qid = payload && (payload.queueId || (Array.isArray(payload.queueIds) && payload.queueIds[0]));
+    const qidStr = qid ? String(qid).trim() : '';
+    if (reqStep) {
+      const brRow = (qb && qidStr) ? qb.rows[qidStr] : null;
+      const arRow = (qa && qidStr) ? qa.rows[qidStr] : null;
+      const hdrs = (qa || qb || {}).headers || [];
+      const stepActor = resolveStepActorFromRows_(reqStep, hdrs, brRow, arRow, payload, ctx.action);
+      if (stepActor) return stepActor;
+    }
+  }
+  if (entries && entries.length > 0) {
+    const uniqueActors = [];
+    const seen = {};
+    entries.forEach(function (en) {
+      const a = en.actor ? String(en.actor).trim() : '';
+      if (a && a !== 'Unknown' && !seen[a.toLowerCase()]) {
+        seen[a.toLowerCase()] = true;
+        uniqueActors.push(a);
+      }
+    });
+    if (uniqueActors.length === 1) {
+      return uniqueActors[0];
+    }
+    if (uniqueActors.length > 1) {
+      return headerActor || (uniqueActors.slice(0, 2).join(', ') + (uniqueActors.length > 2 ? ' +' + (uniqueActors.length - 2) : ''));
+    }
+  }
+  return versionActor;
 }
 
 /**
@@ -131,12 +279,15 @@ function auditActor_(payload) {
  */
 function finishAuditedWrite_(ctx, payload, result) {
   let finalResult = result;
+  let versionActor = ctx.actor;
   try {
     try { SpreadsheetApp.flush(); } catch (fe) { console.error(fe); }
     if (!ctx.snapFailed) {
       const entries = [];
       let mangaTitles = {};
       const after = {};
+      const headerActor = auditHeaderActor_(payload);
+      const fallbackActor = auditActor_(payload);
       Object.keys(ctx.snaps).forEach(function (name) { after[name] = auditSnapshot_(name); });
 
       // mangaId -> title lookup (prefer after snapshot, fall back to before)
@@ -170,25 +321,30 @@ function finishAuditedWrite_(ctx, payload, result) {
           const title = (name === SHEET_NAME ? (row[hdrs.indexOf('manganame')] || '') : '') || mangaTitles[mangaId] ||
             (hdrs.indexOf('manganame') >= 0 ? row[hdrs.indexOf('manganame')] : '') || '';
           const chapter = chIdx >= 0 ? row[chIdx] : '';
-          const note = 'sheet=' + name + (!br ? '; row added' : (!ar ? '; row deleted' : ''));
+          const baseNote = 'sheet=' + name + (!br ? '; row added' : (!ar ? '; row deleted' : ''));
           for (let c = 1; c < hdrs.length; c++) {
             const ov = br ? br[c] : '';
             const nv = ar ? ar[c] : '';
             if (ov === nv) continue;
+            const meta = name === QUEUE_SHEET_NAME
+              ? resolveWorkQueueEntryMeta_(ctx, hdrs[c], ov, nv, hdrs, br, ar, payload, headerActor, fallbackActor, baseNote)
+              : { actor: fallbackActor, note: baseNote };
             entries.push({
               action: ctx.action, targetId: id, mangaTitle: title, chapter: chapter,
-              field: hdrs[c], oldValue: ov, newValue: nv, actor: ctx.actor, note: note
+              field: hdrs[c], oldValue: ov, newValue: nv, actor: meta.actor, note: meta.note
             });
           }
           if (!br || !ar) {
             // ensure row-level add/delete is always recorded even if all other fields are empty
             if (!entries.length || entries[entries.length - 1].targetId !== id) {
               entries.push({ action: ctx.action, targetId: id, mangaTitle: title, chapter: chapter,
-                field: '(row)', oldValue: br ? 'exists' : '', newValue: ar ? 'exists' : '', actor: ctx.actor, note: note });
+                field: '(row)', oldValue: br ? 'exists' : '', newValue: ar ? 'exists' : '', actor: fallbackActor, note: baseNote });
             }
           }
         });
       });
+
+      versionActor = resolveVersionActor_(ctx, payload, after, entries, headerActor);
 
       // Verify the requested save really landed (UPDATE_QUEUE_STEP)
       if (ctx.action === 'UPDATE_QUEUE_STEP' && result && !result.error && payload && payload.queueId && payload.step && payload.status !== undefined) {
@@ -199,14 +355,14 @@ function finishAuditedWrite_(ctx, payload, result) {
           if (col >= 0 && row && row[col] !== String(payload.status)) {
             finalResult = { error: 'บันทึกไม่สำเร็จ: ค่าในชีตไม่ตรงกับที่ส่งมา (' + payload.step + ' ต้องเป็น "' + payload.status + '" แต่เป็น "' + row[col] + '") กรุณาลองใหม่' };
             entries.push({ action: ctx.action, targetId: String(payload.queueId), mangaTitle: '', chapter: '', field: 'VERIFY_FAILED',
-              oldValue: String(payload.status), newValue: row[col], actor: ctx.actor, note: 'save verification mismatch' });
+              oldValue: String(payload.status), newValue: row[col], actor: versionActor, note: 'save verification mismatch' });
           }
         }
       }
 
       if (result && result.error) {
         entries.push({ action: ctx.action, targetId: String((payload && (payload.queueId || payload.id || payload.claimId)) || ''), mangaTitle: '', chapter: '',
-          field: 'ERROR', oldValue: '', newValue: String(result.error).substring(0, AUDIT_MAX_VALUE_LEN), actor: ctx.actor, note: 'action failed' });
+          field: 'ERROR', oldValue: '', newValue: String(result.error).substring(0, AUDIT_MAX_VALUE_LEN), actor: versionActor, note: 'action failed' });
       }
 
       appendAuditLogs(entries);
@@ -215,7 +371,7 @@ function finishAuditedWrite_(ctx, payload, result) {
     console.error('Audit processing failed (save unaffected):', e);
   } finally {
     try {
-      if (!(finalResult && finalResult.error)) ctx.dataVersion = bumpDataVersion_(ctx.action, ctx.actor);
+      if (!(finalResult && finalResult.error)) ctx.dataVersion = bumpDataVersion_(ctx.action, versionActor);
     } catch (e3) { console.error(e3); }
   }
   return finalResult;

@@ -889,14 +889,22 @@ export function StepUpdateModal({
   React.useEffect(() => {
     if (open && queueItem && step) {
       const statusField = step.toLowerCase() + "status"
+      const matchedManga = (mangaList || []).find((m) => m.mangaid != null && queueItem.mangaid != null && String(m.mangaid) === String(queueItem.mangaid))
       const nameField = assigneeFieldMap[step.toLowerCase()]
       setStatus(queueItem[statusField] || "รอเริ่ม")
       const currentAssignee = queueItem[nameField] || ""
       if (!currentAssignee && step.toLowerCase() === "translate") {
-        const isPratchaya = String(queueItem.translatorname || "").toLowerCase().includes("pratchaya")
-        setAssignee(isPratchaya ? "Pratchaya" : "เร")
+        const locked = String(matchedManga?.lockedtranslator || "").trim()
+        const isPratchaya = String(queueItem.translatorname || locked || "").toLowerCase().includes("pratchaya")
+        setAssignee(isPratchaya ? (locked || "Pratchaya") : (locked || "เร"))
       } else if (step.toLowerCase() === "typeset") {
-        setAssignee(resolveTypesetterName(currentAssignee, defaultTypesetter))
+        setAssignee(resolveTypesetterName(currentAssignee, String(matchedManga?.lockedtypesetter || "").trim() || defaultTypesetter))
+      } else if (!currentAssignee && step.toLowerCase() === "publish") {
+        setAssignee(String(matchedManga?.lockedpublisher || "").trim())
+      } else if (!currentAssignee && step.toLowerCase() === "post") {
+        setAssignee(String(matchedManga?.lockedposter || "").trim())
+      } else if (!currentAssignee && step.toLowerCase() === "extract") {
+        setAssignee("Kikkuk")
       } else {
         setAssignee(currentAssignee)
       }
@@ -912,7 +920,7 @@ export function StepUpdateModal({
         setTypesetType("จีน")
       }
     }
-  }, [open, queueItem, step])
+  }, [open, queueItem, step, mangaList, defaultTypesetter])
 
   const filteredTeamOptions = React.useMemo(() => {
     const allowed = roleMapping[step.toLowerCase()] || []
@@ -959,11 +967,14 @@ export function StepUpdateModal({
     toast.loading("กำลังบันทึกสถานะ...", { id: "step-update" })
 
     try {
+      const cleanAssignee = String(assignee || "").trim()
       const res = await callGasApi("UPDATE_QUEUE_STEP", {
         queueId: queueItem.queueid,
         step,
         status,
-        assignee,
+        assignee: cleanAssignee,
+        worker: cleanAssignee || undefined,
+        ...(nameField && cleanAssignee ? { [nameField]: cleanAssignee } : {}),
         link: stepLower === "ocr" ? "" : link.trim(),
         note: note.trim(),
         typesetType: stepLower === "typeset" ? typesetType : undefined,

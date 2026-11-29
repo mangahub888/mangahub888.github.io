@@ -344,7 +344,7 @@ function doPost(e) {
           payload.queueId,
           payload.step,
           payload.status,
-          payload.assignee,
+          payload.assignee !== undefined ? payload.assignee : payload.worker,
           payload.link,
           payload.note,
           payload.typesetType || payload.typesettype
@@ -355,7 +355,7 @@ function doPost(e) {
           payload.queueIds,
           payload.step,
           payload.status,
-          payload.assignee
+          payload.assignee !== undefined ? payload.assignee : payload.worker
         );
         break;
       case 'UPDATE_FULL_QUEUE_ITEM':

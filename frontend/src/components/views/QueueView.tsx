@@ -617,6 +617,7 @@ export function QueueView({
         step: bulkStep,
         status: bulkStatus,
         assignee: bulkAssignee,
+        worker: bulkAssignee && bulkAssignee !== "__KEEP__" ? bulkAssignee.trim() : undefined,
       })
       toast.success(`อัปเดตสถานะสำเร็จ (${res.count || count} รายการ)`)
       setSelectedIds(new Set())

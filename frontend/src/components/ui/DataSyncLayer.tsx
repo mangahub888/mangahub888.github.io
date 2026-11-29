@@ -1,4 +1,4 @@
-﻿import * as React from "react"
+import * as React from "react"
 import { Loader2, RefreshCw, AlertTriangle } from "lucide-react"
 import { callGasApi, resolveSaveFailure } from "@/api/gasClient"
 import {
@@ -83,7 +83,7 @@ export function DataSyncLayer({ enabled, onRefresh }: Props) {
             <RefreshCw className="h-4 w-4" /> มีข้อมูลใหม่
           </div>
           <p className="text-xs leading-relaxed text-slate-300">
-            {server.actor || "ผู้ใช้อื่น"} เพิ่งบันทึกเมื่อ {formatThaiDateTime(server.updatedAt)}{" "}
+            {server.actor && server.actor !== "Unknown" ? server.actor : "ผู้ใช้อื่น"} เพิ่งบันทึกเมื่อ {formatThaiDateTime(server.updatedAt)}{" "}
             (ข้อมูลของคุณเป็นของ {formatThaiDateTime(local.updatedAt)}) ต้องการรีเฟรชเลยไหม?
           </p>
           <div className="mt-3 flex justify-end gap-2">
