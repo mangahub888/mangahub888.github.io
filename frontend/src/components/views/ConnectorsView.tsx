@@ -153,6 +153,7 @@ export function ConnectorsView({ mangaList }: ConnectorsViewProps) {
 
   // QR Code Generation
   const loadQrCode = async () => {
+    pollingRef.current = false
     setQrLoading(true)
     setQrData(null)
     setScanState("idle")
@@ -160,14 +161,14 @@ export function ConnectorsView({ mangaList }: ConnectorsViewProps) {
 
     try {
       const res = await callGasApi<any>("GET_KUAIKAN_QR")
-      if (res && res.status === "success" && res.qrUrl) {
+      if (res && (res.success || res.status === "success") && res.qrUrl) {
         setQrData(res)
         setScanState("waiting")
         setQrStatusText("เปิดแอป WeChat แล้วสแกนเพื่อเข้าสู่ระบบ")
         startPolling(res.uuid, res.state, res.cookies)
       } else {
-        setQrStatusText("สร้าง QR Code ไม่สำเร็จ")
-        toast.error("สร้าง QR Code ไม่สำเร็จ: " + (res?.message || "ไม่ทราบสาเหตุ"))
+        setQrStatusText(res?.error || res?.message || "สร้าง QR Code ไม่สำเร็จ")
+        toast.error("สร้าง QR Code ไม่สำเร็จ: " + (res?.error || res?.message || "ไม่ทราบสาเหตุ"))
       }
     } catch (err: any) {
       setQrStatusText("เกิดข้อผิดพลาดในการโหลด QR Code")
@@ -200,10 +201,26 @@ export function ConnectorsView({ mangaList }: ConnectorsViewProps) {
         } catch {
           // Fallback to GAS proxy
           const proxyRes = await callGasApi<any>("CHECK_KUAIKAN_QR", { uuid, state, cookies })
-          if (proxyRes && proxyRes.status === "success") {
+          if (proxyRes && (proxyRes.success || proxyRes.status === "success")) {
             setScanState("success")
             toast.success("เข้าสู่ระบบ KuaiKan สำเร็จ!")
+            pollingRef.current = false
             fetchSessionStatus()
+            return
+          } else if (proxyRes && proxyRes.status === "scanned") {
+            setScanState("scanned")
+            setQrStatusText(proxyRes.message || "สแกนแล้ว กรุณากดยืนยันใน WeChat")
+          } else if (proxyRes && proxyRes.status === "expired") {
+            setScanState("expired")
+            setQrStatusText(proxyRes.message || "QR หมดอายุ กดรีเฟรชเพื่อลองใหม่")
+            pollingRef.current = false
+            return
+          } else if (proxyRes && proxyRes.error) {
+            setScanState("expired")
+            setQrStatusText(proxyRes.error)
+            toast.error(proxyRes.error)
+            pollingRef.current = false
+            return
             return
           }
         }
@@ -224,13 +241,13 @@ export function ConnectorsView({ mangaList }: ConnectorsViewProps) {
             cookies: cookies,
           })
 
-          if (authRes && authRes.status === "success") {
+          if (authRes && (authRes.success || authRes.status === "success")) {
             toast.success("เข้าสู่ระบบ KuaiKan สำเร็จ!")
             fetchSessionStatus()
             setKuaikanTab("test")
             handleTestChapter()
           } else {
-            toast.error(authRes?.message || "บันทึก Session ไม่สำเร็จ")
+            toast.error(authRes?.error || authRes?.message || "บันทึก Session ไม่สำเร็จ")
           }
           pollingRef.current = false
         } else if (pollResult.errcode === 404) {
