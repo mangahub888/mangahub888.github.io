@@ -180,7 +180,10 @@ async function rawCallGasApi<T = any>(
     }
   }
 
-  const maxRetries = 2
+  // Non-idempotent trigger/job actions must never be retried automatically,
+  // otherwise a transient network/CORS glitch spawns duplicate GitHub Actions runs.
+  const isNonIdempotentTrigger = action.startsWith("TRIGGER_") || action.startsWith("RUN_")
+  const maxRetries = isNonIdempotentTrigger ? 0 : 2
   let lastError: any = null
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
