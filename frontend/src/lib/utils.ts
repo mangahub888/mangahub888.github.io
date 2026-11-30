@@ -353,30 +353,35 @@ export function isQueueStepDone(q: any, step: string, manga?: any): boolean {
   const extStr = String(q.extractorname || "").toLowerCase()
   const isKikExtractDone = (extStr.includes("kikuk") || extStr.includes("kik")) && String(q.extractstatus || "").trim() === "เสร็จแล้ว"
 
+  const isTypesetOrDownstreamDone =
+    isStepDone(q.typesetstatus) ||
+    isStepDone(q.publishstatus) ||
+    isStepDone(q.poststatus)
+
   switch (step) {
     case "upload":
+      if (isTypesetOrDownstreamDone) return true
       return isStepDone(q.uploadstatus)
     case "ocr":
+      if (isTypesetOrDownstreamDone) return true
       // If Kikkuk already extracted, OCR is considered skipped/done
       if (isKikExtractDone) return true
       // If Pratchaya, OCR is skipped unless actively running
       if (isPratchaya && strStatus !== "กำลังทำ") return true
       return isStepDone(q.ocrstatus)
     case "extract":
+      if (isTypesetOrDownstreamDone) return true
       // If extract status is actively "รอเริ่ม" or "กำลังทำ", it is strictly NOT done (even if translator is Pratchaya)
       if (isActivelyPending) return false
       // If Pratchaya and not actively pending, extract is skipped/done
       if (isPratchaya) return true
       return isStepDone(q.extractstatus)
     case "translate":
+      if (isTypesetOrDownstreamDone) return true
       return isStepDone(q.translatestatus)
     case "psd":
       if (isPratchaya && strStatus !== "กำลังทำ") return true
-      if (
-        isStepDone(q.typesetstatus) ||
-        isStepDone(q.publishstatus) ||
-        isStepDone(q.poststatus)
-      ) {
+      if (isTypesetOrDownstreamDone) {
         return true
       }
       return isStepDone(q.psdstatus)
