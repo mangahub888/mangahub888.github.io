@@ -188,7 +188,8 @@ async function rawCallGasApi<T = any>(
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     const controller = new AbortController()
-    const timeoutId = window.setTimeout(() => controller.abort(), 30000)
+    // GAS cold-start + sheet I/O can easily take 30-50s; use 55s to stay under GAS's 60s limit
+    const timeoutId = window.setTimeout(() => controller.abort(), 55000)
 
     try {
       const response = await fetch(url, {
@@ -203,6 +204,8 @@ async function rawCallGasApi<T = any>(
           passcode,
         }),
         signal: controller.signal,
+        // Explicitly omit credentials so the GAS redirect carries CORS headers correctly
+        credentials: "omit",
       })
 
       if (!response.ok) {
@@ -212,6 +215,13 @@ async function rawCallGasApi<T = any>(
       const text = await response.text()
       if (!text || !text.trim()) {
         throw new Error("Empty response received from GAS server")
+      }
+
+      // GAS occasionally returns an HTML error/timeout page instead of JSON
+      // (e.g. when the script exceeds its own 30s execution limit).
+      // Treat it as a transient network error so the write-chain can retry.
+      if (text.trimStart().startsWith("<")) {
+        throw new Error("เซิร์ฟเวอร์ GAS ตอบกลับเป็น HTML (อาจ timeout หรือ cold-start) กรุณาลองใหม่")
       }
 
       let result: any
