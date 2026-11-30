@@ -4374,9 +4374,10 @@ function getMaxWorkQueueChapterMap() {
       const match = chapRaw.match(/(\d+(?:\.\d+)?)/);
       if (!match) continue;
       const num = parseFloat(match[1]);
-      if (isNaN(num) || !isFinite(num) || num <= 0) continue;
-      if (!map[mid] || num > map[mid]) {
-        map[mid] = num;
+      if (isNaN(num) || !isFinite(num) || num <= 0 || num >= 1900) continue;
+      const mainNum = Math.floor(num);
+      if (!map[mid] || mainNum > map[mid]) {
+        map[mid] = mainNum;
       }
     }
   } catch (err) {
@@ -4403,7 +4404,7 @@ function resolveSystemChapter(manga, trackerObj, queueMap) {
     } else {
       const mMatch = rawStr.match(/(\d+(?:\.\d+)?)/);
       mangaChap = mMatch ? parseFloat(mMatch[1]) : (parseFloat(rawStr) || 0);
-      if (isNaN(mangaChap) || !isFinite(mangaChap) || mangaChap < 0) {
+      if (isNaN(mangaChap) || !isFinite(mangaChap) || mangaChap < 0 || mangaChap >= 1900) {
         mangaChap = 0;
         mangaRawIsInvalid = true;
       }
@@ -4426,7 +4427,7 @@ function resolveSystemChapter(manga, trackerObj, queueMap) {
     } else {
       const cMatch = rawTrk.match(/(\d+(?:\.\d+)?)/);
       trkChap = cMatch ? parseFloat(cMatch[1]) : (parseFloat(rawTrk) || 0);
-      if (isNaN(trkChap) || !isFinite(trkChap) || trkChap < 0) {
+      if (isNaN(trkChap) || !isFinite(trkChap) || trkChap < 0 || trkChap >= 1900) {
         trkChap = 0;
         trkRawIsInvalid = true;
       }
@@ -4804,12 +4805,35 @@ function scrapeRawUrl(url, pattern, scanGroup) {
       }
     }
 
-    // 4. Kuaikanmanhua default pattern: 共366篇正文 (or fallback: 共...个内容)
+    // 4. Kuaikanmanhua default pattern: 共366篇正文 (or fallback: 共...个内容) + TOC latest chapter check
     if (!matchedText) {
       const matchKuaikan = html.match(/共\s*(\d+)\s*篇正文/) || html.match(/共\s*(\d+)\s*个内容/);
       if (matchKuaikan) {
         matchedText = matchKuaikan[0];
         chapterCount = parseInt(matchKuaikan[1], 10);
+      }
+      if (cleanUrl.indexOf('kuaikanmanhua.com') !== -1) {
+        const kkRegex = /(\d{5,8}),"([^"]*?)","https:\\u002F\\u002F[^"]*?kkmh\.com\\u002Fimage\\u002F[^"]*?-w750\.jpg"/g;
+        const noticeRegex = /^(?:公告|通知|休刊|停更|请假|预告|序章?)$|视频漫剧|漫剧上线|预约开启|特典季|抽奖|活动通知|停更通知|休刊通知|请假条/;
+        let latestTocTitle = '';
+        let latestTocChapNum = 0;
+        let km;
+        while ((km = kkRegex.exec(html)) !== null) {
+          const kTitle = String(km[2] || '').trim();
+          if (!kTitle || /https?:|kkmh\.com|\\u002F|^\d{4}-\d{2}-\d{2}|^\d{2}-\d{2}\s+\d{2}:\d{2}/.test(kTitle)) continue;
+          if (noticeRegex.test(kTitle)) continue;
+          latestTocTitle = kTitle;
+          const kNum = extractChapterNumberFromTitle(kTitle);
+          if (kNum !== null && !isNaN(kNum) && kNum > 0 && kNum < 1900) {
+            latestTocChapNum = Math.max(latestTocChapNum, Math.floor(kNum));
+          }
+        }
+        if (latestTocChapNum > 0) {
+          chapterCount = Math.max(chapterCount, latestTocChapNum);
+        }
+        if (latestTocTitle) {
+          matchedText = matchedText ? (matchedText + ' [' + latestTocTitle + ']') : latestTocTitle;
+        }
       }
     }
 
@@ -5736,35 +5760,60 @@ function resolveKuaikanChapterNumbers_(rawChapters, currentChap) {
   const resolved = [];
   const seenIds = {};
   const baseCurrent = Math.floor(parseFloat(currentChap) || 0);
+  const noiseRegex = /https?:|kkmh\.com|\\u002F|^\d{4}-\d{2}-\d{2}|^\d{2}-\d{2}\s+\d{2}:\d{2}/;
+  const noticeRegex = /^(?:公告|通知|休刊|停更|请假|预告|序章?)$|视频漫剧|漫剧上线|预约开启|特典季|抽奖|活动通知|停更通知|休刊通知|请假条/;
+
+  function parseExplicitNum_(title) {
+    let numMatch = title.match(/(?:\u7b2c)?\s*(\d+(?:\.\d+)?)\s*(?:\u8bdd|\u96c6|\u56de|\u7ae0)/i);
+    if (!numMatch) numMatch = title.match(/^(?:\u7b2c)?\s*(\d+(?:\.\d+)?)/i);
+    if (!numMatch) numMatch = title.match(/(?:Chapter|Ch\.|Ep\.)\s*(\d+(?:\.\d+)?)/i);
+    if (numMatch) {
+      const parsed = parseFloat(numMatch[1]);
+      if (!isNaN(parsed) && parsed > 0 && parsed < 1900) {
+        return parsed;
+      }
+    }
+    return null;
+  }
+
+  let lastNumberedIdx = -1;
+  for (let i = 0; i < rawChapters.length; i++) {
+    const cid = String(rawChapters[i].comicId || "").trim();
+    const title = String(rawChapters[i].title || "").trim();
+    if (!cid || !title) continue;
+    if (noiseRegex.test(title) || noticeRegex.test(title)) continue;
+    if (parseExplicitNum_(title) !== null) {
+      lastNumberedIdx = i;
+    }
+  }
+
   let lastKnownNum = 0;
 
   for (let i = 0; i < rawChapters.length; i++) {
     const cid = String(rawChapters[i].comicId || "").trim();
     const title = String(rawChapters[i].title || "").trim();
     if (!cid || !title || seenIds[cid]) continue;
-    // Filter out non-chapter noise (URLs, avatar images, dates)
-    if (/https?:|kkmh\.com|\\u002F|^\d{4}-\d{2}-\d{2}|^\d{2}-\d{2}\s+\d{2}:\d{2}/.test(title)) {
+    // Filter out non-chapter noise (URLs, avatar images, dates) and promotional notices
+    if (noiseRegex.test(title) || noticeRegex.test(title)) {
       continue;
     }
 
-    let numMatch = title.match(/(?:\u7b2c)?\s*(\d+(?:\.\d+)?)\s*(?:\u8bdd|\u96c6|\u56de)/i);
-    if (!numMatch) numMatch = title.match(/^(?:\u7b2c)?\s*(\d+(?:\.\d+)?)/i);
-    if (!numMatch) numMatch = title.match(/(?:Chapter|Ch\.|Ep\.)\s*(\d+(?:\.\d+)?)/i);
-
+    const explicitNum = parseExplicitNum_(title);
     let cNum = null;
     let finalTitle = title;
-    if (numMatch) {
-      const parsed = parseFloat(numMatch[1]);
-      if (!isNaN(parsed) && parsed > 0 && parsed < 1900) {
-        cNum = parsed;
-        lastKnownNum = Math.max(lastKnownNum, Math.floor(parsed));
+    if (explicitNum !== null) {
+      cNum = explicitNum;
+      lastKnownNum = Math.max(lastKnownNum, Math.floor(explicitNum));
+    } else {
+      // Never number mid-series unnumbered items that appear before the last numbered chapter
+      if (lastNumberedIdx !== -1 && i < lastNumberedIdx) {
+        continue;
       }
-    } else if (lastKnownNum > 0 || baseCurrent > 0) {
-      // Unnumbered chapter: compare with previous chapter and currentChap in system
-      const anchor = Math.max(lastKnownNum, baseCurrent);
-      lastKnownNum = anchor + 1;
-      cNum = lastKnownNum;
-      finalTitle = cNum + " - " + title;
+      if (lastKnownNum > 0 || baseCurrent > 0) {
+        lastKnownNum = (lastKnownNum > 0 ? lastKnownNum : baseCurrent) + 1;
+        cNum = lastKnownNum;
+        finalTitle = cNum + " - " + title;
+      }
     }
 
     if (cNum !== null) {
@@ -5840,9 +5889,9 @@ function getRawTrackerPendingChapters(targetTrackerId) {
               headers: kkHeaders
             });
             const html = resp.getContentText();
-            // Extract comic entries (comicId, title) including unnumbered latest chapters
+            // Extract comic entries (comicId, title) including unnumbered latest chapters (only -w750.jpg chapter covers, never -w180 user avatars)
             const rawChapters = [];
-            const comicEntryRegex = /(\d{5,9}),"([^"]*?)","https:\\u002F\\u002F[^"]*?kkmh\.com/g;
+            const comicEntryRegex = /(\d{5,8}),"([^"]*?)","https:\\u002F\\u002F[^"]*?kkmh\.com\\u002Fimage\\u002F[^"]*?-w750\.jpg"/g;
             let m;
             while ((m = comicEntryRegex.exec(html)) !== null) {
               rawChapters.push({ comicId: m[1], title: m[2] });
@@ -6995,7 +7044,10 @@ function uploadChapterStitchedPart(payload) {
         const uploadStatus = payload.uploadstatus || 'เสร็จแล้ว';
         const rawWorkLink = payload.worklink || ('[อัป Raw] ' + folderUrl);
         const workLink = rawWorkLink.startsWith('[อัป Raw]') ? rawWorkLink : ('[อัป Raw] ' + rawWorkLink);
-        const cleanChapter = chapter.replace(/[^\d.]/g, '') || '0';
+        const extractedChap = extractChapterNumberFromTitle(String(chapter || ''));
+        const cleanChapter = (extractedChap !== null && !isNaN(extractedChap))
+          ? String(extractedChap)
+          : ((String(chapter || '').match(/(\d+(?:\.\d+)?)/) || [])[1] || '0');
 
         // ตรวจสอบข้อมูลมังงะจาก getMangaList() หรือ mangaId
         const mangaList = getMangaList();
@@ -7191,7 +7243,10 @@ function downloadKuaikanChapterToDrive(payload) {
         const uploadStatus = (payload && payload.uploadstatus) || 'เสร็จแล้ว';
         const rawWorkLink = (payload && payload.worklink) || ('[อัป Raw] ' + folderUrl);
         const workLink = rawWorkLink.startsWith('[อัป Raw]') ? rawWorkLink : ('[อัป Raw] ' + rawWorkLink);
-        const cleanChapter = chapter.replace(/[^\d.]/g, '') || '366';
+        const extractedChap = extractChapterNumberFromTitle(String(chapter || ''));
+        const cleanChapter = (extractedChap !== null && !isNaN(extractedChap))
+          ? String(extractedChap)
+          : ((String(chapter || '').match(/(\d+(?:\.\d+)?)/) || [])[1] || '366');
 
         // ตรวจสอบข้อมูลมังงะจาก getMangaList() หรือ mangaId
         const mangaList = getMangaList();
@@ -9024,10 +9079,23 @@ function triggerMangaOcrWorkflow(params) {
       return { success: false, error: 'GITHUB_TOKEN not available' };
     }
 
-    const folderId = params.folderId || params.folder_id || '1dkgOWrSqT6QoVoF4r2S6BieA8ratVpqj';
-    const mangaName = params.mangaName || params.manga_name || '';
-    const chapterNum = params.chapterNum || params.chapter_num || '';
-    const lang = params.lang || 'ch';
+    const workLinkStr = String(params.workLink || params.worklink || '').trim();
+    let folderId = String(params.folderId || params.folder_id || '').trim();
+    if (!folderId && workLinkStr) {
+      const match = workLinkStr.match(/folders\/([a-zA-Z0-9_-]+)/);
+      if (match) {
+        folderId = match[1];
+      } else {
+        const idMatch = workLinkStr.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+        if (idMatch) folderId = idMatch[1];
+      }
+    }
+    if (!folderId) {
+      return { success: false, error: 'ไม่พบ Google Drive Folder ID สำหรับรัน OCR' };
+    }
+
+    let mangaName = String(params.mangaName || params.manga_name || '');
+    const chapterNum = String(params.chapterNum || params.chapter_num || params.chapter || '');
 
     // Injects Google OAuth Access Token with Drive permissions for GitHub Actions runner
     let googleAccessToken = '';
@@ -9037,31 +9105,40 @@ function triggerMangaOcrWorkflow(params) {
       console.warn('Could not retrieve ScriptApp OAuth token:', e);
     }
 
-    let docUrl = params.docUrl || params.doc_url || '';
-    let sourceUrl = params.sourceUrl || params.source_url || params.rawUrl || params.raw_url || '';
-    let mangaId = params.mangaId || params.manga_id || '';
-    let readingDirection = params.readingDirection || params.reading_direction || '';
+    let docUrl = String(params.docUrl || params.doc_url || '');
+    let sourceUrl = String(params.sourceUrl || params.source_url || params.rawUrl || params.raw_url || '');
+    let mangaId = String(params.mangaId || params.manga_id || '');
+    let readingDirection = String(params.readingDirection || params.reading_direction || '');
+    let matchedManga = null;
 
-    // Auto-resolve docUrl, sourceUrl, and mangaId from MangaList if needed
-    if (!docUrl || !sourceUrl || !mangaId || !readingDirection) {
+    if (!docUrl && workLinkStr) {
+      const docMatch = workLinkStr.match(/https?:\/\/docs\.google\.com\/document\/d\/[a-zA-Z0-9_-]+[^\s\n]*/);
+      if (docMatch) docUrl = docMatch[0].trim();
+    }
+
+    // Auto-resolve docUrl, sourceUrl, mangaName, and mangaId from MangaList if needed
+    if (!docUrl || !sourceUrl || !mangaId || !readingDirection || !params.lang || !mangaName) {
       try {
         const mangaList = getMangaList();
         const mClean = mangaName.toLowerCase().replace(/[^\w\u0e00-\u0e7f]+/g, '');
-        const matched = mangaList.find(m => {
-          if (mangaId && String(m.mangaid) === String(mangaId)) return true;
-          if (m.manganame === mangaName) return true;
+        matchedManga = mangaList.find(m => {
+          if (mangaId && String(m.mangaid) === mangaId) return true;
+          if (mangaName && m.manganame === mangaName) return true;
           const targetClean = (m.manganame || '').toLowerCase().replace(/[^\w\u0e00-\u0e7f]+/g, '');
-          return (mClean && targetClean && (targetClean.includes(mClean) || mClean.includes(targetClean)));
-        });
-        if (matched) {
-          if (!docUrl && matched.translationdocurl) {
-            docUrl = matched.translationdocurl;
+          return Boolean(mClean && targetClean && (targetClean.includes(mClean) || mClean.includes(targetClean)));
+        }) || null;
+        if (matchedManga) {
+          if (!mangaName && matchedManga.manganame) {
+            mangaName = String(matchedManga.manganame);
+          }
+          if (!docUrl && matchedManga.translationdocurl) {
+            docUrl = String(matchedManga.translationdocurl);
           }
           if (!sourceUrl) {
-            sourceUrl = matched.rawurl || matched.sourceurl || matched.url || matched.originalurl || '';
+            sourceUrl = String(matchedManga.rawurl || matchedManga.sourceurl || matchedManga.url || matchedManga.originalurl || '');
           }
-          if (!mangaId && matched.mangaid) {
-            mangaId = String(matched.mangaid);
+          if (!mangaId && matchedManga.mangaid) {
+            mangaId = String(matchedManga.mangaid);
           }
         }
       } catch (e) {
@@ -9069,8 +9146,10 @@ function triggerMangaOcrWorkflow(params) {
       }
     }
 
+    const lang = String(params.lang || resolveOcrLanguage(params, matchedManga) || 'ch');
+
     // Auto-detect reading direction: comix.to / comix -> rtl, else default ltr
-    const checkStr = (String(sourceUrl || '') + ' ' + String(params.worklink || '') + ' ' + String(params.note || '')).toLowerCase();
+    const checkStr = (sourceUrl + ' ' + workLinkStr + ' ' + String(params.note || '')).toLowerCase();
     if (checkStr.includes('comix.to') || checkStr.includes('comix')) {
       readingDirection = 'rtl';
     } else if (!readingDirection || readingDirection === 'auto') {
@@ -9081,16 +9160,16 @@ function triggerMangaOcrWorkflow(params) {
     const payload = {
       ref: 'main',
       inputs: {
-        folder_id: folderId,
-        manga_name: mangaName,
-        chapter_num: chapterNum,
+        folder_id: String(folderId || ''),
+        manga_name: String(mangaName || ''),
+        chapter_num: String(chapterNum || ''),
         queue_id: String(params.queueId || params.queue_id || ''),
         doc_url: String(docUrl || ''),
-        lang: lang,
+        lang: String(lang || 'ch'),
         source_url: String(sourceUrl || ''),
         manga_id: String(mangaId || ''),
         reading_direction: String(readingDirection || 'auto'),
-        google_access_token: googleAccessToken
+        google_access_token: String(googleAccessToken || '')
       }
     };
 
@@ -9108,19 +9187,43 @@ function triggerMangaOcrWorkflow(params) {
 
     const resp = UrlFetchApp.fetch(url, options);
     const code = resp.getResponseCode();
+    const isOk = code >= 200 && code < 300;
     const now = new Date().toISOString();
+    const respText = resp.getContentText();
 
     const resultStatus = {
       lastTriggeredAt: now,
       statusCode: code,
-      success: code === 204 || code === 200,
+      success: isOk,
       folderId: folderId,
-      response: resp.getContentText()
+      response: respText,
+      error: isOk ? undefined : ('GitHub API ' + code + (respText ? ': ' + respText : ''))
     };
 
     try {
       PropertiesService.getScriptProperties().setProperty('MANGA_OCR_LAST_PIPELINE_TRIGGER', JSON.stringify(resultStatus));
     } catch (e) {}
+
+    if (isOk && (params.queueId || params.queue_id)) {
+      try {
+        const targetQid = String(params.queueId || params.queue_id).trim();
+        const sheet = getSheet(QUEUE_SHEET_NAME);
+        const qData = sheet.getDataRange().getValues();
+        const qHeaders = qData[0].map(h => h.toString().toLowerCase().trim());
+        const ocrCol = qHeaders.indexOf('ocrstatus') + 1;
+        const ocrTimeCol = qHeaders.indexOf('ocrtime') + 1;
+        const ocrNameCol = qHeaders.indexOf('ocrname') + 1;
+        for (let r = 1; r < qData.length; r++) {
+          if (String(qData[r][0]).trim() === targetQid) {
+            if (ocrCol > 0) sheet.getRange(r + 1, ocrCol).setValue('กำลังทำ');
+            if (ocrTimeCol > 0) sheet.getRange(r + 1, ocrTimeCol).setValue(new Date());
+            if (ocrNameCol > 0) sheet.getRange(r + 1, ocrNameCol).setValue('GitHub Actions (Auto OCR)');
+            invalidateCache('workQueue');
+            break;
+          }
+        }
+      } catch (e) {}
+    }
 
     console.log('triggerMangaOcrWorkflow status:', code, resultStatus);
     return resultStatus;

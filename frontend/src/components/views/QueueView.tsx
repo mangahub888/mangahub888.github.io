@@ -149,13 +149,21 @@ export function QueueView({
     const toastId = toast.loading(`กำลังส่งตอนที่ ${item.chapter} (${mangaTitle}) ไปรัน OCR บน GitHub Actions...`)
 
     try {
+      const workLinkStr = String(item.worklink || "")
+      const folderMatch =
+        workLinkStr.match(/folders\/([a-zA-Z0-9_-]+)/) ||
+        workLinkStr.match(/[?&]id=([a-zA-Z0-9_-]+)/)
+      const extractedFolderId = folderMatch ? folderMatch[1] : ""
+
       const res: any = await callGasApi("TRIGGER_MANGA_OCR", {
         queueId: qid,
+        folderId: extractedFolderId,
         mangaName: mangaTitle,
-        chapterNum: item.chapter,
-        workLink: item.worklink,
-        mangaId: item.mangaid,
-        docUrl: manga?.translationdocurl || ""
+        chapterNum: String(item.chapter ?? ""),
+        workLink: workLinkStr,
+        mangaId: String(item.mangaid || ""),
+        docUrl: String(manga?.translationdocurl || ""),
+        sourceUrl: String(manga?.rawurl || manga?.sourceurl || "")
       })
 
       if (res?.success) {
