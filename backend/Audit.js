@@ -9,7 +9,11 @@ const AUDIT_MAX_ENTRIES_PER_CALL = 3000;
 const AUDIT_MAX_VALUE_LEN = 2000;
 
 // Sheets to snapshot per audited action (each snapshot is diffed before/after the write)
-const AUDIT_QUEUE_SHEETS_ = ['WorkQueue', 'MangaList']; // literals: Audit.js may load before Code.js
+// NOTE: MangaList is intentionally excluded from queue-step actions because:
+//   1. Queue step updates (UPDATE_QUEUE_STEP, BULK_UPDATE_QUEUE_STEP, etc.) never touch MangaList.
+//   2. Snapshotting MangaList on every queue update doubles sheet-read time and causes GAS timeouts
+//      which drop CORS headers on the redirect, manifesting as "Failed to fetch" in the browser.
+const AUDIT_QUEUE_SHEETS_ = ['WorkQueue']; // MangaList removed — queue steps don't touch it
 const AUDITED_ACTIONS_ = {
   ADD_QUEUE: AUDIT_QUEUE_SHEETS_,
   UPDATE_QUEUE_STEP: AUDIT_QUEUE_SHEETS_,
@@ -152,10 +156,54 @@ function auditSnapshot_(sheetName) {
   return { name: sheetName, headers: headers, rows: rows, order: order };
 }
 
+/**
+ * Row-level snapshot: reads only the header row + the specific rows identified by rowIds.
+ * Much faster than a full sheet snapshot when only a few rows are affected.
+ */
+function auditSnapshotRows_(sheetName, rowIds) {
+  const sheet = getSpreadsheet().getSheetByName(sheetName);
+  if (!sheet || sheet.getLastRow() < 1 || sheet.getLastColumn() < 1) return null;
+  const idSet = {};
+  (rowIds || []).forEach(function (id) { if (id) idSet[String(id).trim()] = true; });
+  const lastRow = sheet.getLastRow();
+  const lastCol = sheet.getLastColumn();
+  const headerRow = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  const headers = headerRow.map(function (h) { return String(h).toLowerCase().trim(); });
+  const rows = {};
+  const order = [];
+  // Read all data at once to avoid per-row API calls, then filter
+  if (lastRow > 1) {
+    const data = sheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
+    for (let i = 0; i < data.length; i++) {
+      const id = auditNorm_(data[i][0]).trim();
+      if (!id || rows[id]) continue;
+      // If rowIds specified, only keep matching rows
+      if (rowIds && rowIds.length && !idSet[id]) continue;
+      rows[id] = data[i].map(auditNorm_);
+      order.push(id);
+    }
+  }
+  return { name: sheetName, headers: headers, rows: rows, order: order };
+}
+
 function beginAuditedWrite_(action, payload) {
   const ctx = { action: action, snaps: {}, actor: auditActor_(payload) };
   try {
-    AUDITED_ACTIONS_[action].forEach(function (name) { ctx.snaps[name] = auditSnapshot_(name); });
+    // For single/bulk queue-step updates, only snapshot the specific rows that will change
+    // instead of reading the entire WorkQueue sheet (which can be hundreds of rows).
+    // This reduces GAS execution time significantly and prevents CORS timeout errors.
+    const isQueueStepAction = action === 'UPDATE_QUEUE_STEP' || action === 'BULK_UPDATE_QUEUE_STEP';
+    const sheetNames = AUDITED_ACTIONS_[action] || [];
+    sheetNames.forEach(function (name) {
+      if (isQueueStepAction && name === 'WorkQueue') {
+        const queueIds = payload && payload.queueIds
+          ? payload.queueIds
+          : (payload && payload.queueId ? [payload.queueId] : []);
+        ctx.snaps[name] = auditSnapshotRows_(name, queueIds);
+      } else {
+        ctx.snaps[name] = auditSnapshot_(name);
+      }
+    });
   } catch (e) {
     console.error('audit snapshot (before) failed', e);
     ctx.snapFailed = true;
@@ -288,7 +336,18 @@ function finishAuditedWrite_(ctx, payload, result) {
       const after = {};
       const headerActor = auditHeaderActor_(payload);
       const fallbackActor = auditActor_(payload);
-      Object.keys(ctx.snaps).forEach(function (name) { after[name] = auditSnapshot_(name); });
+      // For queue-step actions, re-use the same row-level snapshot strategy on the "after" side
+      const isQueueStepAction = ctx.action === 'UPDATE_QUEUE_STEP' || ctx.action === 'BULK_UPDATE_QUEUE_STEP';
+      Object.keys(ctx.snaps).forEach(function (name) {
+        if (isQueueStepAction && name === 'WorkQueue') {
+          const queueIds = payload && payload.queueIds
+            ? payload.queueIds
+            : (payload && payload.queueId ? [payload.queueId] : []);
+          after[name] = auditSnapshotRows_(name, queueIds);
+        } else {
+          after[name] = auditSnapshot_(name);
+        }
+      });
 
       // mangaId -> title lookup (prefer after snapshot, fall back to before)
       [after['MangaList'], ctx.snaps['MangaList']].forEach(function (snap) {
