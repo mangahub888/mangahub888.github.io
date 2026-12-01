@@ -1,39 +1,39 @@
 {
-  "pipeline_recorded_at": "2026-12-01T08:25:11.583826+00:00",
+  "pipeline_recorded_at": "2026-12-01T09:08:58.574837+00:00",
   "date_reference": "2026-12-01",
-  "total_sales_portfolio": 2945803.44,
-  "total_views_portfolio": 12737129,
+  "total_sales_portfolio": 2945880.84,
+  "total_views_portfolio": 12737421,
   "total_comics": 158,
-  "total_inactive_30d": 11,
-  "total_active_30d": 147,
+  "total_inactive_30d": 12,
+  "total_active_30d": 146,
   "platforms_breakdown": {
     "readrealm": {
       "name": "ReadRealm",
-      "sales": 2796660.5,
-      "views": 10355317,
+      "sales": 2796734.3,
+      "views": 10355517,
       "comics_count": 52,
-      "inactive_30d": 5,
-      "active_30d": 47,
+      "inactive_30d": 6,
+      "active_30d": 46,
       "monthly_sales": {
-        "2026-01": 94436.2,
-        "2026-02": 87457.0,
+        "2026-01": 96594.4,
+        "2026-02": 89143.6,
         "2026-03": 86030.8,
-        "2026-04": 70510.4,
+        "2026-04": 72333.8,
         "2026-05": 58587.2,
-        "2026-06": 58789.4,
+        "2026-06": 60317.6,
         "2026-07": 95737.6,
         "2026-08": 85900.4,
         "2026-09": 89932.8,
         "2026-10": 67012.0,
         "2026-11": 56749.2,
-        "2026-12": 1605.6
+        "2026-12": 1679.4
       },
-      "last_recorded": "2026-12-01T08:05:38.367409+00:00"
+      "last_recorded": "2026-12-01T08:50:10.693378+00:00"
     },
     "kairew": {
       "name": "Kairew",
-      "sales": 141154.0,
-      "views": 2257466,
+      "sales": 141157.6,
+      "views": 2257558,
       "comics_count": 53,
       "inactive_30d": 5,
       "active_30d": 48,
@@ -49,9 +49,9 @@
         "2026-09": 14451.9,
         "2026-10": 11739.6,
         "2026-11": 13252.9,
-        "2026-12": 187.2
+        "2026-12": 190.8
       },
-      "last_recorded": "2026-12-01T08:24:34.449281+00:00"
+      "last_recorded": "2026-12-01T09:08:22.590974+00:00"
     },
     "chaply": {
       "name": "Chaply",
@@ -78,18 +78,18 @@
     }
   },
   "portfolio_monthly_sales_2026": {
-    "2026-01": 100183.6,
-    "2026-02": 98952.6,
+    "2026-01": 102341.8,
+    "2026-02": 100639.2,
     "2026-03": 101255.2,
-    "2026-04": 81497.6,
+    "2026-04": 83321.0,
     "2026-05": 64982.6,
-    "2026-06": 70275.2,
+    "2026-06": 71803.4,
     "2026-07": 114697.0,
     "2026-08": 101704.4,
     "2026-09": 109046.16,
     "2026-10": 81179.98,
     "2026-11": 70901.2,
-    "2026-12": 1792.8
+    "2026-12": 1870.2
   },
   "comics_monthly_summary_2026": [
     {
@@ -111,9 +111,9 @@
         "2026-09": 24571.74,
         "2026-10": 9543.6,
         "2026-11": 8011.8,
-        "2026-12": 82.8
+        "2026-12": 93.6
       },
-      "total_sales_2026": 123832.74
+      "total_sales_2026": 123843.54
     },
     {
       "canonical_title": "ข้าคือจอมวายร้ายผู้ยิ่งใหญ่",
@@ -134,9 +134,9 @@
         "2026-09": 7059.3,
         "2026-10": 6071.4,
         "2026-11": 5927.1,
-        "2026-12": 334.8
+        "2026-12": 349.2
       },
-      "total_sales_2026": 87952.8
+      "total_sales_2026": 87967.2
     },
     {
       "canonical_title": "หลังจากโดนดาวโรงเรียนทิ้ง ฉันก็ได้บรรลุวิถียุทธ์",
@@ -226,9 +226,9 @@
         "2026-09": 8944.2,
         "2026-10": 6496.2,
         "2026-11": 5868.0,
-        "2026-12": 147.6
+        "2026-12": 151.2
       },
-      "total_sales_2026": 67244.4
+      "total_sales_2026": 67248.0
     },
     {
       "canonical_title": "นักฆ่าระดับเทพ ข้าคือเงามืด",
@@ -249,9 +249,9 @@
         "2026-09": 5425.2,
         "2026-10": 3601.8,
         "2026-11": 3078.0,
-        "2026-12": 151.2
+        "2026-12": 158.4
       },
-      "total_sales_2026": 58361.4
+      "total_sales_2026": 58368.6
     },
     {
       "canonical_title": "เจ้าแห่งกงล้อโชคชะตา",
@@ -272,9 +272,9 @@
         "2026-09": 1024.2,
         "2026-10": 4037.4,
         "2026-11": 1656.0,
-        "2026-12": 176.4
+        "2026-12": 201.6
       },
-      "total_sales_2026": 41862.6
+      "total_sales_2026": 41887.8
     },
     {
       "canonical_title": "เกิดใหม่ในแดนวีรบุรุษริมวารี ข้านี่แหละอู่ต้าหลางที่แข็งแกร่งที่สุด!",
@@ -341,9 +341,9 @@
         "2026-09": 3708.0,
         "2026-10": 2590.2,
         "2026-11": 3394.8,
-        "2026-12": 54.0
+        "2026-12": 55.8
       },
-      "total_sales_2026": 31478.4
+      "total_sales_2026": 31480.2
     },
     {
       "canonical_title": "ก็ผมมันสายเปย์ จะเป็นผู้ชายเฮงซวยบ้างก็สมเหตุสมผลดีนี่",
@@ -456,9 +456,32 @@
         "2026-09": 2205.0,
         "2026-10": 1557.0,
         "2026-11": 1562.4,
-        "2026-12": 37.8
+        "2026-12": 43.2
       },
-      "total_sales_2026": 20673.0
+      "total_sales_2026": 20678.4
+    },
+    {
+      "canonical_title": "ผู้ฝึกกระบี่เต็มเวลา",
+      "platforms": [
+        "readrealm",
+        "kairew",
+        "chaply"
+      ],
+      "monthly_sales": {
+        "2026-01": 2196.0,
+        "2026-02": 1722.6,
+        "2026-03": 4093.2,
+        "2026-04": 1908.0,
+        "2026-05": 2025.0,
+        "2026-06": 1587.6,
+        "2026-07": 2476.8,
+        "2026-08": 1445.4,
+        "2026-09": 1359.0,
+        "2026-10": 669.6,
+        "2026-11": 730.8,
+        "2026-12": 0.0
+      },
+      "total_sales_2026": 20214.0
     },
     {
       "canonical_title": "เพราะมีหนี้เป็นพันล้าน ก็เลยต้องยอมใจเป็นทาสของจอมปีศาจ",
@@ -505,29 +528,6 @@
         "2026-12": 0.0
       },
       "total_sales_2026": 13287.6
-    },
-    {
-      "canonical_title": "ผู้ฝึกกระบี่เต็มเวลา",
-      "platforms": [
-        "readrealm",
-        "kairew",
-        "chaply"
-      ],
-      "monthly_sales": {
-        "2026-01": 37.8,
-        "2026-02": 36.0,
-        "2026-03": 4093.2,
-        "2026-04": 84.6,
-        "2026-05": 2025.0,
-        "2026-06": 59.4,
-        "2026-07": 2476.8,
-        "2026-08": 1445.4,
-        "2026-09": 1359.0,
-        "2026-10": 669.6,
-        "2026-11": 730.8,
-        "2026-12": 0.0
-      },
-      "total_sales_2026": 13017.6
     },
     {
       "canonical_title": "ทรราชวิวัฒนาการได้ไร้ขีดจำกัดแห่งแดนทมิฬ",
@@ -640,9 +640,9 @@
         "2026-09": 4622.04,
         "2026-10": 2362.32,
         "2026-11": 876.6,
-        "2026-12": 5.4
+        "2026-12": 7.2
       },
-      "total_sales_2026": 10764.36
+      "total_sales_2026": 10766.16
     },
     {
       "canonical_title": "ระบบคืนผลหมื่นเท่า ชะตานี้ข้าขอกำหนดเอง",
@@ -732,9 +732,9 @@
         "2026-09": 1402.2,
         "2026-10": 3360.06,
         "2026-11": 1108.44,
-        "2026-12": 1.8
+        "2026-12": 3.6
       },
-      "total_sales_2026": 5872.5
+      "total_sales_2026": 5874.3
     },
     {
       "canonical_title": "ราชันย์แห่งห้วงอเวจี: การหวนคืนของยอดอัจฉริยะที่ถูกหยามเหยียด!",
@@ -755,9 +755,9 @@
         "2026-09": 0.0,
         "2026-10": 0.0,
         "2026-11": 4228.2,
-        "2026-12": 246.6
+        "2026-12": 248.4
       },
-      "total_sales_2026": 4474.8
+      "total_sales_2026": 4476.6
     },
     {
       "canonical_title": "หลังตัดขาดตระกูล อสูรอัญเชิญของข้าล้วนเป็นสิ่งมีชีวิตแห่งความมืด!",
@@ -824,9 +824,9 @@
         "2026-09": 1076.49,
         "2026-10": 443.52,
         "2026-11": 237.6,
-        "2026-12": 16.2
+        "2026-12": 18.0
       },
-      "total_sales_2026": 3546.81
+      "total_sales_2026": 3548.61
     },
     {
       "canonical_title": "จอมมารแสนดีเช่นข้า ไฉนกลับต้องถูกศิษย์ต้องการชีวิต",
@@ -893,9 +893,9 @@
         "2026-09": 722.34,
         "2026-10": 593.28,
         "2026-11": 831.06,
-        "2026-12": 7.2
+        "2026-12": 9.0
       },
-      "total_sales_2026": 2926.08
+      "total_sales_2026": 2927.88
     },
     {
       "canonical_title": "สกิลไร้คูลดาวน์? งั้นข้าขอจุติเป็นภัยพิบัติอันเดด!",
@@ -1320,11 +1320,11 @@
       "account_id": "lionking",
       "chapters_count": 218,
       "total_views": 1300000,
-      "total_sales": 499054.4,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
-      "last_chapter_updated_at": "",
-      "days_inactive": 0,
-      "is_inactive_30d": false,
+      "total_sales": 499056.2,
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
+      "last_chapter_updated_at": "2025-05-20T00:00:00",
+      "days_inactive": 560,
+      "is_inactive_30d": true,
       "growth_7d": {
         "views_delta": 0,
         "views_growth_pct": 0.0,
@@ -1337,8 +1337,8 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 2046.6,
-      "views_7_chapters": 1705,
+      "sales_7_chapters": 36.6,
+      "views_7_chapters": 62000,
       "monthly_sales": {
         "2026-01": 3970.8,
         "2026-02": 3052.8,
@@ -1351,7 +1351,7 @@
         "2026-09": 3580.2,
         "2026-10": 2514.6,
         "2026-11": 3241.8,
-        "2026-12": 54.0
+        "2026-12": 55.8
       },
       "monthly_sales_th": {
         "มกราคม": 3970.8,
@@ -1365,7 +1365,7 @@
         "กันยายน": 3580.2,
         "ตุลาคม": 2514.6,
         "พฤศจิกายน": 3241.8,
-        "ธันวาคม": 54.0
+        "ธันวาคม": 55.8
       },
       "platform": "readrealm",
       "canonical_title": "อาจารย์ ศิษย์บ้าขอกบฎนะขอรับ",
@@ -1380,8 +1380,8 @@
       "account_id": "lionking",
       "chapters_count": 373,
       "total_views": 1200000,
-      "total_sales": 465590.1,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "total_sales": 465604.5,
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "",
       "days_inactive": 0,
       "is_inactive_30d": false,
@@ -1411,7 +1411,7 @@
         "2026-09": 6642.0,
         "2026-10": 5733.0,
         "2026-11": 5506.2,
-        "2026-12": 311.4
+        "2026-12": 325.8
       },
       "monthly_sales_th": {
         "มกราคม": 10315.8,
@@ -1425,7 +1425,7 @@
         "กันยายน": 6642.0,
         "ตุลาคม": 5733.0,
         "พฤศจิกายน": 5506.2,
-        "ธันวาคม": 311.4
+        "ธันวาคม": 325.8
       },
       "platform": "readrealm",
       "canonical_title": "ข้าคือจอมวายร้ายผู้ยิ่งใหญ่",
@@ -1440,8 +1440,8 @@
       "account_id": "lionking",
       "chapters_count": 284,
       "total_views": 1800000,
-      "total_sales": 329697.2,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "total_sales": 329722.4,
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-12-01T00:00:00",
       "days_inactive": 0,
       "is_inactive_30d": false,
@@ -1457,8 +1457,8 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 343.8,
-      "views_7_chapters": 287,
+      "sales_7_chapters": 352.8,
+      "views_7_chapters": 292,
       "monthly_sales": {
         "2026-01": 4440.6,
         "2026-02": 4741.2,
@@ -1471,7 +1471,7 @@
         "2026-09": 964.8,
         "2026-10": 3418.2,
         "2026-11": 1089.0,
-        "2026-12": 172.8
+        "2026-12": 198.0
       },
       "monthly_sales_th": {
         "มกราคม": 4440.6,
@@ -1485,7 +1485,7 @@
         "กันยายน": 964.8,
         "ตุลาคม": 3418.2,
         "พฤศจิกายน": 1089.0,
-        "ธันวาคม": 172.8
+        "ธันวาคม": 198.0
       },
       "platform": "readrealm",
       "canonical_title": "เจ้าแห่งกงล้อโชคชะตา",
@@ -1501,7 +1501,7 @@
       "chapters_count": 147,
       "total_views": 972700,
       "total_sales": 225571.6,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-29T00:00:00",
       "days_inactive": 2,
       "is_inactive_30d": false,
@@ -1560,8 +1560,8 @@
       "account_id": "lionking",
       "chapters_count": 159,
       "total_views": 453700,
-      "total_sales": 156479.4,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "total_sales": 156486.6,
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-29T00:00:00",
       "days_inactive": 2,
       "is_inactive_30d": false,
@@ -1577,8 +1577,8 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 1890.0,
-      "views_7_chapters": 1758,
+      "sales_7_chapters": 1897.2,
+      "views_7_chapters": 1764,
       "monthly_sales": {
         "2026-01": 10569.6,
         "2026-02": 7450.2,
@@ -1591,7 +1591,7 @@
         "2026-09": 4795.2,
         "2026-10": 3231.0,
         "2026-11": 2518.2,
-        "2026-12": 151.2
+        "2026-12": 158.4
       },
       "monthly_sales_th": {
         "มกราคม": 10569.6,
@@ -1605,7 +1605,7 @@
         "กันยายน": 4795.2,
         "ตุลาคม": 3231.0,
         "พฤศจิกายน": 2518.2,
-        "ธันวาคม": 151.2
+        "ธันวาคม": 158.4
       },
       "platform": "readrealm",
       "canonical_title": "นักฆ่าระดับเทพ ข้าคือเงามืด",
@@ -1621,7 +1621,7 @@
       "chapters_count": 129,
       "total_views": 379400,
       "total_sales": 130645.8,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-21T00:00:00",
       "days_inactive": 10,
       "is_inactive_30d": false,
@@ -1640,12 +1640,12 @@
       "sales_7_chapters": 709.2,
       "views_7_chapters": 635,
       "monthly_sales": {
-        "2026-01": 0.0,
-        "2026-02": 0.0,
+        "2026-01": 2158.2,
+        "2026-02": 1686.6,
         "2026-03": 3711.6,
-        "2026-04": 0.0,
+        "2026-04": 1823.4,
         "2026-05": 1926.0,
-        "2026-06": 0.0,
+        "2026-06": 1528.2,
         "2026-07": 2433.6,
         "2026-08": 1371.6,
         "2026-09": 1321.2,
@@ -1654,12 +1654,12 @@
         "2026-12": 0.0
       },
       "monthly_sales_th": {
-        "มกราคม": 0.0,
-        "กุมภาพันธ์": 0.0,
+        "มกราคม": 2158.2,
+        "กุมภาพันธ์": 1686.6,
         "มีนาคม": 3711.6,
-        "เมษายน": 0.0,
+        "เมษายน": 1823.4,
         "พฤษภาคม": 1926.0,
-        "มิถุนายน": 0.0,
+        "มิถุนายน": 1528.2,
         "กรกฎาคม": 2433.6,
         "สิงหาคม": 1371.6,
         "กันยายน": 1321.2,
@@ -1681,7 +1681,7 @@
       "chapters_count": 241,
       "total_views": 643400,
       "total_sales": 128059.6,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-11T00:00:00",
       "days_inactive": 20,
       "is_inactive_30d": false,
@@ -1741,7 +1741,7 @@
       "chapters_count": 135,
       "total_views": 537200,
       "total_sales": 123224.4,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-29T00:00:00",
       "days_inactive": 2,
       "is_inactive_30d": false,
@@ -1799,9 +1799,9 @@
       "account": "แปลจนเมื่อย",
       "account_id": "lionking",
       "chapters_count": 67,
-      "total_views": 316700,
-      "total_sales": 106681.8,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "total_views": 316800,
+      "total_sales": 106692.6,
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-26T00:00:00",
       "days_inactive": 5,
       "is_inactive_30d": false,
@@ -1817,8 +1817,8 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 2256.9,
-      "views_7_chapters": 7767,
+      "sales_7_chapters": 2260.5,
+      "views_7_chapters": 7770,
       "monthly_sales": {
         "2026-01": 4894.2,
         "2026-02": 3501.0,
@@ -1831,7 +1831,7 @@
         "2026-09": 19167.6,
         "2026-10": 7196.4,
         "2026-11": 6319.8,
-        "2026-12": 77.4
+        "2026-12": 88.2
       },
       "monthly_sales_th": {
         "มกราคม": 4894.2,
@@ -1845,7 +1845,7 @@
         "กันยายน": 19167.6,
         "ตุลาคม": 7196.4,
         "พฤศจิกายน": 6319.8,
-        "ธันวาคม": 77.4
+        "ธันวาคม": 88.2
       },
       "platform": "readrealm",
       "canonical_title": "การกลับมาของบรรพชนรุ่นแรก: จอมยุทธ์ผู้แข็งแกร่งที่สุดกลับชาติมาเกิดเป็นทายาทในอีกพันปีต่อมา",
@@ -1860,8 +1860,8 @@
       "account_id": "lionking",
       "chapters_count": 118,
       "total_views": 391900,
-      "total_sales": 99610.2,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "total_sales": 99613.8,
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-30T00:00:00",
       "days_inactive": 1,
       "is_inactive_30d": false,
@@ -1877,8 +1877,8 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 3119.4,
-      "views_7_chapters": 2507,
+      "sales_7_chapters": 3123.0,
+      "views_7_chapters": 2510,
       "monthly_sales": {
         "2026-01": 5502.6,
         "2026-02": 5362.2,
@@ -1891,7 +1891,7 @@
         "2026-09": 8505.0,
         "2026-10": 6001.2,
         "2026-11": 5572.8,
-        "2026-12": 145.8
+        "2026-12": 149.4
       },
       "monthly_sales_th": {
         "มกราคม": 5502.6,
@@ -1905,7 +1905,7 @@
         "กันยายน": 8505.0,
         "ตุลาคม": 6001.2,
         "พฤศจิกายน": 5572.8,
-        "ธันวาคม": 145.8
+        "ธันวาคม": 149.4
       },
       "platform": "readrealm",
       "canonical_title": "ก่อกำเนิดราชันย์อสูร สู่หนทางวิวัฒนาการ",
@@ -1921,7 +1921,7 @@
       "chapters_count": 77,
       "total_views": 299500,
       "total_sales": 85586.4,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-29T00:00:00",
       "days_inactive": 2,
       "is_inactive_30d": false,
@@ -1981,7 +1981,7 @@
       "chapters_count": 134,
       "total_views": 318900,
       "total_sales": 60636.6,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-26T00:00:00",
       "days_inactive": 5,
       "is_inactive_30d": false,
@@ -2041,7 +2041,7 @@
       "chapters_count": 135,
       "total_views": 275800,
       "total_sales": 60168.6,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-12-01T00:00:00",
       "days_inactive": 0,
       "is_inactive_30d": false,
@@ -2101,7 +2101,7 @@
       "chapters_count": 158,
       "total_views": 220400,
       "total_sales": 39003.6,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2025-07-19T00:00:00",
       "days_inactive": 500,
       "is_inactive_30d": true,
@@ -2161,7 +2161,7 @@
       "chapters_count": 109,
       "total_views": 171000,
       "total_sales": 34000.2,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-12-01T00:00:00",
       "days_inactive": 0,
       "is_inactive_30d": false,
@@ -2222,7 +2222,7 @@
       "chapters_count": 135,
       "total_views": 474153,
       "total_sales": 31683.4,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-12-01 03:19:17",
       "days_inactive": 0,
       "is_inactive_30d": false,
@@ -2281,7 +2281,7 @@
       "chapters_count": 58,
       "total_views": 143600,
       "total_sales": 30493.8,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-30T00:00:00",
       "days_inactive": 1,
       "is_inactive_30d": false,
@@ -2340,8 +2340,8 @@
       "account_id": "lionking",
       "chapters_count": 75,
       "total_views": 88800,
-      "total_sales": 29237.4,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "total_sales": 29241,
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-30T00:00:00",
       "days_inactive": 1,
       "is_inactive_30d": false,
@@ -2357,8 +2357,8 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 1008.0,
-      "views_7_chapters": 829,
+      "sales_7_chapters": 1011.6,
+      "views_7_chapters": 833,
       "monthly_sales": {
         "2026-01": 2692.8,
         "2026-02": 2043.0,
@@ -2371,7 +2371,7 @@
         "2026-09": 1956.6,
         "2026-10": 1395.0,
         "2026-11": 1308.6,
-        "2026-12": 32.4
+        "2026-12": 36.0
       },
       "monthly_sales_th": {
         "มกราคม": 2692.8,
@@ -2385,7 +2385,7 @@
         "กันยายน": 1956.6,
         "ตุลาคม": 1395.0,
         "พฤศจิกายน": 1308.6,
-        "ธันวาคม": 32.4
+        "ธันวาคม": 36.0
       },
       "platform": "readrealm",
       "canonical_title": "จ้าวสายฟ้าเกิดใหม่ในฐานะสตรีมเมอร์",
@@ -2401,7 +2401,7 @@
       "chapters_count": 73,
       "total_views": 85800,
       "total_sales": 27093.6,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-28T00:00:00",
       "days_inactive": 3,
       "is_inactive_30d": false,
@@ -2461,7 +2461,7 @@
       "chapters_count": 123,
       "total_views": 156400,
       "total_sales": 26898.2,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-17T00:00:00",
       "days_inactive": 14,
       "is_inactive_30d": false,
@@ -2521,7 +2521,7 @@
       "chapters_count": 65,
       "total_views": 121200,
       "total_sales": 26051.4,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-13T00:00:00",
       "days_inactive": 18,
       "is_inactive_30d": false,
@@ -2580,15 +2580,15 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 67,
-      "total_views": 82287,
+      "total_views": 82292,
       "total_sales": 22284.0,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-26 23:03:49",
       "days_inactive": 4,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 1766,
-        "views_growth_pct": 2.19,
+        "views_delta": 1771,
+        "views_growth_pct": 2.2,
         "sales_delta": 630.0,
         "sales_growth_pct": 2.91
       },
@@ -2641,7 +2641,7 @@
       "chapters_count": 63,
       "total_views": 78100,
       "total_sales": 19927.8,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-25T00:00:00",
       "days_inactive": 6,
       "is_inactive_30d": false,
@@ -2700,15 +2700,15 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 76,
-      "total_views": 94775,
+      "total_views": 94782,
       "total_sales": 16624.8,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-22 18:07:50",
       "days_inactive": 8,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 8820,
-        "views_growth_pct": 10.26,
+        "views_delta": 8827,
+        "views_growth_pct": 10.27,
         "sales_delta": 1182.5999999999985,
         "sales_growth_pct": 7.66
       },
@@ -2761,7 +2761,7 @@
       "chapters_count": 53,
       "total_views": 46000,
       "total_sales": 12956.4,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-10-23T00:00:00",
       "days_inactive": 39,
       "is_inactive_30d": true,
@@ -2778,7 +2778,7 @@
         "sales_growth_pct": 0.0
       },
       "sales_7_chapters": 1047.6,
-      "views_7_chapters": 924,
+      "views_7_chapters": 925,
       "monthly_sales": {
         "2026-01": 1157.4,
         "2026-02": 1112.4,
@@ -2820,14 +2820,14 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 135,
-      "total_views": 172816,
+      "total_views": 172817,
       "total_sales": 9745.2,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-29 17:37:36",
       "days_inactive": 1,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 1160,
+        "views_delta": 1161,
         "views_growth_pct": 0.68,
         "sales_delta": 55.80000000000109,
         "sales_growth_pct": 0.58
@@ -2881,7 +2881,7 @@
       "chapters_count": 38,
       "total_views": 28500,
       "total_sales": 9093.6,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-28T00:00:00",
       "days_inactive": 3,
       "is_inactive_30d": false,
@@ -2940,8 +2940,8 @@
       "account_id": "lionking",
       "chapters_count": 30,
       "total_views": 34800,
-      "total_sales": 9082.8,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "total_sales": 9084.6,
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-28T00:00:00",
       "days_inactive": 3,
       "is_inactive_30d": false,
@@ -2957,8 +2957,8 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 840.6,
-      "views_7_chapters": 808,
+      "sales_7_chapters": 842.4,
+      "views_7_chapters": 809,
       "monthly_sales": {
         "2026-01": 0.0,
         "2026-02": 0.0,
@@ -2971,7 +2971,7 @@
         "2026-09": 3864.6,
         "2026-10": 1927.8,
         "2026-11": 714.6,
-        "2026-12": 5.4
+        "2026-12": 7.2
       },
       "monthly_sales_th": {
         "มกราคม": 0.0,
@@ -2985,7 +2985,7 @@
         "กันยายน": 3864.6,
         "ตุลาคม": 1927.8,
         "พฤศจิกายน": 714.6,
-        "ธันวาคม": 5.4
+        "ธันวาคม": 7.2
       },
       "platform": "readrealm",
       "canonical_title": "จุติฮันเตอร์วันสิ้นโลก: ฉันมีระบบค่าประสบการณ์",
@@ -3001,7 +3001,7 @@
       "chapters_count": 45,
       "total_views": 50500,
       "total_sales": 9009,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-15T00:00:00",
       "days_inactive": 16,
       "is_inactive_30d": false,
@@ -3061,7 +3061,7 @@
       "chapters_count": 33,
       "total_views": 22100,
       "total_sales": 8485.2,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-21T00:00:00",
       "days_inactive": 10,
       "is_inactive_30d": false,
@@ -3120,14 +3120,14 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 65,
-      "total_views": 94478,
+      "total_views": 94479,
       "total_sales": 6894.0,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-13 05:47:12",
       "days_inactive": 18,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 318,
+        "views_delta": 319,
         "views_growth_pct": 0.34,
         "sales_delta": 57.600000000000364,
         "sales_growth_pct": 0.84
@@ -3181,7 +3181,7 @@
       "chapters_count": 38,
       "total_views": 43200,
       "total_sales": 6867,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-27T00:00:00",
       "days_inactive": 4,
       "is_inactive_30d": false,
@@ -3198,7 +3198,7 @@
         "sales_growth_pct": 0.0
       },
       "sales_7_chapters": 631.8,
-      "views_7_chapters": 638,
+      "views_7_chapters": 639,
       "monthly_sales": {
         "2026-01": 0.0,
         "2026-02": 0.0,
@@ -3240,14 +3240,14 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 284,
-      "total_views": 617418,
+      "total_views": 617445,
       "total_sales": 6757.2,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-12-01 03:12:50",
       "days_inactive": 0,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 8014,
+        "views_delta": 8041,
         "views_growth_pct": 1.32,
         "sales_delta": 149.39999999999964,
         "sales_growth_pct": 2.26
@@ -3301,7 +3301,7 @@
       "chapters_count": 36,
       "total_views": 22300,
       "total_sales": 6066,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-10T00:00:00",
       "days_inactive": 21,
       "is_inactive_30d": false,
@@ -3360,15 +3360,15 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 118,
-      "total_views": 79015,
+      "total_views": 79026,
       "total_sales": 4528.8,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-12-01 13:11:55",
       "days_inactive": 0,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 770,
-        "views_growth_pct": 0.98,
+        "views_delta": 781,
+        "views_growth_pct": 1.0,
         "sales_delta": 46.80000000000018,
         "sales_growth_pct": 1.04
       },
@@ -3420,15 +3420,15 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 159,
-      "total_views": 62903,
+      "total_views": 62907,
       "total_sales": 3870.0,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-29 17:43:24",
       "days_inactive": 1,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 2351,
-        "views_growth_pct": 3.88,
+        "views_delta": 2355,
+        "views_growth_pct": 3.89,
         "sales_delta": 126.0,
         "sales_growth_pct": 3.37
       },
@@ -3481,7 +3481,7 @@
       "chapters_count": 30,
       "total_views": 8200,
       "total_sales": 3781.8,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-18T00:00:00",
       "days_inactive": 13,
       "is_inactive_30d": false,
@@ -3540,15 +3540,15 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 109,
-      "total_views": 53908,
+      "total_views": 53909,
       "total_sales": 3540.6,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-12-01 03:14:31",
       "days_inactive": 0,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 1168,
-        "views_growth_pct": 2.21,
+        "views_delta": 1169,
+        "views_growth_pct": 2.22,
         "sales_delta": 100.79999999999973,
         "sales_growth_pct": 2.93
       },
@@ -3601,7 +3601,7 @@
       "chapters_count": 22,
       "total_views": 36900,
       "total_sales": 3506.4,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-30T00:00:00",
       "days_inactive": 1,
       "is_inactive_30d": false,
@@ -3661,7 +3661,7 @@
       "chapters_count": 44,
       "total_views": 13100,
       "total_sales": 3493.8,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-10-23T00:00:00",
       "days_inactive": 39,
       "is_inactive_30d": true,
@@ -3720,14 +3720,14 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 58,
-      "total_views": 39987,
+      "total_views": 39989,
       "total_sales": 3398.4,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-12-01 00:04:38",
       "days_inactive": 0,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 277,
+        "views_delta": 279,
         "views_growth_pct": 0.7,
         "sales_delta": 39.59999999999991,
         "sales_growth_pct": 1.18
@@ -3780,17 +3780,17 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 75,
-      "total_views": 21498,
-      "total_sales": 3384.0,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "total_views": 21500,
+      "total_sales": 3385.8,
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-30 21:05:52",
       "days_inactive": 0,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 780,
-        "views_growth_pct": 3.76,
-        "sales_delta": 109.80000000000018,
-        "sales_growth_pct": 3.35
+        "views_delta": 782,
+        "views_growth_pct": 3.77,
+        "sales_delta": 111.60000000000036,
+        "sales_growth_pct": 3.41
       },
       "growth_30d": {
         "views_delta": 0,
@@ -3798,7 +3798,7 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 171.0,
+      "sales_7_chapters": 172.8,
       "views_7_chapters": 0,
       "monthly_sales": {
         "2026-01": 190.8,
@@ -3812,7 +3812,7 @@
         "2026-09": 248.4,
         "2026-10": 162.0,
         "2026-11": 253.8,
-        "2026-12": 5.4
+        "2026-12": 7.2
       },
       "monthly_sales_th": {
         "มกราคม": 190.8,
@@ -3826,7 +3826,7 @@
         "กันยายน": 248.4,
         "ตุลาคม": 162.0,
         "พฤศจิกายน": 253.8,
-        "ธันวาคม": 5.4
+        "ธันวาคม": 7.2
       },
       "canonical_title": "จ้าวสายฟ้าเกิดใหม่ในฐานะสตรีมเมอร์",
       "cross_platform_key": "จ้าวสายฟ้าเกิดใหม่ในฐานะสตรีมเมอร์",
@@ -3840,15 +3840,15 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 373,
-      "total_views": 34775,
+      "total_views": 34780,
       "total_sales": 3138.6,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-30 19:30:30",
       "days_inactive": 0,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 670,
-        "views_growth_pct": 1.96,
+        "views_delta": 675,
+        "views_growth_pct": 1.98,
         "sales_delta": 147.5999999999999,
         "sales_growth_pct": 4.93
       },
@@ -3899,9 +3899,9 @@
       "account": "แปลจนเมื่อย",
       "account_id": "lionking",
       "chapters_count": 37,
-      "total_views": 10500,
-      "total_sales": 2671.2,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "total_views": 10600,
+      "total_sales": 2673,
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-12-01T00:00:00",
       "days_inactive": 0,
       "is_inactive_30d": false,
@@ -3917,8 +3917,8 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 108.0,
-      "views_7_chapters": 90,
+      "sales_7_chapters": 109.8,
+      "views_7_chapters": 91,
       "monthly_sales": {
         "2026-01": 0.0,
         "2026-02": 0.0,
@@ -3931,7 +3931,7 @@
         "2026-09": 540.0,
         "2026-10": 352.8,
         "2026-11": 194.4,
-        "2026-12": 10.8
+        "2026-12": 12.6
       },
       "monthly_sales_th": {
         "มกราคม": 0.0,
@@ -3945,7 +3945,7 @@
         "กันยายน": 540.0,
         "ตุลาคม": 352.8,
         "พฤศจิกายน": 194.4,
-        "ธันวาคม": 10.8
+        "ธันวาคม": 12.6
       },
       "platform": "readrealm",
       "canonical_title": "นักรบระดับ SSS ขอหวนคืนมาเป็นราชา",
@@ -3960,8 +3960,8 @@
       "account_id": "lionking",
       "chapters_count": 31,
       "total_views": 7300,
-      "total_sales": 2628,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "total_sales": 2629.8,
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-30T00:00:00",
       "days_inactive": 1,
       "is_inactive_30d": false,
@@ -3977,8 +3977,8 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 630.0,
-      "views_7_chapters": 401,
+      "sales_7_chapters": 631.8,
+      "views_7_chapters": 402,
       "monthly_sales": {
         "2026-01": 0.0,
         "2026-02": 0.0,
@@ -3991,7 +3991,7 @@
         "2026-09": 0.0,
         "2026-10": 0.0,
         "2026-11": 2455.2,
-        "2026-12": 172.8
+        "2026-12": 174.6
       },
       "monthly_sales_th": {
         "มกราคม": 0.0,
@@ -4005,7 +4005,7 @@
         "กันยายน": 0.0,
         "ตุลาคม": 0.0,
         "พฤศจิกายน": 2455.2,
-        "ธันวาคม": 172.8
+        "ธันวาคม": 174.6
       },
       "platform": "readrealm",
       "canonical_title": "ราชันย์แห่งห้วงอเวจี: การหวนคืนของยอดอัจฉริยะที่ถูกหยามเหยียด!",
@@ -4020,8 +4020,8 @@
       "account_id": "lionking",
       "chapters_count": 30,
       "total_views": 15300,
-      "total_sales": 2502,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "total_sales": 2503.8,
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-30T00:00:00",
       "days_inactive": 1,
       "is_inactive_30d": false,
@@ -4037,8 +4037,8 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 444.6,
-      "views_7_chapters": 342,
+      "sales_7_chapters": 446.4,
+      "views_7_chapters": 343,
       "monthly_sales": {
         "2026-01": 0.0,
         "2026-02": 0.0,
@@ -4051,7 +4051,7 @@
         "2026-09": 540.0,
         "2026-10": 498.6,
         "2026-11": 748.8,
-        "2026-12": 7.2
+        "2026-12": 9.0
       },
       "monthly_sales_th": {
         "มกราคม": 0.0,
@@ -4065,7 +4065,7 @@
         "กันยายน": 540.0,
         "ตุลาคม": 498.6,
         "พฤศจิกายน": 748.8,
-        "ธันวาคม": 7.2
+        "ธันวาคม": 9.0
       },
       "platform": "readrealm",
       "canonical_title": "เนโครแมนเซอร์: จากร่างแยกโครงกระดูกสู่เส้นทางเทพเจ้า",
@@ -4082,7 +4082,7 @@
       "chapters_count": 33,
       "total_views": 9719,
       "total_sales": 2106.0,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-21 04:47:38",
       "days_inactive": 10,
       "is_inactive_30d": false,
@@ -4142,7 +4142,7 @@
       "chapters_count": 63,
       "total_views": 29932,
       "total_sales": 2086.2,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-25 10:49:55",
       "days_inactive": 5,
       "is_inactive_30d": false,
@@ -4201,7 +4201,7 @@
       "chapters_count": 49,
       "total_views": 8100,
       "total_sales": 2071.8,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-27T00:00:00",
       "days_inactive": 4,
       "is_inactive_30d": false,
@@ -4261,7 +4261,7 @@
       "chapters_count": 39,
       "total_views": 5900,
       "total_sales": 1967.4,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-30T00:00:00",
       "days_inactive": 1,
       "is_inactive_30d": false,
@@ -4320,15 +4320,15 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 31,
-      "total_views": 10772,
+      "total_views": 10780,
       "total_sales": 1846.8,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-30 03:57:34",
       "days_inactive": 1,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 10734,
-        "views_growth_pct": 28247.37,
+        "views_delta": 10742,
+        "views_growth_pct": 28268.42,
         "sales_delta": 1846.8,
         "sales_growth_pct": 100.0
       },
@@ -4381,7 +4381,7 @@
       "chapters_count": 31,
       "total_views": 6800,
       "total_sales": 1841.4,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-26T00:00:00",
       "days_inactive": 5,
       "is_inactive_30d": false,
@@ -4441,7 +4441,7 @@
       "chapters_count": 24,
       "total_views": 5100,
       "total_sales": 1738.8,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-25T00:00:00",
       "days_inactive": 6,
       "is_inactive_30d": false,
@@ -4579,7 +4579,7 @@
       "chapters_count": 38,
       "total_views": 7354,
       "total_sales": 1528.2,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-28 00:42:56",
       "days_inactive": 3,
       "is_inactive_30d": false,
@@ -4639,7 +4639,7 @@
       "chapters_count": 154,
       "total_views": 58249,
       "total_sales": 1517.4,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-26 23:01:18",
       "days_inactive": 4,
       "is_inactive_30d": false,
@@ -4698,9 +4698,9 @@
       "chapters_count": 25,
       "total_views": 7400,
       "total_sales": 1503,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
-      "last_chapter_updated_at": "2026-11-16T00:00:00",
-      "days_inactive": 15,
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
+      "last_chapter_updated_at": "",
+      "days_inactive": 0,
       "is_inactive_30d": false,
       "growth_7d": {
         "views_delta": 0,
@@ -4758,7 +4758,7 @@
       "chapters_count": 31,
       "total_views": 8000,
       "total_sales": 1375.2,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-20T00:00:00",
       "days_inactive": 11,
       "is_inactive_30d": false,
@@ -4819,7 +4819,7 @@
       "chapters_count": 134,
       "total_views": 41669,
       "total_sales": 1328.4,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-26 23:26:08",
       "days_inactive": 4,
       "is_inactive_30d": false,
@@ -4877,15 +4877,15 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 30,
-      "total_views": 10613,
+      "total_views": 10618,
       "total_sales": 1301.4,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-28 00:29:46",
       "days_inactive": 3,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 183,
-        "views_growth_pct": 1.75,
+        "views_delta": 188,
+        "views_growth_pct": 1.8,
         "sales_delta": 25.200000000000045,
         "sales_growth_pct": 1.97
       },
@@ -4939,7 +4939,7 @@
       "chapters_count": 45,
       "total_views": 17825,
       "total_sales": 1206.0,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-15 01:09:44",
       "days_inactive": 16,
       "is_inactive_30d": false,
@@ -4997,15 +4997,15 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 53,
-      "total_views": 9675,
+      "total_views": 9677,
       "total_sales": 1196.0,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-10-23 17:01:52",
       "days_inactive": 38,
       "is_inactive_30d": true,
       "growth_7d": {
-        "views_delta": 183,
-        "views_growth_pct": 1.93,
+        "views_delta": 185,
+        "views_growth_pct": 1.95,
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
@@ -5059,7 +5059,7 @@
       "chapters_count": 36,
       "total_views": 7550,
       "total_sales": 1020.6,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-10 18:01:43",
       "days_inactive": 20,
       "is_inactive_30d": false,
@@ -5119,7 +5119,7 @@
       "chapters_count": 129,
       "total_views": 14578,
       "total_sales": 993.6,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-21 04:57:06",
       "days_inactive": 10,
       "is_inactive_30d": false,
@@ -5179,7 +5179,7 @@
       "chapters_count": 123,
       "total_views": 26121,
       "total_sales": 901.8,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-17 19:49:35",
       "days_inactive": 13,
       "is_inactive_30d": false,
@@ -5314,15 +5314,15 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 147,
-      "total_views": 50481,
+      "total_views": 50482,
       "total_sales": 871.0,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-29 21:27:53",
       "days_inactive": 1,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 467,
-        "views_growth_pct": 0.93,
+        "views_delta": 468,
+        "views_growth_pct": 0.94,
         "sales_delta": 3.6000000000000227,
         "sales_growth_pct": 0.42
       },
@@ -5375,7 +5375,7 @@
       "chapters_count": 19,
       "total_views": 4000,
       "total_sales": 784.8,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-26T00:00:00",
       "days_inactive": 5,
       "is_inactive_30d": false,
@@ -5436,7 +5436,7 @@
       "chapters_count": 38,
       "total_views": 15062,
       "total_sales": 763.2,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-24 22:20:23",
       "days_inactive": 6,
       "is_inactive_30d": false,
@@ -5573,7 +5573,7 @@
       "chapters_count": 73,
       "total_views": 8232,
       "total_sales": 666.0,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-28 00:27:33",
       "days_inactive": 3,
       "is_inactive_30d": false,
@@ -5631,15 +5631,15 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 218,
-      "total_views": 17286,
+      "total_views": 17291,
       "total_sales": 644.4,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-26 23:24:45",
       "days_inactive": 4,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 1059,
-        "views_growth_pct": 6.53,
+        "views_delta": 1064,
+        "views_growth_pct": 6.56,
         "sales_delta": 90.0,
         "sales_growth_pct": 16.23
       },
@@ -5692,7 +5692,7 @@
       "chapters_count": 16,
       "total_views": 4700,
       "total_sales": 633.6,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-10T00:00:00",
       "days_inactive": 21,
       "is_inactive_30d": false,
@@ -5752,7 +5752,7 @@
       "chapters_count": 18,
       "total_views": 2700,
       "total_sales": 581.4,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-19T00:00:00",
       "days_inactive": 12,
       "is_inactive_30d": false,
@@ -5811,17 +5811,17 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 30,
-      "total_views": 2251,
-      "total_sales": 559.8,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "total_views": 2252,
+      "total_sales": 561.6,
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-18 22:30:59",
       "days_inactive": 12,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 220,
-        "views_growth_pct": 10.83,
-        "sales_delta": 88.19999999999993,
-        "sales_growth_pct": 18.7
+        "views_delta": 221,
+        "views_growth_pct": 10.88,
+        "sales_delta": 90.0,
+        "sales_growth_pct": 19.08
       },
       "growth_30d": {
         "views_delta": 0,
@@ -5843,7 +5843,7 @@
         "2026-09": 21.6,
         "2026-10": 383.4,
         "2026-11": 153.0,
-        "2026-12": 1.8
+        "2026-12": 3.6
       },
       "monthly_sales_th": {
         "มกราคม": 0.0,
@@ -5857,7 +5857,7 @@
         "กันยายน": 21.6,
         "ตุลาคม": 383.4,
         "พฤศจิกายน": 153.0,
-        "ธันวาคม": 1.8
+        "ธันวาคม": 3.6
       },
       "canonical_title": "ยุคเปลี่ยนอาชีพ: ผู้หลอมรวม เปิดฉากฟิวชั่นกองทัพอันเดด!",
       "cross_platform_key": "ยุคเปลี่ยนอาชีพผู้หลอมรวมเปิดฉากฟิวชั่นกองทัพอันเดด",
@@ -5948,15 +5948,15 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 37,
-      "total_views": 5664,
+      "total_views": 5666,
       "total_sales": 541.8,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-12-01 03:30:22",
       "days_inactive": 0,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 122,
-        "views_growth_pct": 2.2,
+        "views_delta": 124,
+        "views_growth_pct": 2.24,
         "sales_delta": 7.199999999999932,
         "sales_growth_pct": 1.35
       },
@@ -6010,7 +6010,7 @@
       "chapters_count": 50,
       "total_views": 2723,
       "total_sales": 509.4,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-27 00:31:16",
       "days_inactive": 4,
       "is_inactive_30d": false,
@@ -6070,7 +6070,7 @@
       "chapters_count": 241,
       "total_views": 18417,
       "total_sales": 484.2,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-11 23:08:25",
       "days_inactive": 19,
       "is_inactive_30d": false,
@@ -6207,7 +6207,7 @@
       "chapters_count": 24,
       "total_views": 8087,
       "total_sales": 435.6,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-25 10:44:27",
       "days_inactive": 5,
       "is_inactive_30d": false,
@@ -6265,15 +6265,15 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 22,
-      "total_views": 12670,
+      "total_views": 12671,
       "total_sales": 396.0,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-30 21:04:11",
       "days_inactive": 0,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 158,
-        "views_growth_pct": 1.26,
+        "views_delta": 159,
+        "views_growth_pct": 1.27,
         "sales_delta": 5.399999999999977,
         "sales_growth_pct": 1.38
       },
@@ -6327,7 +6327,7 @@
       "chapters_count": 25,
       "total_views": 4408,
       "total_sales": 381.6,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-16 18:02:51",
       "days_inactive": 14,
       "is_inactive_30d": false,
@@ -6464,7 +6464,7 @@
       "chapters_count": 19,
       "total_views": 3169,
       "total_sales": 349.2,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-26 00:30:32",
       "days_inactive": 5,
       "is_inactive_30d": false,
@@ -6678,7 +6678,7 @@
       "chapters_count": 39,
       "total_views": 1980,
       "total_sales": 320.4,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-30 03:59:06",
       "days_inactive": 1,
       "is_inactive_30d": false,
@@ -6737,7 +6737,7 @@
       "chapters_count": 17,
       "total_views": 2500,
       "total_sales": 307.8,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-10-28T00:00:00",
       "days_inactive": 34,
       "is_inactive_30d": true,
@@ -6798,7 +6798,7 @@
       "chapters_count": 44,
       "total_views": 3216,
       "total_sales": 291.6,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-10-23 16:58:46",
       "days_inactive": 38,
       "is_inactive_30d": true,
@@ -7012,7 +7012,7 @@
       "chapters_count": 31,
       "total_views": 4808,
       "total_sales": 261.0,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-26 00:35:20",
       "days_inactive": 5,
       "is_inactive_30d": false,
@@ -7226,7 +7226,7 @@
       "chapters_count": 30,
       "total_views": 4903,
       "total_sales": 241.2,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-12-01 00:06:16",
       "days_inactive": 0,
       "is_inactive_30d": false,
@@ -7517,7 +7517,7 @@
       "chapters_count": 16,
       "total_views": 2051,
       "total_sales": 190.8,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-10 18:04:34",
       "days_inactive": 20,
       "is_inactive_30d": false,
@@ -7652,15 +7652,15 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 18,
-      "total_views": 8508,
+      "total_views": 8509,
       "total_sales": 174.6,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-19 21:16:01",
       "days_inactive": 11,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 1073,
-        "views_growth_pct": 14.43,
+        "views_delta": 1074,
+        "views_growth_pct": 14.45,
         "sales_delta": 100.8,
         "sales_growth_pct": 136.59
       },
@@ -7868,7 +7868,7 @@
       "chapters_count": 31,
       "total_views": 1726,
       "total_sales": 160.2,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-20 02:32:56",
       "days_inactive": 11,
       "is_inactive_30d": false,
@@ -8467,7 +8467,7 @@
       "chapters_count": 17,
       "total_views": 1329,
       "total_sales": 30.6,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-10-28 13:23:11",
       "days_inactive": 33,
       "is_inactive_30d": true,
@@ -8680,7 +8680,7 @@
       "chapters_count": 10,
       "total_views": 3100,
       "total_sales": 0,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-30T00:00:00",
       "days_inactive": 1,
       "is_inactive_30d": false,
@@ -8740,7 +8740,7 @@
       "chapters_count": 9,
       "total_views": 1400,
       "total_sales": 0,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-25T00:00:00",
       "days_inactive": 6,
       "is_inactive_30d": false,
@@ -8800,7 +8800,7 @@
       "chapters_count": 7,
       "total_views": 428,
       "total_sales": 0,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-16T00:00:00",
       "days_inactive": 15,
       "is_inactive_30d": false,
@@ -8860,7 +8860,7 @@
       "chapters_count": 10,
       "total_views": 581,
       "total_sales": 0,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-13T00:00:00",
       "days_inactive": 18,
       "is_inactive_30d": false,
@@ -8920,7 +8920,7 @@
       "chapters_count": 9,
       "total_views": 488,
       "total_sales": 0,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-09T00:00:00",
       "days_inactive": 22,
       "is_inactive_30d": false,
@@ -8980,7 +8980,7 @@
       "chapters_count": 0,
       "total_views": 13,
       "total_sales": 0,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "",
       "days_inactive": 0,
       "is_inactive_30d": false,
@@ -9040,7 +9040,7 @@
       "chapters_count": 7,
       "total_views": 374,
       "total_sales": 0,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-30T00:00:00",
       "days_inactive": 1,
       "is_inactive_30d": false,
@@ -9100,7 +9100,7 @@
       "chapters_count": 4,
       "total_views": 533,
       "total_sales": 0,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-06-06T00:00:00",
       "days_inactive": 178,
       "is_inactive_30d": true,
@@ -9161,7 +9161,7 @@
       "chapters_count": 4,
       "total_views": 652,
       "total_sales": 0.0,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-06-06 15:42:08",
       "days_inactive": 177,
       "is_inactive_30d": true,
@@ -9221,7 +9221,7 @@
       "chapters_count": 7,
       "total_views": 1122,
       "total_sales": 0.0,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-30 04:37:14",
       "days_inactive": 1,
       "is_inactive_30d": false,
@@ -9281,7 +9281,7 @@
       "chapters_count": 0,
       "total_views": 235,
       "total_sales": 0.0,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "",
       "days_inactive": 999,
       "is_inactive_30d": true,
@@ -9341,7 +9341,7 @@
       "chapters_count": 9,
       "total_views": 1833,
       "total_sales": 0.0,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-09 01:48:03",
       "days_inactive": 22,
       "is_inactive_30d": false,
@@ -9401,7 +9401,7 @@
       "chapters_count": 10,
       "total_views": 791,
       "total_sales": 0.0,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-13 05:51:09",
       "days_inactive": 18,
       "is_inactive_30d": false,
@@ -9461,7 +9461,7 @@
       "chapters_count": 7,
       "total_views": 488,
       "total_sales": 0.0,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-16 17:41:57",
       "days_inactive": 14,
       "is_inactive_30d": false,
@@ -9521,7 +9521,7 @@
       "chapters_count": 9,
       "total_views": 1367,
       "total_sales": 0.0,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-25 10:59:09",
       "days_inactive": 5,
       "is_inactive_30d": false,
@@ -9581,7 +9581,7 @@
       "chapters_count": 10,
       "total_views": 1843,
       "total_sales": 0.0,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-30 04:36:21",
       "days_inactive": 1,
       "is_inactive_30d": false,
@@ -9641,7 +9641,7 @@
       "chapters_count": 5,
       "total_views": 94,
       "total_sales": 0.0,
-      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "recorded_at": "2026-12-01T09:08:22.590974+00:00",
       "last_chapter_updated_at": "2026-11-19 20:53:43",
       "days_inactive": 11,
       "is_inactive_30d": false,

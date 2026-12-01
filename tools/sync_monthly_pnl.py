@@ -28,18 +28,73 @@ DEFAULT_PASSCODE = "10211032"
 MONTHS_2026 = [
     "2026-01", "2026-02", "2026-03", "2026-04",
     "2026-05", "2026-06", "2026-07", "2026-08",
-    "2026-09", "2026-10", "2026-11"
+    "2026-09", "2026-10", "2026-11", "2026-12"
 ]
+
+THAI_MONTH_NAMES = {
+    1: "มกราคม", 2: "กุมภาพันธ์", 3: "มีนาคม", 4: "เมษายน",
+    5: "พฤษภาคม", 6: "มิถุนายน", 7: "กรกฎาคม", 8: "สิงหาคม",
+    9: "กันยายน", 10: "ตุลาคม", 11: "พฤศจิกายน", 12: "ธันวาคม"
+}
+
+def load_monthly_sales_map(target_month: str) -> Dict[str, float]:
+    """Load combined monthly sales (ReadRealm + Kairew + Chaply) per manga from grouped_matched_comics.json."""
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    grouped_path = os.path.join(script_dir, "data", "grouped_matched_comics.json")
+    if not os.path.exists(grouped_path):
+        return {}
+    try:
+        parts = target_month.split("-")
+        month_num = int(parts[1]) if len(parts) >= 2 else 0
+        thai_month = THAI_MONTH_NAMES.get(month_num, "")
+        with open(grouped_path, "r", encoding="utf-8") as f:
+            groups = json.load(f)
+        sales_map: Dict[str, float] = {}
+        for g in groups:
+            if not isinstance(g, dict):
+                continue
+            title = str(g.get("title") or "").strip()
+            key = str(g.get("key") or "").strip()
+            if not title and not key:
+                continue
+            total_m = 0.0
+            for plat in ("readrealm", "kairew", "chaply"):
+                p_obj = g.get(plat)
+                if not isinstance(p_obj, dict) or not p_obj.get("exists"):
+                    continue
+                ms = p_obj.get("monthly_sales") or {}
+                if not isinstance(ms, dict):
+                    continue
+                val = ms.get(target_month)
+                if val is None and thai_month:
+                    val = ms.get(thai_month)
+                if val is not None:
+                    try:
+                        total_m += float(val)
+                    except (ValueError, TypeError):
+                        pass
+            total_m = round(total_m, 2)
+            if title:
+                sales_map[title] = total_m
+            if key and key != title:
+                sales_map[key] = total_m
+        return sales_map
+    except Exception:
+        return {}
 
 def sync_single_month(gas_url: str, passcode: str, target_month: str, timeout: int = 90) -> Dict[str, Any]:
     """Call GAS API to calculate and sync a single month to MangaSales sheet."""
+    monthly_sales_map = load_monthly_sales_map(target_month)
+    inner_payload: Dict[str, Any] = {
+        "targetMonth": target_month,
+        "month": target_month
+    }
+    if monthly_sales_map:
+        inner_payload["monthlySalesMap"] = monthly_sales_map
     payload = {
         "action": "SYNC_AND_CALCULATE_MONTHLY_PL",
         "passcode": passcode,
-        "payload": {
-            "targetMonth": target_month,
-            "month": target_month
-        }
+        "payload": inner_payload
     }
     data_bytes = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(

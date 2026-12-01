@@ -1,25 +1,25 @@
 {
-  "pipeline_recorded_at": "2026-12-01T08:05:38.367409+00:00",
+  "pipeline_recorded_at": "2026-12-01T08:50:10.693378+00:00",
   "date_reference": "2026-12-01",
   "total_comics": 52,
-  "total_sales_portfolio": 2796660.5,
-  "total_views_portfolio": 10355317,
+  "total_sales_portfolio": 2796734.3,
+  "total_views_portfolio": 10355517,
   "portfolio_monthly_sales": {
-    "2026-01": 94436.2,
-    "2026-02": 87457.0,
+    "2026-01": 96594.4,
+    "2026-02": 89143.6,
     "2026-03": 86030.8,
-    "2026-04": 70510.4,
+    "2026-04": 72333.8,
     "2026-05": 58587.2,
-    "2026-06": 58789.4,
+    "2026-06": 60317.6,
     "2026-07": 95737.6,
     "2026-08": 85900.4,
     "2026-09": 89932.8,
     "2026-10": 67012.0,
     "2026-11": 56749.2,
-    "2026-12": 1605.6
+    "2026-12": 1679.4
   },
-  "lionking_sales": 2796660.5,
-  "lionking_views": 10355317,
+  "lionking_sales": 2796734.3,
+  "lionking_views": 10355517,
   "lionking_count": 52,
   "adieu_sales": 0,
   "adieu_views": 0,
@@ -27,8 +27,8 @@
   "top_sales_comic": "อาจารย์ ศิษย์บ้าขอกบฎนะขอรับ",
   "top_growth_comic_7d": "",
   "top_growth_comic_30d": "",
-  "total_inactive_30d": 5,
-  "total_active_30d": 47,
+  "total_inactive_30d": 6,
+  "total_active_30d": 46,
   "has_7d_baseline": false,
   "has_30d_baseline": false,
   "comics": [
@@ -39,11 +39,11 @@
       "account_id": "lionking",
       "chapters_count": 218,
       "total_views": 1300000,
-      "total_sales": 499054.4,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
-      "last_chapter_updated_at": "",
-      "days_inactive": 0,
-      "is_inactive_30d": false,
+      "total_sales": 499056.2,
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
+      "last_chapter_updated_at": "2025-05-20T00:00:00",
+      "days_inactive": 560,
+      "is_inactive_30d": true,
       "growth_7d": {
         "views_delta": 0,
         "views_growth_pct": 0.0,
@@ -56,8 +56,8 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 2046.6,
-      "views_7_chapters": 1705,
+      "sales_7_chapters": 36.6,
+      "views_7_chapters": 62000,
       "monthly_sales": {
         "2026-01": 3970.8,
         "2026-02": 3052.8,
@@ -70,7 +70,7 @@
         "2026-09": 3580.2,
         "2026-10": 2514.6,
         "2026-11": 3241.8,
-        "2026-12": 54.0
+        "2026-12": 55.8
       },
       "monthly_sales_th": {
         "มกราคม": 3970.8,
@@ -84,7 +84,7 @@
         "กันยายน": 3580.2,
         "ตุลาคม": 2514.6,
         "พฤศจิกายน": 3241.8,
-        "ธันวาคม": 54.0
+        "ธันวาคม": 55.8
       }
     },
     {
@@ -94,8 +94,8 @@
       "account_id": "lionking",
       "chapters_count": 373,
       "total_views": 1200000,
-      "total_sales": 465590.1,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "total_sales": 465604.5,
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "",
       "days_inactive": 0,
       "is_inactive_30d": false,
@@ -125,7 +125,7 @@
         "2026-09": 6642.0,
         "2026-10": 5733.0,
         "2026-11": 5506.2,
-        "2026-12": 311.4
+        "2026-12": 325.8
       },
       "monthly_sales_th": {
         "มกราคม": 10315.8,
@@ -139,7 +139,7 @@
         "กันยายน": 6642.0,
         "ตุลาคม": 5733.0,
         "พฤศจิกายน": 5506.2,
-        "ธันวาคม": 311.4
+        "ธันวาคม": 325.8
       }
     },
     {
@@ -149,8 +149,8 @@
       "account_id": "lionking",
       "chapters_count": 284,
       "total_views": 1800000,
-      "total_sales": 329697.2,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "total_sales": 329722.4,
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-12-01T00:00:00",
       "days_inactive": 0,
       "is_inactive_30d": false,
@@ -166,8 +166,8 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 343.8,
-      "views_7_chapters": 287,
+      "sales_7_chapters": 352.8,
+      "views_7_chapters": 292,
       "monthly_sales": {
         "2026-01": 4440.6,
         "2026-02": 4741.2,
@@ -180,7 +180,7 @@
         "2026-09": 964.8,
         "2026-10": 3418.2,
         "2026-11": 1089.0,
-        "2026-12": 172.8
+        "2026-12": 198.0
       },
       "monthly_sales_th": {
         "มกราคม": 4440.6,
@@ -194,7 +194,7 @@
         "กันยายน": 964.8,
         "ตุลาคม": 3418.2,
         "พฤศจิกายน": 1089.0,
-        "ธันวาคม": 172.8
+        "ธันวาคม": 198.0
       }
     },
     {
@@ -205,7 +205,7 @@
       "chapters_count": 147,
       "total_views": 972700,
       "total_sales": 225571.6,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-29T00:00:00",
       "days_inactive": 2,
       "is_inactive_30d": false,
@@ -259,8 +259,8 @@
       "account_id": "lionking",
       "chapters_count": 159,
       "total_views": 453700,
-      "total_sales": 156479.4,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "total_sales": 156486.6,
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-29T00:00:00",
       "days_inactive": 2,
       "is_inactive_30d": false,
@@ -276,8 +276,8 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 1890.0,
-      "views_7_chapters": 1758,
+      "sales_7_chapters": 1897.2,
+      "views_7_chapters": 1764,
       "monthly_sales": {
         "2026-01": 10569.6,
         "2026-02": 7450.2,
@@ -290,7 +290,7 @@
         "2026-09": 4795.2,
         "2026-10": 3231.0,
         "2026-11": 2518.2,
-        "2026-12": 151.2
+        "2026-12": 158.4
       },
       "monthly_sales_th": {
         "มกราคม": 10569.6,
@@ -304,7 +304,7 @@
         "กันยายน": 4795.2,
         "ตุลาคม": 3231.0,
         "พฤศจิกายน": 2518.2,
-        "ธันวาคม": 151.2
+        "ธันวาคม": 158.4
       }
     },
     {
@@ -315,7 +315,7 @@
       "chapters_count": 129,
       "total_views": 379400,
       "total_sales": 130645.8,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-21T00:00:00",
       "days_inactive": 10,
       "is_inactive_30d": false,
@@ -334,12 +334,12 @@
       "sales_7_chapters": 709.2,
       "views_7_chapters": 635,
       "monthly_sales": {
-        "2026-01": 0.0,
-        "2026-02": 0.0,
+        "2026-01": 2158.2,
+        "2026-02": 1686.6,
         "2026-03": 3711.6,
-        "2026-04": 0.0,
+        "2026-04": 1823.4,
         "2026-05": 1926.0,
-        "2026-06": 0.0,
+        "2026-06": 1528.2,
         "2026-07": 2433.6,
         "2026-08": 1371.6,
         "2026-09": 1321.2,
@@ -348,12 +348,12 @@
         "2026-12": 0.0
       },
       "monthly_sales_th": {
-        "มกราคม": 0.0,
-        "กุมภาพันธ์": 0.0,
+        "มกราคม": 2158.2,
+        "กุมภาพันธ์": 1686.6,
         "มีนาคม": 3711.6,
-        "เมษายน": 0.0,
+        "เมษายน": 1823.4,
         "พฤษภาคม": 1926.0,
-        "มิถุนายน": 0.0,
+        "มิถุนายน": 1528.2,
         "กรกฎาคม": 2433.6,
         "สิงหาคม": 1371.6,
         "กันยายน": 1321.2,
@@ -370,7 +370,7 @@
       "chapters_count": 241,
       "total_views": 643400,
       "total_sales": 128059.6,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-11T00:00:00",
       "days_inactive": 20,
       "is_inactive_30d": false,
@@ -425,7 +425,7 @@
       "chapters_count": 135,
       "total_views": 537200,
       "total_sales": 123224.4,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-29T00:00:00",
       "days_inactive": 2,
       "is_inactive_30d": false,
@@ -478,9 +478,9 @@
       "account": "แปลจนเมื่อย",
       "account_id": "lionking",
       "chapters_count": 67,
-      "total_views": 316700,
-      "total_sales": 106681.8,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "total_views": 316800,
+      "total_sales": 106692.6,
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-26T00:00:00",
       "days_inactive": 5,
       "is_inactive_30d": false,
@@ -496,8 +496,8 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 2256.9,
-      "views_7_chapters": 7767,
+      "sales_7_chapters": 2260.5,
+      "views_7_chapters": 7770,
       "monthly_sales": {
         "2026-01": 4894.2,
         "2026-02": 3501.0,
@@ -510,7 +510,7 @@
         "2026-09": 19167.6,
         "2026-10": 7196.4,
         "2026-11": 6319.8,
-        "2026-12": 77.4
+        "2026-12": 88.2
       },
       "monthly_sales_th": {
         "มกราคม": 4894.2,
@@ -524,7 +524,7 @@
         "กันยายน": 19167.6,
         "ตุลาคม": 7196.4,
         "พฤศจิกายน": 6319.8,
-        "ธันวาคม": 77.4
+        "ธันวาคม": 88.2
       }
     },
     {
@@ -534,8 +534,8 @@
       "account_id": "lionking",
       "chapters_count": 118,
       "total_views": 391900,
-      "total_sales": 99610.2,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "total_sales": 99613.8,
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-30T00:00:00",
       "days_inactive": 1,
       "is_inactive_30d": false,
@@ -551,8 +551,8 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 3119.4,
-      "views_7_chapters": 2507,
+      "sales_7_chapters": 3123.0,
+      "views_7_chapters": 2510,
       "monthly_sales": {
         "2026-01": 5502.6,
         "2026-02": 5362.2,
@@ -565,7 +565,7 @@
         "2026-09": 8505.0,
         "2026-10": 6001.2,
         "2026-11": 5572.8,
-        "2026-12": 145.8
+        "2026-12": 149.4
       },
       "monthly_sales_th": {
         "มกราคม": 5502.6,
@@ -579,7 +579,7 @@
         "กันยายน": 8505.0,
         "ตุลาคม": 6001.2,
         "พฤศจิกายน": 5572.8,
-        "ธันวาคม": 145.8
+        "ธันวาคม": 149.4
       }
     },
     {
@@ -590,7 +590,7 @@
       "chapters_count": 77,
       "total_views": 299500,
       "total_sales": 85586.4,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-29T00:00:00",
       "days_inactive": 2,
       "is_inactive_30d": false,
@@ -645,7 +645,7 @@
       "chapters_count": 134,
       "total_views": 318900,
       "total_sales": 60636.6,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-26T00:00:00",
       "days_inactive": 5,
       "is_inactive_30d": false,
@@ -700,7 +700,7 @@
       "chapters_count": 135,
       "total_views": 275800,
       "total_sales": 60168.6,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-12-01T00:00:00",
       "days_inactive": 0,
       "is_inactive_30d": false,
@@ -755,7 +755,7 @@
       "chapters_count": 158,
       "total_views": 220400,
       "total_sales": 39003.6,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2025-07-19T00:00:00",
       "days_inactive": 500,
       "is_inactive_30d": true,
@@ -810,7 +810,7 @@
       "chapters_count": 109,
       "total_views": 171000,
       "total_sales": 34000.2,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-12-01T00:00:00",
       "days_inactive": 0,
       "is_inactive_30d": false,
@@ -865,7 +865,7 @@
       "chapters_count": 58,
       "total_views": 143600,
       "total_sales": 30493.8,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-30T00:00:00",
       "days_inactive": 1,
       "is_inactive_30d": false,
@@ -919,8 +919,8 @@
       "account_id": "lionking",
       "chapters_count": 75,
       "total_views": 88800,
-      "total_sales": 29237.4,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "total_sales": 29241,
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-30T00:00:00",
       "days_inactive": 1,
       "is_inactive_30d": false,
@@ -936,8 +936,8 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 1008.0,
-      "views_7_chapters": 829,
+      "sales_7_chapters": 1011.6,
+      "views_7_chapters": 833,
       "monthly_sales": {
         "2026-01": 2692.8,
         "2026-02": 2043.0,
@@ -950,7 +950,7 @@
         "2026-09": 1956.6,
         "2026-10": 1395.0,
         "2026-11": 1308.6,
-        "2026-12": 32.4
+        "2026-12": 36.0
       },
       "monthly_sales_th": {
         "มกราคม": 2692.8,
@@ -964,7 +964,7 @@
         "กันยายน": 1956.6,
         "ตุลาคม": 1395.0,
         "พฤศจิกายน": 1308.6,
-        "ธันวาคม": 32.4
+        "ธันวาคม": 36.0
       }
     },
     {
@@ -975,7 +975,7 @@
       "chapters_count": 73,
       "total_views": 85800,
       "total_sales": 27093.6,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-28T00:00:00",
       "days_inactive": 3,
       "is_inactive_30d": false,
@@ -1030,7 +1030,7 @@
       "chapters_count": 123,
       "total_views": 156400,
       "total_sales": 26898.2,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-17T00:00:00",
       "days_inactive": 14,
       "is_inactive_30d": false,
@@ -1085,7 +1085,7 @@
       "chapters_count": 65,
       "total_views": 121200,
       "total_sales": 26051.4,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-13T00:00:00",
       "days_inactive": 18,
       "is_inactive_30d": false,
@@ -1140,7 +1140,7 @@
       "chapters_count": 63,
       "total_views": 78100,
       "total_sales": 19927.8,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-25T00:00:00",
       "days_inactive": 6,
       "is_inactive_30d": false,
@@ -1195,7 +1195,7 @@
       "chapters_count": 53,
       "total_views": 46000,
       "total_sales": 12956.4,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-10-23T00:00:00",
       "days_inactive": 39,
       "is_inactive_30d": true,
@@ -1212,7 +1212,7 @@
         "sales_growth_pct": 0.0
       },
       "sales_7_chapters": 1047.6,
-      "views_7_chapters": 924,
+      "views_7_chapters": 925,
       "monthly_sales": {
         "2026-01": 1157.4,
         "2026-02": 1112.4,
@@ -1250,7 +1250,7 @@
       "chapters_count": 38,
       "total_views": 28500,
       "total_sales": 9093.6,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-28T00:00:00",
       "days_inactive": 3,
       "is_inactive_30d": false,
@@ -1304,8 +1304,8 @@
       "account_id": "lionking",
       "chapters_count": 30,
       "total_views": 34800,
-      "total_sales": 9082.8,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "total_sales": 9084.6,
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-28T00:00:00",
       "days_inactive": 3,
       "is_inactive_30d": false,
@@ -1321,8 +1321,8 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 840.6,
-      "views_7_chapters": 808,
+      "sales_7_chapters": 842.4,
+      "views_7_chapters": 809,
       "monthly_sales": {
         "2026-01": 0.0,
         "2026-02": 0.0,
@@ -1335,7 +1335,7 @@
         "2026-09": 3864.6,
         "2026-10": 1927.8,
         "2026-11": 714.6,
-        "2026-12": 5.4
+        "2026-12": 7.2
       },
       "monthly_sales_th": {
         "มกราคม": 0.0,
@@ -1349,7 +1349,7 @@
         "กันยายน": 3864.6,
         "ตุลาคม": 1927.8,
         "พฤศจิกายน": 714.6,
-        "ธันวาคม": 5.4
+        "ธันวาคม": 7.2
       }
     },
     {
@@ -1360,7 +1360,7 @@
       "chapters_count": 45,
       "total_views": 50500,
       "total_sales": 9009,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-15T00:00:00",
       "days_inactive": 16,
       "is_inactive_30d": false,
@@ -1415,7 +1415,7 @@
       "chapters_count": 33,
       "total_views": 22100,
       "total_sales": 8485.2,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-21T00:00:00",
       "days_inactive": 10,
       "is_inactive_30d": false,
@@ -1470,7 +1470,7 @@
       "chapters_count": 38,
       "total_views": 43200,
       "total_sales": 6867,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-27T00:00:00",
       "days_inactive": 4,
       "is_inactive_30d": false,
@@ -1487,7 +1487,7 @@
         "sales_growth_pct": 0.0
       },
       "sales_7_chapters": 631.8,
-      "views_7_chapters": 638,
+      "views_7_chapters": 639,
       "monthly_sales": {
         "2026-01": 0.0,
         "2026-02": 0.0,
@@ -1525,7 +1525,7 @@
       "chapters_count": 36,
       "total_views": 22300,
       "total_sales": 6066,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-10T00:00:00",
       "days_inactive": 21,
       "is_inactive_30d": false,
@@ -1580,7 +1580,7 @@
       "chapters_count": 30,
       "total_views": 8200,
       "total_sales": 3781.8,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-18T00:00:00",
       "days_inactive": 13,
       "is_inactive_30d": false,
@@ -1635,7 +1635,7 @@
       "chapters_count": 22,
       "total_views": 36900,
       "total_sales": 3506.4,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-30T00:00:00",
       "days_inactive": 1,
       "is_inactive_30d": false,
@@ -1690,7 +1690,7 @@
       "chapters_count": 44,
       "total_views": 13100,
       "total_sales": 3493.8,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-10-23T00:00:00",
       "days_inactive": 39,
       "is_inactive_30d": true,
@@ -1743,9 +1743,9 @@
       "account": "แปลจนเมื่อย",
       "account_id": "lionking",
       "chapters_count": 37,
-      "total_views": 10500,
-      "total_sales": 2671.2,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "total_views": 10600,
+      "total_sales": 2673,
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-12-01T00:00:00",
       "days_inactive": 0,
       "is_inactive_30d": false,
@@ -1761,8 +1761,8 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 108.0,
-      "views_7_chapters": 90,
+      "sales_7_chapters": 109.8,
+      "views_7_chapters": 91,
       "monthly_sales": {
         "2026-01": 0.0,
         "2026-02": 0.0,
@@ -1775,7 +1775,7 @@
         "2026-09": 540.0,
         "2026-10": 352.8,
         "2026-11": 194.4,
-        "2026-12": 10.8
+        "2026-12": 12.6
       },
       "monthly_sales_th": {
         "มกราคม": 0.0,
@@ -1789,7 +1789,7 @@
         "กันยายน": 540.0,
         "ตุลาคม": 352.8,
         "พฤศจิกายน": 194.4,
-        "ธันวาคม": 10.8
+        "ธันวาคม": 12.6
       }
     },
     {
@@ -1799,8 +1799,8 @@
       "account_id": "lionking",
       "chapters_count": 31,
       "total_views": 7300,
-      "total_sales": 2628,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "total_sales": 2629.8,
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-30T00:00:00",
       "days_inactive": 1,
       "is_inactive_30d": false,
@@ -1816,8 +1816,8 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 630.0,
-      "views_7_chapters": 401,
+      "sales_7_chapters": 631.8,
+      "views_7_chapters": 402,
       "monthly_sales": {
         "2026-01": 0.0,
         "2026-02": 0.0,
@@ -1830,7 +1830,7 @@
         "2026-09": 0.0,
         "2026-10": 0.0,
         "2026-11": 2455.2,
-        "2026-12": 172.8
+        "2026-12": 174.6
       },
       "monthly_sales_th": {
         "มกราคม": 0.0,
@@ -1844,7 +1844,7 @@
         "กันยายน": 0.0,
         "ตุลาคม": 0.0,
         "พฤศจิกายน": 2455.2,
-        "ธันวาคม": 172.8
+        "ธันวาคม": 174.6
       }
     },
     {
@@ -1854,8 +1854,8 @@
       "account_id": "lionking",
       "chapters_count": 30,
       "total_views": 15300,
-      "total_sales": 2502,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "total_sales": 2503.8,
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-30T00:00:00",
       "days_inactive": 1,
       "is_inactive_30d": false,
@@ -1871,8 +1871,8 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 444.6,
-      "views_7_chapters": 342,
+      "sales_7_chapters": 446.4,
+      "views_7_chapters": 343,
       "monthly_sales": {
         "2026-01": 0.0,
         "2026-02": 0.0,
@@ -1885,7 +1885,7 @@
         "2026-09": 540.0,
         "2026-10": 498.6,
         "2026-11": 748.8,
-        "2026-12": 7.2
+        "2026-12": 9.0
       },
       "monthly_sales_th": {
         "มกราคม": 0.0,
@@ -1899,7 +1899,7 @@
         "กันยายน": 540.0,
         "ตุลาคม": 498.6,
         "พฤศจิกายน": 748.8,
-        "ธันวาคม": 7.2
+        "ธันวาคม": 9.0
       }
     },
     {
@@ -1910,7 +1910,7 @@
       "chapters_count": 49,
       "total_views": 8100,
       "total_sales": 2071.8,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-27T00:00:00",
       "days_inactive": 4,
       "is_inactive_30d": false,
@@ -1965,7 +1965,7 @@
       "chapters_count": 39,
       "total_views": 5900,
       "total_sales": 1967.4,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-30T00:00:00",
       "days_inactive": 1,
       "is_inactive_30d": false,
@@ -2020,7 +2020,7 @@
       "chapters_count": 31,
       "total_views": 6800,
       "total_sales": 1841.4,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-26T00:00:00",
       "days_inactive": 5,
       "is_inactive_30d": false,
@@ -2075,7 +2075,7 @@
       "chapters_count": 24,
       "total_views": 5100,
       "total_sales": 1738.8,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-25T00:00:00",
       "days_inactive": 6,
       "is_inactive_30d": false,
@@ -2130,9 +2130,9 @@
       "chapters_count": 25,
       "total_views": 7400,
       "total_sales": 1503,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
-      "last_chapter_updated_at": "2026-11-16T00:00:00",
-      "days_inactive": 15,
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
+      "last_chapter_updated_at": "",
+      "days_inactive": 0,
       "is_inactive_30d": false,
       "growth_7d": {
         "views_delta": 0,
@@ -2185,7 +2185,7 @@
       "chapters_count": 31,
       "total_views": 8000,
       "total_sales": 1375.2,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-20T00:00:00",
       "days_inactive": 11,
       "is_inactive_30d": false,
@@ -2240,7 +2240,7 @@
       "chapters_count": 19,
       "total_views": 4000,
       "total_sales": 784.8,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-26T00:00:00",
       "days_inactive": 5,
       "is_inactive_30d": false,
@@ -2295,7 +2295,7 @@
       "chapters_count": 16,
       "total_views": 4700,
       "total_sales": 633.6,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-10T00:00:00",
       "days_inactive": 21,
       "is_inactive_30d": false,
@@ -2350,7 +2350,7 @@
       "chapters_count": 18,
       "total_views": 2700,
       "total_sales": 581.4,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-19T00:00:00",
       "days_inactive": 12,
       "is_inactive_30d": false,
@@ -2405,7 +2405,7 @@
       "chapters_count": 17,
       "total_views": 2500,
       "total_sales": 307.8,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-10-28T00:00:00",
       "days_inactive": 34,
       "is_inactive_30d": true,
@@ -2460,7 +2460,7 @@
       "chapters_count": 10,
       "total_views": 3100,
       "total_sales": 0,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-30T00:00:00",
       "days_inactive": 1,
       "is_inactive_30d": false,
@@ -2515,7 +2515,7 @@
       "chapters_count": 9,
       "total_views": 1400,
       "total_sales": 0,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-25T00:00:00",
       "days_inactive": 6,
       "is_inactive_30d": false,
@@ -2570,7 +2570,7 @@
       "chapters_count": 7,
       "total_views": 428,
       "total_sales": 0,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-16T00:00:00",
       "days_inactive": 15,
       "is_inactive_30d": false,
@@ -2625,7 +2625,7 @@
       "chapters_count": 10,
       "total_views": 581,
       "total_sales": 0,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-13T00:00:00",
       "days_inactive": 18,
       "is_inactive_30d": false,
@@ -2680,7 +2680,7 @@
       "chapters_count": 9,
       "total_views": 488,
       "total_sales": 0,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-09T00:00:00",
       "days_inactive": 22,
       "is_inactive_30d": false,
@@ -2735,7 +2735,7 @@
       "chapters_count": 0,
       "total_views": 13,
       "total_sales": 0,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "",
       "days_inactive": 0,
       "is_inactive_30d": false,
@@ -2790,7 +2790,7 @@
       "chapters_count": 7,
       "total_views": 374,
       "total_sales": 0,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-11-30T00:00:00",
       "days_inactive": 1,
       "is_inactive_30d": false,
@@ -2845,7 +2845,7 @@
       "chapters_count": 4,
       "total_views": 533,
       "total_sales": 0,
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "last_chapter_updated_at": "2026-06-06T00:00:00",
       "days_inactive": 178,
       "is_inactive_30d": true,

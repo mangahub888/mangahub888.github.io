@@ -425,17 +425,17 @@
       }
     },
     "2026-12-01": {
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "total_comics": 52,
-      "total_sales": 2796660.5,
-      "total_views": 10355317,
+      "total_sales": 2796734.3000000003,
+      "total_views": 10355517,
       "comics": {
         "L9EPNkRVdzvLxmn3Agyq": {
           "subject": "ราชันย์แห่งห้วงอเวจี: การหวนคืนของยอดอัจฉริยะที่ถูกหยามเหยียด!",
           "account": "แปลจนเมื่อย",
           "account_id": "lionking",
           "total_views": 7300,
-          "total_sales": 2628,
+          "total_sales": 2629.8,
           "chapters_count": 31
         },
         "7vgQpJ2VjRK3V6Zr5GmX": {
@@ -594,8 +594,8 @@
           "subject": "นักรบระดับ SSS ขอหวนคืนมาเป็นราชา Rebirth Of The Warrior King",
           "account": "แปลจนเมื่อย",
           "account_id": "lionking",
-          "total_views": 10500,
-          "total_sales": 2671.2,
+          "total_views": 10600,
+          "total_sales": 2673,
           "chapters_count": 37
         },
         "kJy7ZdeYZRJJYX5PAwB6": {
@@ -627,7 +627,7 @@
           "account": "แปลจนเมื่อย",
           "account_id": "lionking",
           "total_views": 34800,
-          "total_sales": 9082.8,
+          "total_sales": 9084.6,
           "chapters_count": 30
         },
         "GmA4egMxWRADYB8PWbyp": {
@@ -635,7 +635,7 @@
           "account": "แปลจนเมื่อย",
           "account_id": "lionking",
           "total_views": 15300,
-          "total_sales": 2502,
+          "total_sales": 2503.8,
           "chapters_count": 30
         },
         "Z41KDdWY19goYw7MA5Pk": {
@@ -683,7 +683,7 @@
           "account": "แปลจนเมื่อย",
           "account_id": "lionking",
           "total_views": 88800,
-          "total_sales": 29237.4,
+          "total_sales": 29241,
           "chapters_count": 75
         },
         "ng5GbmNxB4zEV9AlMyk0": {
@@ -714,8 +714,8 @@
           "subject": "การกลับมาของบรรพชนรุ่นแรก: จอมยุทธ์ผู้แข็งแกร่งที่สุดกลับชาติมาเกิดเป็นทายาทในอีกพันปีต่อมา",
           "account": "แปลจนเมื่อย",
           "account_id": "lionking",
-          "total_views": 316700,
-          "total_sales": 106681.8,
+          "total_views": 316800,
+          "total_sales": 106692.6,
           "chapters_count": 67
         },
         "EQwLk1zYR9RXV50y2Wed": {
@@ -779,7 +779,7 @@
           "account": "แปลจนเมื่อย",
           "account_id": "lionking",
           "total_views": 453700,
-          "total_sales": 156479.4,
+          "total_sales": 156486.6,
           "chapters_count": 159
         },
         "NG8Qg2kxDpNKxz7Kdeo9": {
@@ -787,7 +787,7 @@
           "account": "แปลจนเมื่อย",
           "account_id": "lionking",
           "total_views": 391900,
-          "total_sales": 99610.2,
+          "total_sales": 99613.8,
           "chapters_count": 118
         },
         "lkJy7ZdeYZvMYX5PAwB6": {
@@ -803,7 +803,7 @@
           "account": "แปลจนเมื่อย",
           "account_id": "lionking",
           "total_views": 1800000,
-          "total_sales": 329697.2,
+          "total_sales": 329722.4,
           "chapters_count": 284
         },
         "qzkJdZa0Y6kgxrv4KR5n": {
@@ -835,7 +835,7 @@
           "account": "แปลจนเมื่อย",
           "account_id": "lionking",
           "total_views": 1200000,
-          "total_sales": 465590.1,
+          "total_sales": 465604.5,
           "chapters_count": 373
         },
         "pRbKaMELO72xglzP41qW": {
@@ -843,7 +843,7 @@
           "account": "แปลจนเมื่อย",
           "account_id": "lionking",
           "total_views": 1300000,
-          "total_sales": 499054.4,
+          "total_sales": 499056.2,
           "chapters_count": 218
         }
       }
@@ -852,7 +852,7 @@
   "metadata": {
     "created_at": "2026-11-20T11:37:34.570286"
   },
-  "last_updated": "2026-12-01T08:05:38.367409+00:00",
+  "last_updated": "2026-12-01T08:50:10.693378+00:00",
   "timeline": [
     {
       "recorded_at": "2026-11-20T04:32:18.750126+00:00",
@@ -869,10 +869,10 @@
       "total_comics": 52
     },
     {
-      "recorded_at": "2026-12-01T08:05:38.367409+00:00",
+      "recorded_at": "2026-12-01T08:50:10.693378+00:00",
       "date": "2026-12-01",
-      "total_sales": 2796660.5,
-      "total_views": 10355317,
+      "total_sales": 2796734.3,
+      "total_views": 10355517,
       "total_comics": 52
     }
   ]

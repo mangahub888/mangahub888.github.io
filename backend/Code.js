@@ -3476,8 +3476,12 @@ function calculateAndSyncMonthlyMangaSales(targetMonth) {
         const sAmt = parseFloat(c.total_sales) || 0;
         const dAmt = parseFloat(c.growth_30d?.sales_delta || c.sales_delta30d) || 0;
         let mAmt = 0;
-        if (c.monthly_sales && targetThaiMonth && c.monthly_sales[targetThaiMonth] !== undefined) {
+        if (c.monthly_sales && c.monthly_sales[targetMonth] !== undefined) {
+          mAmt = parseFloat(c.monthly_sales[targetMonth]) || 0;
+        } else if (c.monthly_sales && targetThaiMonth && c.monthly_sales[targetThaiMonth] !== undefined) {
           mAmt = parseFloat(c.monthly_sales[targetThaiMonth]) || 0;
+        } else if (c.monthly_sales_th && targetThaiMonth && c.monthly_sales_th[targetThaiMonth] !== undefined) {
+          mAmt = parseFloat(c.monthly_sales_th[targetThaiMonth]) || 0;
         }
 
         // Raw exact title
