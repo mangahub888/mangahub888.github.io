@@ -1,10 +1,10 @@
 {
   "platform": "kairew",
-  "pipeline_recorded_at": "2026-11-20T04:38:22.544037+00:00",
-  "date_reference": "2026-11-20",
+  "pipeline_recorded_at": "2026-12-01T08:24:34.449281+00:00",
+  "date_reference": "2026-12-01",
   "total_comics": 53,
-  "total_sales_portfolio": 134895.39999999997,
-  "total_views_portfolio": 2205076,
+  "total_sales_portfolio": 141154.00000000003,
+  "total_views_portfolio": 2257466,
   "portfolio_monthly_sales": {
     "2026-01": 5747.4,
     "2026-02": 11495.6,
@@ -16,13 +16,13 @@
     "2026-08": 15804.0,
     "2026-09": 14451.9,
     "2026-10": 11739.6,
-    "2026-11": 7181.5,
-    "2026-12": 0.0
+    "2026-11": 13252.9,
+    "2026-12": 187.2
   },
   "top_sales_comic": "ฉันกลายเป็นอัจฉริยะประจำอคาเดมีในโลกที่เวทมนตร์ครองอำนาจ",
-  "total_inactive_30d": 2,
-  "total_active_30d": 51,
-  "has_7d_baseline": false,
+  "total_inactive_30d": 5,
+  "total_active_30d": 48,
+  "has_7d_baseline": true,
   "has_30d_baseline": false,
   "comics": [
     {
@@ -31,18 +31,18 @@
       "platform": "kairew",
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
-      "chapters_count": 129,
-      "total_views": 470028,
-      "total_sales": 31429.6,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-10 18:07:22",
-      "days_inactive": 9,
+      "chapters_count": 135,
+      "total_views": 474153,
+      "total_sales": 31683.4,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-12-01 03:19:17",
+      "days_inactive": 0,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
+        "views_delta": 4125,
+        "views_growth_pct": 0.88,
+        "sales_delta": 253.8000000000029,
+        "sales_growth_pct": 0.81
       },
       "growth_30d": {
         "views_delta": 0,
@@ -50,7 +50,7 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 324.0,
+      "sales_7_chapters": 86.4,
       "views_7_chapters": 0,
       "monthly_sales": {
         "2026-01": 878.4,
@@ -63,8 +63,8 @@
         "2026-08": 3004.2,
         "2026-09": 972.0,
         "2026-10": 439.2,
-        "2026-11": 660.6,
-        "2026-12": 0.0
+        "2026-11": 889.2,
+        "2026-12": 25.2
       },
       "monthly_sales_th": {
         "มกราคม": 878.4,
@@ -77,8 +77,8 @@
         "สิงหาคม": 3004.2,
         "กันยายน": 972.0,
         "ตุลาคม": 439.2,
-        "พฤศจิกายน": 660.6,
-        "ธันวาคม": 0.0
+        "พฤศจิกายน": 889.2,
+        "ธันวาคม": 25.2
       }
     },
     {
@@ -87,18 +87,18 @@
       "platform": "kairew",
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
-      "chapters_count": 65,
-      "total_views": 80521,
-      "total_sales": 21654.0,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-15 01:09:01",
-      "days_inactive": 5,
+      "chapters_count": 67,
+      "total_views": 82287,
+      "total_sales": 22284.0,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-26 23:03:49",
+      "days_inactive": 4,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
+        "views_delta": 1766,
+        "views_growth_pct": 2.19,
+        "sales_delta": 630.0,
+        "sales_growth_pct": 2.91
       },
       "growth_30d": {
         "views_delta": 0,
@@ -106,7 +106,7 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 2543.4,
+      "sales_7_chapters": 2178.0,
       "views_7_chapters": 0,
       "monthly_sales": {
         "2026-01": 304.2,
@@ -119,8 +119,8 @@
         "2026-08": 3715.2,
         "2026-09": 5279.4,
         "2026-10": 2347.2,
-        "2026-11": 1067.4,
-        "2026-12": 0.0
+        "2026-11": 1692.0,
+        "2026-12": 5.4
       },
       "monthly_sales_th": {
         "มกราคม": 304.2,
@@ -133,8 +133,8 @@
         "สิงหาคม": 3715.2,
         "กันยายน": 5279.4,
         "ตุลาคม": 2347.2,
-        "พฤศจิกายน": 1067.4,
-        "ธันวาคม": 0.0
+        "พฤศจิกายน": 1692.0,
+        "ธันวาคม": 5.4
       }
     },
     {
@@ -143,18 +143,18 @@
       "platform": "kairew",
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
-      "chapters_count": 75,
-      "total_views": 85955,
-      "total_sales": 15442.2,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-16 17:28:38",
-      "days_inactive": 3,
+      "chapters_count": 76,
+      "total_views": 94775,
+      "total_sales": 16624.8,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-22 18:07:50",
+      "days_inactive": 8,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
+        "views_delta": 8820,
+        "views_growth_pct": 10.26,
+        "sales_delta": 1182.5999999999985,
+        "sales_growth_pct": 7.66
       },
       "growth_30d": {
         "views_delta": 0,
@@ -162,7 +162,7 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 894.6,
+      "sales_7_chapters": 1157.4,
       "views_7_chapters": 0,
       "monthly_sales": {
         "2026-01": 455.4,
@@ -175,7 +175,7 @@
         "2026-08": 2658.6,
         "2026-09": 1553.4,
         "2026-10": 1481.4,
-        "2026-11": 1269.0,
+        "2026-11": 2451.6,
         "2026-12": 0.0
       },
       "monthly_sales_th": {
@@ -189,7 +189,7 @@
         "สิงหาคม": 2658.6,
         "กันยายน": 1553.4,
         "ตุลาคม": 1481.4,
-        "พฤศจิกายน": 1269.0,
+        "พฤศจิกายน": 2451.6,
         "ธันวาคม": 0.0
       }
     },
@@ -199,18 +199,18 @@
       "platform": "kairew",
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
-      "chapters_count": 132,
-      "total_views": 171656,
-      "total_sales": 9689.4,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-16 17:36:42",
-      "days_inactive": 3,
+      "chapters_count": 135,
+      "total_views": 172816,
+      "total_sales": 9745.2,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-29 17:37:36",
+      "days_inactive": 1,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
+        "views_delta": 1160,
+        "views_growth_pct": 0.68,
+        "sales_delta": 55.80000000000109,
+        "sales_growth_pct": 0.58
       },
       "growth_30d": {
         "views_delta": 0,
@@ -218,7 +218,7 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 136.8,
+      "sales_7_chapters": 120.6,
       "views_7_chapters": 0,
       "monthly_sales": {
         "2026-01": 849.6,
@@ -231,8 +231,8 @@
         "2026-08": 419.4,
         "2026-09": 322.2,
         "2026-10": 129.6,
-        "2026-11": 142.2,
-        "2026-12": 0.0
+        "2026-11": 196.2,
+        "2026-12": 1.8
       },
       "monthly_sales_th": {
         "มกราคม": 849.6,
@@ -245,8 +245,8 @@
         "สิงหาคม": 419.4,
         "กันยายน": 322.2,
         "ตุลาคม": 129.6,
-        "พฤศจิกายน": 142.2,
-        "ธันวาคม": 0.0
+        "พฤศจิกายน": 196.2,
+        "ธันวาคม": 1.8
       }
     },
     {
@@ -256,17 +256,17 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 65,
-      "total_views": 94160,
-      "total_sales": 6836.4,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
+      "total_views": 94478,
+      "total_sales": 6894.0,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
       "last_chapter_updated_at": "2026-11-13 05:47:12",
-      "days_inactive": 6,
+      "days_inactive": 18,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
+        "views_delta": 318,
+        "views_growth_pct": 0.34,
+        "sales_delta": 57.600000000000364,
+        "sales_growth_pct": 0.84
       },
       "growth_30d": {
         "views_delta": 0,
@@ -274,7 +274,7 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 219.6,
+      "sales_7_chapters": 248.4,
       "views_7_chapters": 0,
       "monthly_sales": {
         "2026-01": 1256.4,
@@ -287,8 +287,8 @@
         "2026-08": 423.0,
         "2026-09": 313.2,
         "2026-10": 925.2,
-        "2026-11": 106.2,
-        "2026-12": 0.0
+        "2026-11": 162.0,
+        "2026-12": 1.8
       },
       "monthly_sales_th": {
         "มกราคม": 1256.4,
@@ -301,8 +301,8 @@
         "สิงหาคม": 423.0,
         "กันยายน": 313.2,
         "ตุลาคม": 925.2,
-        "พฤศจิกายน": 106.2,
-        "ธันวาคม": 0.0
+        "พฤศจิกายน": 162.0,
+        "ธันวาคม": 1.8
       }
     },
     {
@@ -311,18 +311,18 @@
       "platform": "kairew",
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
-      "chapters_count": 279,
-      "total_views": 609404,
-      "total_sales": 6607.8,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-20 02:24:45",
+      "chapters_count": 284,
+      "total_views": 617418,
+      "total_sales": 6757.2,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-12-01 03:12:50",
       "days_inactive": 0,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
+        "views_delta": 8014,
+        "views_growth_pct": 1.32,
+        "sales_delta": 149.39999999999964,
+        "sales_growth_pct": 2.26
       },
       "growth_30d": {
         "views_delta": 0,
@@ -330,7 +330,7 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 178.2,
+      "sales_7_chapters": 122.4,
       "views_7_chapters": 0,
       "monthly_sales": {
         "2026-01": 248.4,
@@ -343,8 +343,8 @@
         "2026-08": 982.8,
         "2026-09": 59.4,
         "2026-10": 619.2,
-        "2026-11": 421.2,
-        "2026-12": 0.0
+        "2026-11": 567.0,
+        "2026-12": 3.6
       },
       "monthly_sales_th": {
         "มกราคม": 248.4,
@@ -357,8 +357,8 @@
         "สิงหาคม": 982.8,
         "กันยายน": 59.4,
         "ตุลาคม": 619.2,
-        "พฤศจิกายน": 421.2,
-        "ธันวาคม": 0.0
+        "พฤศจิกายน": 567.0,
+        "ธันวาคม": 3.6
       }
     },
     {
@@ -367,18 +367,18 @@
       "platform": "kairew",
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
-      "chapters_count": 115,
-      "total_views": 78245,
-      "total_sales": 4482.0,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-12 21:23:58",
-      "days_inactive": 7,
+      "chapters_count": 118,
+      "total_views": 79015,
+      "total_sales": 4528.8,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-12-01 13:11:55",
+      "days_inactive": 0,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
+        "views_delta": 770,
+        "views_growth_pct": 0.98,
+        "sales_delta": 46.80000000000018,
+        "sales_growth_pct": 1.04
       },
       "growth_30d": {
         "views_delta": 0,
@@ -386,7 +386,7 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 288.0,
+      "sales_7_chapters": 174.6,
       "views_7_chapters": 0,
       "monthly_sales": {
         "2026-01": 75.6,
@@ -399,8 +399,8 @@
         "2026-08": 565.2,
         "2026-09": 439.2,
         "2026-10": 495.0,
-        "2026-11": 250.2,
-        "2026-12": 0.0
+        "2026-11": 295.2,
+        "2026-12": 1.8
       },
       "monthly_sales_th": {
         "มกราคม": 75.6,
@@ -413,8 +413,8 @@
         "สิงหาคม": 565.2,
         "กันยายน": 439.2,
         "ตุลาคม": 495.0,
-        "พฤศจิกายน": 250.2,
-        "ธันวาคม": 0.0
+        "พฤศจิกายน": 295.2,
+        "ธันวาคม": 1.8
       }
     },
     {
@@ -423,18 +423,18 @@
       "platform": "kairew",
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
-      "chapters_count": 157,
-      "total_views": 60552,
-      "total_sales": 3744.0,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-19 19:49:43",
-      "days_inactive": 0,
+      "chapters_count": 159,
+      "total_views": 62903,
+      "total_sales": 3870.0,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-29 17:43:24",
+      "days_inactive": 1,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
+        "views_delta": 2351,
+        "views_growth_pct": 3.88,
+        "sales_delta": 126.0,
+        "sales_growth_pct": 3.37
       },
       "growth_30d": {
         "views_delta": 0,
@@ -442,7 +442,7 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 304.2,
+      "sales_7_chapters": 277.2,
       "views_7_chapters": 0,
       "monthly_sales": {
         "2026-01": 253.8,
@@ -455,7 +455,7 @@
         "2026-08": 451.8,
         "2026-09": 630.0,
         "2026-10": 370.8,
-        "2026-11": 433.8,
+        "2026-11": 559.8,
         "2026-12": 0.0
       },
       "monthly_sales_th": {
@@ -469,7 +469,7 @@
         "สิงหาคม": 451.8,
         "กันยายน": 630.0,
         "ตุลาคม": 370.8,
-        "พฤศจิกายน": 433.8,
+        "พฤศจิกายน": 559.8,
         "ธันวาคม": 0.0
       }
     },
@@ -479,18 +479,18 @@
       "platform": "kairew",
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
-      "chapters_count": 102,
-      "total_views": 52740,
-      "total_sales": 3439.8,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-10-28 01:23:00",
-      "days_inactive": 23,
+      "chapters_count": 109,
+      "total_views": 53908,
+      "total_sales": 3540.6,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-12-01 03:14:31",
+      "days_inactive": 0,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
+        "views_delta": 1168,
+        "views_growth_pct": 2.21,
+        "sales_delta": 100.79999999999973,
+        "sales_growth_pct": 2.93
       },
       "growth_30d": {
         "views_delta": 0,
@@ -498,7 +498,7 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 133.2,
+      "sales_7_chapters": 70.2,
       "views_7_chapters": 0,
       "monthly_sales": {
         "2026-01": 135.0,
@@ -511,8 +511,8 @@
         "2026-08": 183.6,
         "2026-09": 270.0,
         "2026-10": 342.0,
-        "2026-11": 48.6,
-        "2026-12": 0.0
+        "2026-11": 142.2,
+        "2026-12": 7.2
       },
       "monthly_sales_th": {
         "มกราคม": 135.0,
@@ -525,8 +525,8 @@
         "สิงหาคม": 183.6,
         "กันยายน": 270.0,
         "ตุลาคม": 342.0,
-        "พฤศจิกายน": 48.6,
-        "ธันวาคม": 0.0
+        "พฤศจิกายน": 142.2,
+        "ธันวาคม": 7.2
       }
     },
     {
@@ -535,18 +535,18 @@
       "platform": "kairew",
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
-      "chapters_count": 57,
-      "total_views": 39710,
-      "total_sales": 3358.8,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-12 20:15:37",
-      "days_inactive": 7,
+      "chapters_count": 58,
+      "total_views": 39987,
+      "total_sales": 3398.4,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-12-01 00:04:38",
+      "days_inactive": 0,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
+        "views_delta": 277,
+        "views_growth_pct": 0.7,
+        "sales_delta": 39.59999999999991,
+        "sales_growth_pct": 1.18
       },
       "growth_30d": {
         "views_delta": 0,
@@ -554,7 +554,7 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 187.2,
+      "sales_7_chapters": 199.8,
       "views_7_chapters": 0,
       "monthly_sales": {
         "2026-01": 361.8,
@@ -567,7 +567,7 @@
         "2026-08": 142.2,
         "2026-09": 81.0,
         "2026-10": 282.6,
-        "2026-11": 75.6,
+        "2026-11": 115.2,
         "2026-12": 0.0
       },
       "monthly_sales_th": {
@@ -581,7 +581,7 @@
         "สิงหาคม": 142.2,
         "กันยายน": 81.0,
         "ตุลาคม": 282.6,
-        "พฤศจิกายน": 75.6,
+        "พฤศจิกายน": 115.2,
         "ธันวาคม": 0.0
       }
     },
@@ -591,18 +591,18 @@
       "platform": "kairew",
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
-      "chapters_count": 73,
-      "total_views": 20718,
-      "total_sales": 3274.2,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-16 17:35:17",
-      "days_inactive": 3,
+      "chapters_count": 75,
+      "total_views": 21498,
+      "total_sales": 3384.0,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-30 21:05:52",
+      "days_inactive": 0,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
+        "views_delta": 780,
+        "views_growth_pct": 3.76,
+        "sales_delta": 109.80000000000018,
+        "sales_growth_pct": 3.35
       },
       "growth_30d": {
         "views_delta": 0,
@@ -610,7 +610,7 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 203.4,
+      "sales_7_chapters": 171.0,
       "views_7_chapters": 0,
       "monthly_sales": {
         "2026-01": 190.8,
@@ -623,8 +623,8 @@
         "2026-08": 367.2,
         "2026-09": 248.4,
         "2026-10": 162.0,
-        "2026-11": 149.4,
-        "2026-12": 0.0
+        "2026-11": 253.8,
+        "2026-12": 5.4
       },
       "monthly_sales_th": {
         "มกราคม": 190.8,
@@ -637,8 +637,8 @@
         "สิงหาคม": 367.2,
         "กันยายน": 248.4,
         "ตุลาคม": 162.0,
-        "พฤศจิกายน": 149.4,
-        "ธันวาคม": 0.0
+        "พฤศจิกายน": 253.8,
+        "ธันวาคม": 5.4
       }
     },
     {
@@ -647,18 +647,18 @@
       "platform": "kairew",
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
-      "chapters_count": 370,
-      "total_views": 34105,
-      "total_sales": 2991.0,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-16 19:29:24",
-      "days_inactive": 3,
+      "chapters_count": 373,
+      "total_views": 34775,
+      "total_sales": 3138.6,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-30 19:30:30",
+      "days_inactive": 0,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
+        "views_delta": 670,
+        "views_growth_pct": 1.96,
+        "sales_delta": 147.5999999999999,
+        "sales_growth_pct": 4.93
       },
       "growth_30d": {
         "views_delta": 0,
@@ -666,7 +666,7 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 455.4,
+      "sales_7_chapters": 410.4,
       "views_7_chapters": 0,
       "monthly_sales": {
         "2026-01": 142.2,
@@ -679,8 +679,8 @@
         "2026-08": 347.4,
         "2026-09": 417.3,
         "2026-10": 338.4,
-        "2026-11": 296.7,
-        "2026-12": 0.0
+        "2026-11": 420.9,
+        "2026-12": 23.4
       },
       "monthly_sales_th": {
         "มกราคม": 142.2,
@@ -693,64 +693,8 @@
         "สิงหาคม": 347.4,
         "กันยายน": 417.3,
         "ตุลาคม": 338.4,
-        "พฤศจิกายน": 296.7,
-        "ธันวาคม": 0.0
-      }
-    },
-    {
-      "comic_id": "486",
-      "subject": "ข้าเริ่มต้นด้วยพรสวรรค์ระดับตำนาน เพียงหนึ่งกระบี่พิฆาตเทพ! | I Start with Mythical Talent, One Sword Slays Kings!",
-      "platform": "kairew",
-      "account": "แปลจนเมื่อย (Kairew)",
-      "account_id": "kairew_adieu",
-      "chapters_count": 62,
-      "total_views": 29787,
-      "total_sales": 2084.4,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-19 19:39:17",
-      "days_inactive": 0,
-      "is_inactive_30d": false,
-      "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
-      },
-      "growth_30d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
-      },
-      "sales_7_chapters": 36.0,
-      "views_7_chapters": 0,
-      "monthly_sales": {
-        "2026-01": 64.8,
-        "2026-02": 145.8,
-        "2026-03": 651.6,
-        "2026-04": 306.0,
-        "2026-05": 151.2,
-        "2026-06": 203.4,
-        "2026-07": 275.4,
-        "2026-08": 70.2,
-        "2026-09": 115.2,
-        "2026-10": 41.4,
-        "2026-11": 55.8,
-        "2026-12": 0.0
-      },
-      "monthly_sales_th": {
-        "มกราคม": 64.8,
-        "กุมภาพันธ์": 145.8,
-        "มีนาคม": 651.6,
-        "เมษายน": 306.0,
-        "พฤษภาคม": 151.2,
-        "มิถุนายน": 203.4,
-        "กรกฎาคม": 275.4,
-        "สิงหาคม": 70.2,
-        "กันยายน": 115.2,
-        "ตุลาคม": 41.4,
-        "พฤศจิกายน": 55.8,
-        "ธันวาคม": 0.0
+        "พฤศจิกายน": 420.9,
+        "ธันวาคม": 23.4
       }
     },
     {
@@ -759,18 +703,18 @@
       "platform": "kairew",
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
-      "chapters_count": 32,
-      "total_views": 9393,
-      "total_sales": 2001.6,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-16 17:44:35",
-      "days_inactive": 3,
+      "chapters_count": 33,
+      "total_views": 9719,
+      "total_sales": 2106.0,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-21 04:47:38",
+      "days_inactive": 10,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
+        "views_delta": 326,
+        "views_growth_pct": 3.47,
+        "sales_delta": 104.40000000000009,
+        "sales_growth_pct": 5.22
       },
       "growth_30d": {
         "views_delta": 0,
@@ -778,7 +722,7 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 237.6,
+      "sales_7_chapters": 234.0,
       "views_7_chapters": 0,
       "monthly_sales": {
         "2026-01": 0.0,
@@ -791,7 +735,7 @@
         "2026-08": 424.8,
         "2026-09": 829.8,
         "2026-10": 286.2,
-        "2026-11": 221.4,
+        "2026-11": 325.8,
         "2026-12": 0.0
       },
       "monthly_sales_th": {
@@ -805,7 +749,175 @@
         "สิงหาคม": 424.8,
         "กันยายน": 829.8,
         "ตุลาคม": 286.2,
-        "พฤศจิกายน": 221.4,
+        "พฤศจิกายน": 325.8,
+        "ธันวาคม": 0.0
+      }
+    },
+    {
+      "comic_id": "486",
+      "subject": "ข้าเริ่มต้นด้วยพรสวรรค์ระดับตำนาน เพียงหนึ่งกระบี่พิฆาตเทพ! | I Start with Mythical Talent, One Sword Slays Kings!",
+      "platform": "kairew",
+      "account": "แปลจนเมื่อย (Kairew)",
+      "account_id": "kairew_adieu",
+      "chapters_count": 63,
+      "total_views": 29932,
+      "total_sales": 2086.2,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-25 10:49:55",
+      "days_inactive": 5,
+      "is_inactive_30d": false,
+      "growth_7d": {
+        "views_delta": 145,
+        "views_growth_pct": 0.49,
+        "sales_delta": 1.7999999999997272,
+        "sales_growth_pct": 0.09
+      },
+      "growth_30d": {
+        "views_delta": 0,
+        "views_growth_pct": 0.0,
+        "sales_delta": 0.0,
+        "sales_growth_pct": 0.0
+      },
+      "sales_7_chapters": 30.6,
+      "views_7_chapters": 0,
+      "monthly_sales": {
+        "2026-01": 64.8,
+        "2026-02": 145.8,
+        "2026-03": 651.6,
+        "2026-04": 306.0,
+        "2026-05": 151.2,
+        "2026-06": 203.4,
+        "2026-07": 275.4,
+        "2026-08": 70.2,
+        "2026-09": 115.2,
+        "2026-10": 41.4,
+        "2026-11": 57.6,
+        "2026-12": 0.0
+      },
+      "monthly_sales_th": {
+        "มกราคม": 64.8,
+        "กุมภาพันธ์": 145.8,
+        "มีนาคม": 651.6,
+        "เมษายน": 306.0,
+        "พฤษภาคม": 151.2,
+        "มิถุนายน": 203.4,
+        "กรกฎาคม": 275.4,
+        "สิงหาคม": 70.2,
+        "กันยายน": 115.2,
+        "ตุลาคม": 41.4,
+        "พฤศจิกายน": 57.6,
+        "ธันวาคม": 0.0
+      }
+    },
+    {
+      "comic_id": "9282",
+      "subject": "ราชันย์แห่งห้วงอเวจี: การหวนคืนของยอดอัจฉริยะที่ถูกหยามเหยียด!",
+      "platform": "kairew",
+      "account": "แปลจนเมื่อย (Kairew)",
+      "account_id": "kairew_adieu",
+      "chapters_count": 31,
+      "total_views": 10772,
+      "total_sales": 1846.8,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-30 03:57:34",
+      "days_inactive": 1,
+      "is_inactive_30d": false,
+      "growth_7d": {
+        "views_delta": 10734,
+        "views_growth_pct": 28247.37,
+        "sales_delta": 1846.8,
+        "sales_growth_pct": 100.0
+      },
+      "growth_30d": {
+        "views_delta": 0,
+        "views_growth_pct": 0.0,
+        "sales_delta": 0.0,
+        "sales_growth_pct": 0.0
+      },
+      "sales_7_chapters": 284.4,
+      "views_7_chapters": 0,
+      "monthly_sales": {
+        "2026-01": 0.0,
+        "2026-02": 0.0,
+        "2026-03": 0.0,
+        "2026-04": 0.0,
+        "2026-05": 0.0,
+        "2026-06": 0.0,
+        "2026-07": 0.0,
+        "2026-08": 0.0,
+        "2026-09": 0.0,
+        "2026-10": 0.0,
+        "2026-11": 1773.0,
+        "2026-12": 73.8
+      },
+      "monthly_sales_th": {
+        "มกราคม": 0.0,
+        "กุมภาพันธ์": 0.0,
+        "มีนาคม": 0.0,
+        "เมษายน": 0.0,
+        "พฤษภาคม": 0.0,
+        "มิถุนายน": 0.0,
+        "กรกฎาคม": 0.0,
+        "สิงหาคม": 0.0,
+        "กันยายน": 0.0,
+        "ตุลาคม": 0.0,
+        "พฤศจิกายน": 1773.0,
+        "ธันวาคม": 73.8
+      }
+    },
+    {
+      "comic_id": "5077",
+      "subject": "พลิกอักษรเปลี่ยนสกิล บงการโลกจนยับเยิน I Turn Skills into Broken Ones with a Single Word",
+      "platform": "kairew",
+      "account": "แปลจนเมื่อย (Kairew)",
+      "account_id": "kairew_adieu",
+      "chapters_count": 38,
+      "total_views": 7354,
+      "total_sales": 1528.2,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-28 00:42:56",
+      "days_inactive": 3,
+      "is_inactive_30d": false,
+      "growth_7d": {
+        "views_delta": 1789,
+        "views_growth_pct": 32.15,
+        "sales_delta": 284.4000000000001,
+        "sales_growth_pct": 22.87
+      },
+      "growth_30d": {
+        "views_delta": 0,
+        "views_growth_pct": 0.0,
+        "sales_delta": 0.0,
+        "sales_growth_pct": 0.0
+      },
+      "sales_7_chapters": 214.2,
+      "views_7_chapters": 0,
+      "monthly_sales": {
+        "2026-01": 0.0,
+        "2026-02": 0.0,
+        "2026-03": 0.0,
+        "2026-04": 0.0,
+        "2026-05": 0.0,
+        "2026-06": 32.4,
+        "2026-07": 129.6,
+        "2026-08": 55.8,
+        "2026-09": 365.4,
+        "2026-10": 385.2,
+        "2026-11": 559.8,
+        "2026-12": 0.0
+      },
+      "monthly_sales_th": {
+        "มกราคม": 0.0,
+        "กุมภาพันธ์": 0.0,
+        "มีนาคม": 0.0,
+        "เมษายน": 0.0,
+        "พฤษภาคม": 0.0,
+        "มิถุนายน": 32.4,
+        "กรกฎาคม": 129.6,
+        "สิงหาคม": 55.8,
+        "กันยายน": 365.4,
+        "ตุลาคม": 385.2,
+        "พฤศจิกายน": 559.8,
         "ธันวาคม": 0.0
       }
     },
@@ -815,18 +927,18 @@
       "platform": "kairew",
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
-      "chapters_count": 151,
-      "total_views": 57246,
-      "total_sales": 1470.6,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-16 17:39:43",
-      "days_inactive": 3,
+      "chapters_count": 154,
+      "total_views": 58249,
+      "total_sales": 1517.4,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-26 23:01:18",
+      "days_inactive": 4,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
+        "views_delta": 1003,
+        "views_growth_pct": 1.75,
+        "sales_delta": 46.80000000000018,
+        "sales_growth_pct": 3.18
       },
       "growth_30d": {
         "views_delta": 0,
@@ -847,7 +959,7 @@
         "2026-08": 45.0,
         "2026-09": 55.8,
         "2026-10": 41.4,
-        "2026-11": 3.6,
+        "2026-11": 50.4,
         "2026-12": 0.0
       },
       "monthly_sales_th": {
@@ -861,63 +973,7 @@
         "สิงหาคม": 45.0,
         "กันยายน": 55.8,
         "ตุลาคม": 41.4,
-        "พฤศจิกายน": 3.6,
-        "ธันวาคม": 0.0
-      }
-    },
-    {
-      "comic_id": "4674",
-      "subject": "จุติฮันเตอร์วันสิ้นโลก: ฉันมีระบบค่าประสบการณ์ Cataclysm Hunter: I Have an XP System",
-      "platform": "kairew",
-      "account": "แปลจนเมื่อย (Kairew)",
-      "account_id": "kairew_adieu",
-      "chapters_count": 28,
-      "total_views": 10430,
-      "total_sales": 1276.2,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-15 01:12:05",
-      "days_inactive": 5,
-      "is_inactive_30d": false,
-      "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
-      },
-      "growth_30d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
-      },
-      "sales_7_chapters": 217.8,
-      "views_7_chapters": 0,
-      "monthly_sales": {
-        "2026-01": 0.0,
-        "2026-02": 0.0,
-        "2026-03": 0.0,
-        "2026-04": 0.0,
-        "2026-05": 0.0,
-        "2026-06": 0.0,
-        "2026-07": 0.0,
-        "2026-08": 327.6,
-        "2026-09": 468.0,
-        "2026-10": 360.0,
-        "2026-11": 120.6,
-        "2026-12": 0.0
-      },
-      "monthly_sales_th": {
-        "มกราคม": 0.0,
-        "กุมภาพันธ์": 0.0,
-        "มีนาคม": 0.0,
-        "เมษายน": 0.0,
-        "พฤษภาคม": 0.0,
-        "มิถุนายน": 0.0,
-        "กรกฎาคม": 0.0,
-        "สิงหาคม": 327.6,
-        "กันยายน": 468.0,
-        "ตุลาคม": 360.0,
-        "พฤศจิกายน": 120.6,
+        "พฤศจิกายน": 50.4,
         "ธันวาคม": 0.0
       }
     },
@@ -927,18 +983,18 @@
       "platform": "kairew",
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
-      "chapters_count": 132,
-      "total_views": 41071,
-      "total_sales": 1265.4,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-18 21:44:22",
-      "days_inactive": 1,
+      "chapters_count": 134,
+      "total_views": 41669,
+      "total_sales": 1328.4,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-26 23:26:08",
+      "days_inactive": 4,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
+        "views_delta": 598,
+        "views_growth_pct": 1.46,
+        "sales_delta": 63.0,
+        "sales_growth_pct": 4.98
       },
       "growth_30d": {
         "views_delta": 0,
@@ -946,7 +1002,7 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 140.4,
+      "sales_7_chapters": 133.2,
       "views_7_chapters": 0,
       "monthly_sales": {
         "2026-01": 91.8,
@@ -959,7 +1015,7 @@
         "2026-08": 52.2,
         "2026-09": 246.6,
         "2026-10": 90.0,
-        "2026-11": 145.8,
+        "2026-11": 208.8,
         "2026-12": 0.0
       },
       "monthly_sales_th": {
@@ -973,28 +1029,28 @@
         "สิงหาคม": 52.2,
         "กันยายน": 246.6,
         "ตุลาคม": 90.0,
-        "พฤศจิกายน": 145.8,
+        "พฤศจิกายน": 208.8,
         "ธันวาคม": 0.0
       }
     },
     {
-      "comic_id": "5077",
-      "subject": "พลิกอักษรเปลี่ยนสกิล บงการโลกจนยับเยิน I Turn Skills into Broken Ones with a Single Word",
+      "comic_id": "4674",
+      "subject": "จุติฮันเตอร์วันสิ้นโลก: ฉันมีระบบค่าประสบการณ์ Cataclysm Hunter: I Have an XP System",
       "platform": "kairew",
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
-      "chapters_count": 37,
-      "total_views": 5565,
-      "total_sales": 1243.8,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-18 23:26:24",
-      "days_inactive": 1,
+      "chapters_count": 30,
+      "total_views": 10613,
+      "total_sales": 1301.4,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-28 00:29:46",
+      "days_inactive": 3,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
+        "views_delta": 183,
+        "views_growth_pct": 1.75,
+        "sales_delta": 25.200000000000045,
+        "sales_growth_pct": 1.97
       },
       "growth_30d": {
         "views_delta": 0,
@@ -1002,7 +1058,7 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 147.6,
+      "sales_7_chapters": 129.6,
       "views_7_chapters": 0,
       "monthly_sales": {
         "2026-01": 0.0,
@@ -1010,12 +1066,12 @@
         "2026-03": 0.0,
         "2026-04": 0.0,
         "2026-05": 0.0,
-        "2026-06": 32.4,
-        "2026-07": 129.6,
-        "2026-08": 55.8,
-        "2026-09": 365.4,
-        "2026-10": 385.2,
-        "2026-11": 275.4,
+        "2026-06": 0.0,
+        "2026-07": 0.0,
+        "2026-08": 327.6,
+        "2026-09": 468.0,
+        "2026-10": 360.0,
+        "2026-11": 145.8,
         "2026-12": 0.0
       },
       "monthly_sales_th": {
@@ -1024,12 +1080,12 @@
         "มีนาคม": 0.0,
         "เมษายน": 0.0,
         "พฤษภาคม": 0.0,
-        "มิถุนายน": 32.4,
-        "กรกฎาคม": 129.6,
-        "สิงหาคม": 55.8,
-        "กันยายน": 365.4,
-        "ตุลาคม": 385.2,
-        "พฤศจิกายน": 275.4,
+        "มิถุนายน": 0.0,
+        "กรกฎาคม": 0.0,
+        "สิงหาคม": 327.6,
+        "กันยายน": 468.0,
+        "ตุลาคม": 360.0,
+        "พฤศจิกายน": 145.8,
         "ธันวาคม": 0.0
       }
     },
@@ -1040,15 +1096,15 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 45,
-      "total_views": 17723,
+      "total_views": 17825,
       "total_sales": 1206.0,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
       "last_chapter_updated_at": "2026-11-15 01:09:44",
-      "days_inactive": 5,
+      "days_inactive": 16,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
+        "views_delta": 102,
+        "views_growth_pct": 0.58,
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
@@ -1096,15 +1152,15 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 53,
-      "total_views": 9492,
+      "total_views": 9675,
       "total_sales": 1196.0,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
       "last_chapter_updated_at": "2026-10-23 17:01:52",
-      "days_inactive": 27,
-      "is_inactive_30d": false,
+      "days_inactive": 38,
+      "is_inactive_30d": true,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
+        "views_delta": 183,
+        "views_growth_pct": 1.93,
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
@@ -1146,79 +1202,23 @@
       }
     },
     {
-      "comic_id": "768",
-      "subject": "ผู้ฝึกกระบี่เต็มเวลา | Full-Time Swordsman",
-      "platform": "kairew",
-      "account": "แปลจนเมื่อย (Kairew)",
-      "account_id": "kairew_adieu",
-      "chapters_count": 128,
-      "total_views": 14491,
-      "total_sales": 986.4,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-14 04:08:02",
-      "days_inactive": 6,
-      "is_inactive_30d": false,
-      "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
-      },
-      "growth_30d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
-      },
-      "sales_7_chapters": 48.6,
-      "views_7_chapters": 0,
-      "monthly_sales": {
-        "2026-01": 37.8,
-        "2026-02": 36.0,
-        "2026-03": 381.6,
-        "2026-04": 84.6,
-        "2026-05": 99.0,
-        "2026-06": 59.4,
-        "2026-07": 43.2,
-        "2026-08": 73.8,
-        "2026-09": 37.8,
-        "2026-10": 86.4,
-        "2026-11": 46.8,
-        "2026-12": 0.0
-      },
-      "monthly_sales_th": {
-        "มกราคม": 37.8,
-        "กุมภาพันธ์": 36.0,
-        "มีนาคม": 381.6,
-        "เมษายน": 84.6,
-        "พฤษภาคม": 99.0,
-        "มิถุนายน": 59.4,
-        "กรกฎาคม": 43.2,
-        "สิงหาคม": 73.8,
-        "กันยายน": 37.8,
-        "ตุลาคม": 86.4,
-        "พฤศจิกายน": 46.8,
-        "ธันวาคม": 0.0
-      }
-    },
-    {
       "comic_id": "3569",
       "subject": "ราชันนักฆ่าเกิดใหม่เป็นลูกเขย | This killer is a son-in-law",
       "platform": "kairew",
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 36,
-      "total_views": 7420,
-      "total_sales": 982.8,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
+      "total_views": 7550,
+      "total_sales": 1020.6,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
       "last_chapter_updated_at": "2026-11-10 18:01:43",
-      "days_inactive": 9,
+      "days_inactive": 20,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
+        "views_delta": 130,
+        "views_growth_pct": 1.75,
+        "sales_delta": 37.80000000000007,
+        "sales_growth_pct": 3.85
       },
       "growth_30d": {
         "views_delta": 0,
@@ -1226,7 +1226,7 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 64.8,
+      "sales_7_chapters": 77.4,
       "views_7_chapters": 0,
       "monthly_sales": {
         "2026-01": 0.0,
@@ -1239,7 +1239,7 @@
         "2026-08": 417.6,
         "2026-09": 252.0,
         "2026-10": 118.8,
-        "2026-11": 23.4,
+        "2026-11": 61.2,
         "2026-12": 0.0
       },
       "monthly_sales_th": {
@@ -1253,28 +1253,28 @@
         "สิงหาคม": 417.6,
         "กันยายน": 252.0,
         "ตุลาคม": 118.8,
-        "พฤศจิกายน": 23.4,
+        "พฤศจิกายน": 61.2,
         "ธันวาคม": 0.0
       }
     },
     {
-      "comic_id": "391",
-      "subject": "ผู้โหดเหี้ยมวันโลกาวินาศ : กักตุนเสบียงนับล้านล้าน",
+      "comic_id": "768",
+      "subject": "ผู้ฝึกกระบี่เต็มเวลา | Full-Time Swordsman",
       "platform": "kairew",
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
-      "chapters_count": 145,
-      "total_views": 50014,
-      "total_sales": 867.4,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-17 19:44:52",
-      "days_inactive": 2,
+      "chapters_count": 129,
+      "total_views": 14578,
+      "total_sales": 993.6,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-21 04:57:06",
+      "days_inactive": 10,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
+        "views_delta": 87,
+        "views_growth_pct": 0.6,
+        "sales_delta": 7.2000000000000455,
+        "sales_growth_pct": 0.73
       },
       "growth_30d": {
         "views_delta": 0,
@@ -1282,34 +1282,34 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 55.8,
+      "sales_7_chapters": 39.6,
       "views_7_chapters": 0,
       "monthly_sales": {
-        "2026-01": 5.4,
-        "2026-02": 18.0,
-        "2026-03": 79.2,
-        "2026-04": 153.0,
-        "2026-05": 102.6,
-        "2026-06": 104.4,
-        "2026-07": 70.2,
-        "2026-08": 82.8,
-        "2026-09": 91.8,
-        "2026-10": 93.6,
-        "2026-11": 64.6,
+        "2026-01": 37.8,
+        "2026-02": 36.0,
+        "2026-03": 381.6,
+        "2026-04": 84.6,
+        "2026-05": 99.0,
+        "2026-06": 59.4,
+        "2026-07": 43.2,
+        "2026-08": 73.8,
+        "2026-09": 37.8,
+        "2026-10": 86.4,
+        "2026-11": 54.0,
         "2026-12": 0.0
       },
       "monthly_sales_th": {
-        "มกราคม": 5.4,
-        "กุมภาพันธ์": 18.0,
-        "มีนาคม": 79.2,
-        "เมษายน": 153.0,
-        "พฤษภาคม": 102.6,
-        "มิถุนายน": 104.4,
-        "กรกฎาคม": 70.2,
-        "สิงหาคม": 82.8,
-        "กันยายน": 91.8,
-        "ตุลาคม": 93.6,
-        "พฤศจิกายน": 64.6,
+        "มกราคม": 37.8,
+        "กุมภาพันธ์": 36.0,
+        "มีนาคม": 381.6,
+        "เมษายน": 84.6,
+        "พฤษภาคม": 99.0,
+        "มิถุนายน": 59.4,
+        "กรกฎาคม": 43.2,
+        "สิงหาคม": 73.8,
+        "กันยายน": 37.8,
+        "ตุลาคม": 86.4,
+        "พฤศจิกายน": 54.0,
         "ธันวาคม": 0.0
       }
     },
@@ -1320,17 +1320,17 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 123,
-      "total_views": 25586,
-      "total_sales": 831.6,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
+      "total_views": 26121,
+      "total_sales": 901.8,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
       "last_chapter_updated_at": "2026-11-17 19:49:35",
-      "days_inactive": 2,
+      "days_inactive": 13,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
+        "views_delta": 535,
+        "views_growth_pct": 2.09,
+        "sales_delta": 70.19999999999993,
+        "sales_growth_pct": 8.44
       },
       "growth_30d": {
         "views_delta": 0,
@@ -1338,7 +1338,7 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 21.6,
+      "sales_7_chapters": 34.2,
       "views_7_chapters": 0,
       "monthly_sales": {
         "2026-01": 115.2,
@@ -1351,7 +1351,7 @@
         "2026-08": 57.6,
         "2026-09": 10.8,
         "2026-10": 0.0,
-        "2026-11": 54.0,
+        "2026-11": 124.2,
         "2026-12": 0.0
       },
       "monthly_sales_th": {
@@ -1365,7 +1365,63 @@
         "สิงหาคม": 57.6,
         "กันยายน": 10.8,
         "ตุลาคม": 0.0,
-        "พฤศจิกายน": 54.0,
+        "พฤศจิกายน": 124.2,
+        "ธันวาคม": 0.0
+      }
+    },
+    {
+      "comic_id": "391",
+      "subject": "ผู้โหดเหี้ยมวันโลกาวินาศ : กักตุนเสบียงนับล้านล้าน",
+      "platform": "kairew",
+      "account": "แปลจนเมื่อย (Kairew)",
+      "account_id": "kairew_adieu",
+      "chapters_count": 147,
+      "total_views": 50481,
+      "total_sales": 871.0,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-29 21:27:53",
+      "days_inactive": 1,
+      "is_inactive_30d": false,
+      "growth_7d": {
+        "views_delta": 467,
+        "views_growth_pct": 0.93,
+        "sales_delta": 3.6000000000000227,
+        "sales_growth_pct": 0.42
+      },
+      "growth_30d": {
+        "views_delta": 0,
+        "views_growth_pct": 0.0,
+        "sales_delta": 0.0,
+        "sales_growth_pct": 0.0
+      },
+      "sales_7_chapters": 46.8,
+      "views_7_chapters": 0,
+      "monthly_sales": {
+        "2026-01": 5.4,
+        "2026-02": 18.0,
+        "2026-03": 79.2,
+        "2026-04": 153.0,
+        "2026-05": 102.6,
+        "2026-06": 104.4,
+        "2026-07": 70.2,
+        "2026-08": 82.8,
+        "2026-09": 91.8,
+        "2026-10": 93.6,
+        "2026-11": 68.2,
+        "2026-12": 0.0
+      },
+      "monthly_sales_th": {
+        "มกราคม": 5.4,
+        "กุมภาพันธ์": 18.0,
+        "มีนาคม": 79.2,
+        "เมษายน": 153.0,
+        "พฤษภาคม": 102.6,
+        "มิถุนายน": 104.4,
+        "กรกฎาคม": 70.2,
+        "สิงหาคม": 82.8,
+        "กันยายน": 91.8,
+        "ตุลาคม": 93.6,
+        "พฤศจิกายน": 68.2,
         "ธันวาคม": 0.0
       }
     },
@@ -1375,186 +1431,18 @@
       "platform": "kairew",
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
-      "chapters_count": 37,
-      "total_views": 14881,
-      "total_sales": 752.4,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-18 21:45:17",
-      "days_inactive": 1,
+      "chapters_count": 38,
+      "total_views": 15062,
+      "total_sales": 763.2,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-24 22:20:23",
+      "days_inactive": 6,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
-      },
-      "growth_30d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
-      },
-      "sales_7_chapters": 93.6,
-      "views_7_chapters": 0,
-      "monthly_sales": {
-        "2026-01": 0.0,
-        "2026-02": 0.0,
-        "2026-03": 0.0,
-        "2026-04": 1.8,
-        "2026-05": 34.2,
-        "2026-06": 174.6,
-        "2026-07": 90.0,
-        "2026-08": 237.6,
-        "2026-09": 82.8,
-        "2026-10": 86.4,
-        "2026-11": 45.0,
-        "2026-12": 0.0
-      },
-      "monthly_sales_th": {
-        "มกราคม": 0.0,
-        "กุมภาพันธ์": 0.0,
-        "มีนาคม": 0.0,
-        "เมษายน": 1.8,
-        "พฤษภาคม": 34.2,
-        "มิถุนายน": 174.6,
-        "กรกฎาคม": 90.0,
-        "สิงหาคม": 237.6,
-        "กันยายน": 82.8,
-        "ตุลาคม": 86.4,
-        "พฤศจิกายน": 45.0,
-        "ธันวาคม": 0.0
-      }
-    },
-    {
-      "comic_id": "345",
-      "subject": "เพราะมีหนี้เป็นพันล้าน ก็เลยต้องยอมใจเป็นทาสของจอมปีศาจ",
-      "platform": "kairew",
-      "account": "แปลจนเมื่อย (Kairew)",
-      "account_id": "kairew_adieu",
-      "chapters_count": 70,
-      "total_views": 8191,
-      "total_sales": 660.6,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-10-23 18:05:39",
-      "days_inactive": 27,
-      "is_inactive_30d": false,
-      "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
-      },
-      "growth_30d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
-      },
-      "sales_7_chapters": 41.4,
-      "views_7_chapters": 0,
-      "monthly_sales": {
-        "2026-01": 36.0,
-        "2026-02": 37.8,
-        "2026-03": 73.8,
-        "2026-04": 158.4,
-        "2026-05": 102.6,
-        "2026-06": 18.0,
-        "2026-07": 88.2,
-        "2026-08": 30.6,
-        "2026-09": 10.8,
-        "2026-10": 21.6,
-        "2026-11": 36.0,
-        "2026-12": 0.0
-      },
-      "monthly_sales_th": {
-        "มกราคม": 36.0,
-        "กุมภาพันธ์": 37.8,
-        "มีนาคม": 73.8,
-        "เมษายน": 158.4,
-        "พฤษภาคม": 102.6,
-        "มิถุนายน": 18.0,
-        "กรกฎาคม": 88.2,
-        "สิงหาคม": 30.6,
-        "กันยายน": 10.8,
-        "ตุลาคม": 21.6,
-        "พฤศจิกายน": 36.0,
-        "ธันวาคม": 0.0
-      }
-    },
-    {
-      "comic_id": "390",
-      "subject": "อาจารย์ ศิษย์บ้าขอกบฎนะขอรับ",
-      "platform": "kairew",
-      "account": "แปลจนเมื่อย (Kairew)",
-      "account_id": "kairew_adieu",
-      "chapters_count": 215,
-      "total_views": 16227,
-      "total_sales": 554.4,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-15 00:19:25",
-      "days_inactive": 5,
-      "is_inactive_30d": false,
-      "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
-      },
-      "growth_30d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
-      },
-      "sales_7_chapters": 59.4,
-      "views_7_chapters": 0,
-      "monthly_sales": {
-        "2026-01": 3.6,
-        "2026-02": 5.4,
-        "2026-03": 21.6,
-        "2026-04": 43.2,
-        "2026-05": 32.4,
-        "2026-06": 55.8,
-        "2026-07": 27.0,
-        "2026-08": 82.8,
-        "2026-09": 127.8,
-        "2026-10": 75.6,
-        "2026-11": 63.0,
-        "2026-12": 0.0
-      },
-      "monthly_sales_th": {
-        "มกราคม": 3.6,
-        "กุมภาพันธ์": 5.4,
-        "มีนาคม": 21.6,
-        "เมษายน": 43.2,
-        "พฤษภาคม": 32.4,
-        "มิถุนายน": 55.8,
-        "กรกฎาคม": 27.0,
-        "สิงหาคม": 82.8,
-        "กันยายน": 127.8,
-        "ตุลาคม": 75.6,
-        "พฤศจิกายน": 63.0,
-        "ธันวาคม": 0.0
-      }
-    },
-    {
-      "comic_id": "5079",
-      "subject": "นักรบระดับ SSS ขอหวนคืนมาเป็นราชา Rebirth Of The Warrior King",
-      "platform": "kairew",
-      "account": "แปลจนเมื่อย (Kairew)",
-      "account_id": "kairew_adieu",
-      "chapters_count": 31,
-      "total_views": 5542,
-      "total_sales": 534.6,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-10-23 16:38:23",
-      "days_inactive": 27,
-      "is_inactive_30d": false,
-      "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
+        "views_delta": 181,
+        "views_growth_pct": 1.22,
+        "sales_delta": 10.800000000000068,
+        "sales_growth_pct": 1.44
       },
       "growth_30d": {
         "views_delta": 0,
@@ -1568,6 +1456,230 @@
         "2026-01": 0.0,
         "2026-02": 0.0,
         "2026-03": 0.0,
+        "2026-04": 1.8,
+        "2026-05": 34.2,
+        "2026-06": 174.6,
+        "2026-07": 90.0,
+        "2026-08": 237.6,
+        "2026-09": 82.8,
+        "2026-10": 86.4,
+        "2026-11": 55.8,
+        "2026-12": 0.0
+      },
+      "monthly_sales_th": {
+        "มกราคม": 0.0,
+        "กุมภาพันธ์": 0.0,
+        "มีนาคม": 0.0,
+        "เมษายน": 1.8,
+        "พฤษภาคม": 34.2,
+        "มิถุนายน": 174.6,
+        "กรกฎาคม": 90.0,
+        "สิงหาคม": 237.6,
+        "กันยายน": 82.8,
+        "ตุลาคม": 86.4,
+        "พฤศจิกายน": 55.8,
+        "ธันวาคม": 0.0
+      }
+    },
+    {
+      "comic_id": "345",
+      "subject": "เพราะมีหนี้เป็นพันล้าน ก็เลยต้องยอมใจเป็นทาสของจอมปีศาจ",
+      "platform": "kairew",
+      "account": "แปลจนเมื่อย (Kairew)",
+      "account_id": "kairew_adieu",
+      "chapters_count": 73,
+      "total_views": 8232,
+      "total_sales": 666.0,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-28 00:27:33",
+      "days_inactive": 3,
+      "is_inactive_30d": false,
+      "growth_7d": {
+        "views_delta": 41,
+        "views_growth_pct": 0.5,
+        "sales_delta": 5.399999999999977,
+        "sales_growth_pct": 0.82
+      },
+      "growth_30d": {
+        "views_delta": 0,
+        "views_growth_pct": 0.0,
+        "sales_delta": 0.0,
+        "sales_growth_pct": 0.0
+      },
+      "sales_7_chapters": 28.8,
+      "views_7_chapters": 0,
+      "monthly_sales": {
+        "2026-01": 36.0,
+        "2026-02": 37.8,
+        "2026-03": 73.8,
+        "2026-04": 158.4,
+        "2026-05": 102.6,
+        "2026-06": 18.0,
+        "2026-07": 88.2,
+        "2026-08": 30.6,
+        "2026-09": 10.8,
+        "2026-10": 21.6,
+        "2026-11": 41.4,
+        "2026-12": 0.0
+      },
+      "monthly_sales_th": {
+        "มกราคม": 36.0,
+        "กุมภาพันธ์": 37.8,
+        "มีนาคม": 73.8,
+        "เมษายน": 158.4,
+        "พฤษภาคม": 102.6,
+        "มิถุนายน": 18.0,
+        "กรกฎาคม": 88.2,
+        "สิงหาคม": 30.6,
+        "กันยายน": 10.8,
+        "ตุลาคม": 21.6,
+        "พฤศจิกายน": 41.4,
+        "ธันวาคม": 0.0
+      }
+    },
+    {
+      "comic_id": "390",
+      "subject": "อาจารย์ ศิษย์บ้าขอกบฎนะขอรับ",
+      "platform": "kairew",
+      "account": "แปลจนเมื่อย (Kairew)",
+      "account_id": "kairew_adieu",
+      "chapters_count": 218,
+      "total_views": 17286,
+      "total_sales": 644.4,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-26 23:24:45",
+      "days_inactive": 4,
+      "is_inactive_30d": false,
+      "growth_7d": {
+        "views_delta": 1059,
+        "views_growth_pct": 6.53,
+        "sales_delta": 90.0,
+        "sales_growth_pct": 16.23
+      },
+      "growth_30d": {
+        "views_delta": 0,
+        "views_growth_pct": 0.0,
+        "sales_delta": 0.0,
+        "sales_growth_pct": 0.0
+      },
+      "sales_7_chapters": 104.4,
+      "views_7_chapters": 0,
+      "monthly_sales": {
+        "2026-01": 3.6,
+        "2026-02": 5.4,
+        "2026-03": 21.6,
+        "2026-04": 43.2,
+        "2026-05": 32.4,
+        "2026-06": 55.8,
+        "2026-07": 27.0,
+        "2026-08": 82.8,
+        "2026-09": 127.8,
+        "2026-10": 75.6,
+        "2026-11": 153.0,
+        "2026-12": 0.0
+      },
+      "monthly_sales_th": {
+        "มกราคม": 3.6,
+        "กุมภาพันธ์": 5.4,
+        "มีนาคม": 21.6,
+        "เมษายน": 43.2,
+        "พฤษภาคม": 32.4,
+        "มิถุนายน": 55.8,
+        "กรกฎาคม": 27.0,
+        "สิงหาคม": 82.8,
+        "กันยายน": 127.8,
+        "ตุลาคม": 75.6,
+        "พฤศจิกายน": 153.0,
+        "ธันวาคม": 0.0
+      }
+    },
+    {
+      "comic_id": "7300",
+      "subject": "ยุคเปลี่ยนอาชีพ: ผู้หลอมรวม เปิดฉากฟิวชั่นกองทัพอันเดด! | Global Awakening: The Synthesis Master Starts with an Undead Army",
+      "platform": "kairew",
+      "account": "แปลจนเมื่อย (Kairew)",
+      "account_id": "kairew_adieu",
+      "chapters_count": 30,
+      "total_views": 2251,
+      "total_sales": 559.8,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-18 22:30:59",
+      "days_inactive": 12,
+      "is_inactive_30d": false,
+      "growth_7d": {
+        "views_delta": 220,
+        "views_growth_pct": 10.83,
+        "sales_delta": 88.19999999999993,
+        "sales_growth_pct": 18.7
+      },
+      "growth_30d": {
+        "views_delta": 0,
+        "views_growth_pct": 0.0,
+        "sales_delta": 0.0,
+        "sales_growth_pct": 0.0
+      },
+      "sales_7_chapters": 68.4,
+      "views_7_chapters": 0,
+      "monthly_sales": {
+        "2026-01": 0.0,
+        "2026-02": 0.0,
+        "2026-03": 0.0,
+        "2026-04": 0.0,
+        "2026-05": 0.0,
+        "2026-06": 0.0,
+        "2026-07": 0.0,
+        "2026-08": 0.0,
+        "2026-09": 21.6,
+        "2026-10": 383.4,
+        "2026-11": 153.0,
+        "2026-12": 1.8
+      },
+      "monthly_sales_th": {
+        "มกราคม": 0.0,
+        "กุมภาพันธ์": 0.0,
+        "มีนาคม": 0.0,
+        "เมษายน": 0.0,
+        "พฤษภาคม": 0.0,
+        "มิถุนายน": 0.0,
+        "กรกฎาคม": 0.0,
+        "สิงหาคม": 0.0,
+        "กันยายน": 21.6,
+        "ตุลาคม": 383.4,
+        "พฤศจิกายน": 153.0,
+        "ธันวาคม": 1.8
+      }
+    },
+    {
+      "comic_id": "5079",
+      "subject": "นักรบระดับ SSS ขอหวนคืนมาเป็นราชา Rebirth Of The Warrior King",
+      "platform": "kairew",
+      "account": "แปลจนเมื่อย (Kairew)",
+      "account_id": "kairew_adieu",
+      "chapters_count": 37,
+      "total_views": 5664,
+      "total_sales": 541.8,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-12-01 03:30:22",
+      "days_inactive": 0,
+      "is_inactive_30d": false,
+      "growth_7d": {
+        "views_delta": 122,
+        "views_growth_pct": 2.2,
+        "sales_delta": 7.199999999999932,
+        "sales_growth_pct": 1.35
+      },
+      "growth_30d": {
+        "views_delta": 0,
+        "views_growth_pct": 0.0,
+        "sales_delta": 0.0,
+        "sales_growth_pct": 0.0
+      },
+      "sales_7_chapters": 48.6,
+      "views_7_chapters": 0,
+      "monthly_sales": {
+        "2026-01": 0.0,
+        "2026-02": 0.0,
+        "2026-03": 0.0,
         "2026-04": 0.0,
         "2026-05": 0.0,
         "2026-06": 0.0,
@@ -1575,8 +1687,8 @@
         "2026-08": 133.2,
         "2026-09": 228.6,
         "2026-10": 64.8,
-        "2026-11": 41.4,
-        "2026-12": 0.0
+        "2026-11": 43.2,
+        "2026-12": 5.4
       },
       "monthly_sales_th": {
         "มกราคม": 0.0,
@@ -1589,7 +1701,63 @@
         "สิงหาคม": 133.2,
         "กันยายน": 228.6,
         "ตุลาคม": 64.8,
-        "พฤศจิกายน": 41.4,
+        "พฤศจิกายน": 43.2,
+        "ธันวาคม": 5.4
+      }
+    },
+    {
+      "comic_id": "6682",
+      "subject": "พี่ชายของผมคือหมาบ้า | My Brother Is A Mad Dog",
+      "platform": "kairew",
+      "account": "แปลจนเมื่อย (Kairew)",
+      "account_id": "kairew_adieu",
+      "chapters_count": 50,
+      "total_views": 2723,
+      "total_sales": 509.4,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-27 00:31:16",
+      "days_inactive": 4,
+      "is_inactive_30d": false,
+      "growth_7d": {
+        "views_delta": 83,
+        "views_growth_pct": 3.14,
+        "sales_delta": 36.0,
+        "sales_growth_pct": 7.6
+      },
+      "growth_30d": {
+        "views_delta": 0,
+        "views_growth_pct": 0.0,
+        "sales_delta": 0.0,
+        "sales_growth_pct": 0.0
+      },
+      "sales_7_chapters": 18.0,
+      "views_7_chapters": 0,
+      "monthly_sales": {
+        "2026-01": 0.0,
+        "2026-02": 0.0,
+        "2026-03": 0.0,
+        "2026-04": 0.0,
+        "2026-05": 0.0,
+        "2026-06": 0.0,
+        "2026-07": 0.0,
+        "2026-08": 93.6,
+        "2026-09": 140.4,
+        "2026-10": 171.0,
+        "2026-11": 104.4,
+        "2026-12": 0.0
+      },
+      "monthly_sales_th": {
+        "มกราคม": 0.0,
+        "กุมภาพันธ์": 0.0,
+        "มีนาคม": 0.0,
+        "เมษายน": 0.0,
+        "พฤษภาคม": 0.0,
+        "มิถุนายน": 0.0,
+        "กรกฎาคม": 0.0,
+        "สิงหาคม": 93.6,
+        "กันยายน": 140.4,
+        "ตุลาคม": 171.0,
+        "พฤศจิกายน": 104.4,
         "ธันวาคม": 0.0
       }
     },
@@ -1600,15 +1768,15 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 241,
-      "total_views": 18285,
+      "total_views": 18417,
       "total_sales": 484.2,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
       "last_chapter_updated_at": "2026-11-11 23:08:25",
-      "days_inactive": 8,
+      "days_inactive": 19,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
+        "views_delta": 132,
+        "views_growth_pct": 0.72,
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
@@ -1650,23 +1818,23 @@
       }
     },
     {
-      "comic_id": "6682",
-      "subject": "พี่ชายของผมคือหมาบ้า | My Brother Is A Mad Dog",
+      "comic_id": "7301",
+      "subject": "สกิลไร้คูลดาวน์? งั้นข้าขอจุติเป็นภัยพิบัติอันเดด! | With a No-Cooldown Cheat, I Can Transform into an Undead Calamity!",
       "platform": "kairew",
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
-      "chapters_count": 43,
-      "total_views": 2640,
-      "total_sales": 473.4,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-11 23:39:57",
-      "days_inactive": 8,
+      "chapters_count": 24,
+      "total_views": 8087,
+      "total_sales": 435.6,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-25 10:44:27",
+      "days_inactive": 5,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
+        "views_delta": 389,
+        "views_growth_pct": 5.05,
+        "sales_delta": 75.60000000000002,
+        "sales_growth_pct": 21.0
       },
       "growth_30d": {
         "views_delta": 0,
@@ -1674,63 +1842,7 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 18.0,
-      "views_7_chapters": 0,
-      "monthly_sales": {
-        "2026-01": 0.0,
-        "2026-02": 0.0,
-        "2026-03": 0.0,
-        "2026-04": 0.0,
-        "2026-05": 0.0,
-        "2026-06": 0.0,
-        "2026-07": 0.0,
-        "2026-08": 93.6,
-        "2026-09": 140.4,
-        "2026-10": 171.0,
-        "2026-11": 68.4,
-        "2026-12": 0.0
-      },
-      "monthly_sales_th": {
-        "มกราคม": 0.0,
-        "กุมภาพันธ์": 0.0,
-        "มีนาคม": 0.0,
-        "เมษายน": 0.0,
-        "พฤษภาคม": 0.0,
-        "มิถุนายน": 0.0,
-        "กรกฎาคม": 0.0,
-        "สิงหาคม": 93.6,
-        "กันยายน": 140.4,
-        "ตุลาคม": 171.0,
-        "พฤศจิกายน": 68.4,
-        "ธันวาคม": 0.0
-      }
-    },
-    {
-      "comic_id": "7300",
-      "subject": "ยุคเปลี่ยนอาชีพ: ผู้หลอมรวม เปิดฉากฟิวชั่นกองทัพอันเดด! | Global Awakening: The Synthesis Master Starts with an Undead Army",
-      "platform": "kairew",
-      "account": "แปลจนเมื่อย (Kairew)",
-      "account_id": "kairew_adieu",
-      "chapters_count": 30,
-      "total_views": 2031,
-      "total_sales": 471.6,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-18 22:30:59",
-      "days_inactive": 1,
-      "is_inactive_30d": false,
-      "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
-      },
-      "growth_30d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
-      },
-      "sales_7_chapters": 32.4,
+      "sales_7_chapters": 70.2,
       "views_7_chapters": 0,
       "monthly_sales": {
         "2026-01": 0.0,
@@ -1741,10 +1853,10 @@
         "2026-06": 0.0,
         "2026-07": 0.0,
         "2026-08": 0.0,
-        "2026-09": 21.6,
-        "2026-10": 383.4,
-        "2026-11": 66.6,
-        "2026-12": 0.0
+        "2026-09": 1.8,
+        "2026-10": 271.8,
+        "2026-11": 156.6,
+        "2026-12": 5.4
       },
       "monthly_sales_th": {
         "มกราคม": 0.0,
@@ -1755,10 +1867,10 @@
         "มิถุนายน": 0.0,
         "กรกฎาคม": 0.0,
         "สิงหาคม": 0.0,
-        "กันยายน": 21.6,
-        "ตุลาคม": 383.4,
-        "พฤศจิกายน": 66.6,
-        "ธันวาคม": 0.0
+        "กันยายน": 1.8,
+        "ตุลาคม": 271.8,
+        "พฤศจิกายน": 156.6,
+        "ธันวาคม": 5.4
       }
     },
     {
@@ -1767,18 +1879,18 @@
       "platform": "kairew",
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
-      "chapters_count": 21,
-      "total_views": 12512,
-      "total_sales": 390.6,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-18 21:49:21",
-      "days_inactive": 1,
+      "chapters_count": 22,
+      "total_views": 12670,
+      "total_sales": 396.0,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-30 21:04:11",
+      "days_inactive": 0,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
+        "views_delta": 158,
+        "views_growth_pct": 1.26,
+        "sales_delta": 5.399999999999977,
+        "sales_growth_pct": 1.38
       },
       "growth_30d": {
         "views_delta": 0,
@@ -1786,7 +1898,7 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 169.2,
+      "sales_7_chapters": 138.6,
       "views_7_chapters": 0,
       "monthly_sales": {
         "2026-01": 0.0,
@@ -1799,8 +1911,8 @@
         "2026-08": 0.0,
         "2026-09": 111.6,
         "2026-10": 140.4,
-        "2026-11": 138.6,
-        "2026-12": 0.0
+        "2026-11": 142.2,
+        "2026-12": 1.8
       },
       "monthly_sales_th": {
         "มกราคม": 0.0,
@@ -1813,8 +1925,8 @@
         "สิงหาคม": 0.0,
         "กันยายน": 111.6,
         "ตุลาคม": 140.4,
-        "พฤศจิกายน": 138.6,
-        "ธันวาคม": 0.0
+        "พฤศจิกายน": 142.2,
+        "ธันวาคม": 1.8
       }
     },
     {
@@ -1824,17 +1936,17 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 25,
-      "total_views": 4315,
-      "total_sales": 372.6,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
+      "total_views": 4408,
+      "total_sales": 381.6,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
       "last_chapter_updated_at": "2026-11-16 18:02:51",
-      "days_inactive": 3,
+      "days_inactive": 14,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
+        "views_delta": 93,
+        "views_growth_pct": 2.16,
+        "sales_delta": 9.0,
+        "sales_growth_pct": 2.42
       },
       "growth_30d": {
         "views_delta": 0,
@@ -1842,7 +1954,7 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 84.6,
+      "sales_7_chapters": 93.6,
       "views_7_chapters": 0,
       "monthly_sales": {
         "2026-01": 0.0,
@@ -1855,7 +1967,7 @@
         "2026-08": 0.0,
         "2026-09": 21.6,
         "2026-10": 235.8,
-        "2026-11": 115.2,
+        "2026-11": 124.2,
         "2026-12": 0.0
       },
       "monthly_sales_th": {
@@ -1869,28 +1981,28 @@
         "สิงหาคม": 0.0,
         "กันยายน": 21.6,
         "ตุลาคม": 235.8,
-        "พฤศจิกายน": 115.2,
+        "พฤศจิกายน": 124.2,
         "ธันวาคม": 0.0
       }
     },
     {
-      "comic_id": "7301",
-      "subject": "สกิลไร้คูลดาวน์? งั้นข้าขอจุติเป็นภัยพิบัติอันเดด! | With a No-Cooldown Cheat, I Can Transform into an Undead Calamity!",
+      "comic_id": "8124",
+      "subject": "มหาสงครามสัตว์อสูร: เปิดเกมมาข้าก็คว้าพรสวรรค์ระดับ SSS!",
       "platform": "kairew",
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 19,
-      "total_views": 7698,
-      "total_sales": 360.0,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-09 00:57:33",
-      "days_inactive": 11,
+      "total_views": 3169,
+      "total_sales": 349.2,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-26 00:30:32",
+      "days_inactive": 5,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
+        "views_delta": 694,
+        "views_growth_pct": 28.04,
+        "sales_delta": 244.79999999999998,
+        "sales_growth_pct": 234.48
       },
       "growth_30d": {
         "views_delta": 0,
@@ -1898,7 +2010,7 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 190.8,
+      "sales_7_chapters": 201.6,
       "views_7_chapters": 0,
       "monthly_sales": {
         "2026-01": 0.0,
@@ -1909,10 +2021,10 @@
         "2026-06": 0.0,
         "2026-07": 0.0,
         "2026-08": 0.0,
-        "2026-09": 1.8,
-        "2026-10": 271.8,
-        "2026-11": 86.4,
-        "2026-12": 0.0
+        "2026-09": 0.0,
+        "2026-10": 61.2,
+        "2026-11": 286.2,
+        "2026-12": 1.8
       },
       "monthly_sales_th": {
         "มกราคม": 0.0,
@@ -1923,10 +2035,66 @@
         "มิถุนายน": 0.0,
         "กรกฎาคม": 0.0,
         "สิงหาคม": 0.0,
-        "กันยายน": 1.8,
-        "ตุลาคม": 271.8,
-        "พฤศจิกายน": 86.4,
-        "ธันวาคม": 0.0
+        "กันยายน": 0.0,
+        "ตุลาคม": 61.2,
+        "พฤศจิกายน": 286.2,
+        "ธันวาคม": 1.8
+      }
+    },
+    {
+      "comic_id": "8126",
+      "subject": "จอมดาบศักดิ์สิทธิ์เหนือขีดจำกัด ขอย้อนเวลากลับเป็นคุณชายเล็กตระกูลดาบเวท!",
+      "platform": "kairew",
+      "account": "แปลจนเมื่อย (Kairew)",
+      "account_id": "kairew_adieu",
+      "chapters_count": 39,
+      "total_views": 1980,
+      "total_sales": 320.4,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-30 03:59:06",
+      "days_inactive": 1,
+      "is_inactive_30d": false,
+      "growth_7d": {
+        "views_delta": 321,
+        "views_growth_pct": 19.35,
+        "sales_delta": 71.99999999999997,
+        "sales_growth_pct": 28.99
+      },
+      "growth_30d": {
+        "views_delta": 0,
+        "views_growth_pct": 0.0,
+        "sales_delta": 0.0,
+        "sales_growth_pct": 0.0
+      },
+      "sales_7_chapters": 23.4,
+      "views_7_chapters": 0,
+      "monthly_sales": {
+        "2026-01": 0.0,
+        "2026-02": 0.0,
+        "2026-03": 0.0,
+        "2026-04": 0.0,
+        "2026-05": 0.0,
+        "2026-06": 0.0,
+        "2026-07": 0.0,
+        "2026-08": 0.0,
+        "2026-09": 0.0,
+        "2026-10": 129.6,
+        "2026-11": 189.0,
+        "2026-12": 1.8
+      },
+      "monthly_sales_th": {
+        "มกราคม": 0.0,
+        "กุมภาพันธ์": 0.0,
+        "มีนาคม": 0.0,
+        "เมษายน": 0.0,
+        "พฤษภาคม": 0.0,
+        "มิถุนายน": 0.0,
+        "กรกฎาคม": 0.0,
+        "สิงหาคม": 0.0,
+        "กันยายน": 0.0,
+        "ตุลาคม": 129.6,
+        "พฤศจิกายน": 189.0,
+        "ธันวาคม": 1.8
       }
     },
     {
@@ -1936,17 +2104,17 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 44,
-      "total_views": 3172,
-      "total_sales": 255.6,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
+      "total_views": 3216,
+      "total_sales": 291.6,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
       "last_chapter_updated_at": "2026-10-23 16:58:46",
-      "days_inactive": 27,
-      "is_inactive_30d": false,
+      "days_inactive": 38,
+      "is_inactive_30d": true,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
+        "views_delta": 44,
+        "views_growth_pct": 1.39,
+        "sales_delta": 36.00000000000003,
+        "sales_growth_pct": 14.08
       },
       "growth_30d": {
         "views_delta": 0,
@@ -1954,7 +2122,7 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 52.2,
+      "sales_7_chapters": 66.6,
       "views_7_chapters": 0,
       "monthly_sales": {
         "2026-01": 0.0,
@@ -1967,7 +2135,7 @@
         "2026-08": 19.8,
         "2026-09": 5.4,
         "2026-10": 97.2,
-        "2026-11": 46.8,
+        "2026-11": 82.8,
         "2026-12": 0.0
       },
       "monthly_sales_th": {
@@ -1981,7 +2149,7 @@
         "สิงหาคม": 19.8,
         "กันยายน": 5.4,
         "ตุลาคม": 97.2,
-        "พฤศจิกายน": 46.8,
+        "พฤศจิกายน": 82.8,
         "ธันวาคม": 0.0
       }
     },
@@ -1991,18 +2159,18 @@
       "platform": "kairew",
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
-      "chapters_count": 28,
-      "total_views": 4739,
-      "total_sales": 255.6,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-02 23:35:05",
-      "days_inactive": 17,
+      "chapters_count": 31,
+      "total_views": 4808,
+      "total_sales": 261.0,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-26 00:35:20",
+      "days_inactive": 5,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
+        "views_delta": 69,
+        "views_growth_pct": 1.46,
+        "sales_delta": 5.400000000000006,
+        "sales_growth_pct": 2.11
       },
       "growth_30d": {
         "views_delta": 0,
@@ -2010,7 +2178,7 @@
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
-      "sales_7_chapters": 48.6,
+      "sales_7_chapters": 16.2,
       "views_7_chapters": 0,
       "monthly_sales": {
         "2026-01": 0.0,
@@ -2023,7 +2191,7 @@
         "2026-08": 48.6,
         "2026-09": 113.4,
         "2026-10": 27.0,
-        "2026-11": 52.2,
+        "2026-11": 57.6,
         "2026-12": 0.0
       },
       "monthly_sales_th": {
@@ -2037,28 +2205,196 @@
         "สิงหาคม": 48.6,
         "กันยายน": 113.4,
         "ตุลาคม": 27.0,
-        "พฤศจิกายน": 52.2,
+        "พฤศจิกายน": 57.6,
         "ธันวาคม": 0.0
       }
     },
     {
-      "comic_id": "8126",
-      "subject": "จอมดาบศักดิ์สิทธิ์เหนือขีดจำกัด ขอย้อนเวลากลับเป็นคุณชายเล็กตระกูลดาบเวท!",
+      "comic_id": "4673",
+      "subject": "เนโครแมนเซอร์: จากร่างแยกโครงกระดูกสู่เส้นทางเทพเจ้า Absolute Necromancer: Ascension Through Skeleton Clone",
       "platform": "kairew",
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
-      "chapters_count": 38,
-      "total_views": 1659,
-      "total_sales": 248.4,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-19 16:53:34",
+      "chapters_count": 30,
+      "total_views": 4903,
+      "total_sales": 241.2,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-12-01 00:06:16",
       "days_inactive": 0,
       "is_inactive_30d": false,
       "growth_7d": {
+        "views_delta": 85,
+        "views_growth_pct": 1.76,
+        "sales_delta": 10.799999999999983,
+        "sales_growth_pct": 4.69
+      },
+      "growth_30d": {
         "views_delta": 0,
         "views_growth_pct": 0.0,
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
+      },
+      "sales_7_chapters": 54.0,
+      "views_7_chapters": 0,
+      "monthly_sales": {
+        "2026-01": 0.0,
+        "2026-02": 0.0,
+        "2026-03": 0.0,
+        "2026-04": 0.0,
+        "2026-05": 0.0,
+        "2026-06": 0.0,
+        "2026-07": 0.0,
+        "2026-08": 64.8,
+        "2026-09": 59.4,
+        "2026-10": 55.8,
+        "2026-11": 61.2,
+        "2026-12": 0.0
+      },
+      "monthly_sales_th": {
+        "มกราคม": 0.0,
+        "กุมภาพันธ์": 0.0,
+        "มีนาคม": 0.0,
+        "เมษายน": 0.0,
+        "พฤษภาคม": 0.0,
+        "มิถุนายน": 0.0,
+        "กรกฎาคม": 0.0,
+        "สิงหาคม": 64.8,
+        "กันยายน": 59.4,
+        "ตุลาคม": 55.8,
+        "พฤศจิกายน": 61.2,
+        "ธันวาคม": 0.0
+      }
+    },
+    {
+      "comic_id": "6063",
+      "subject": "สองมิติ: ข้าครอบครองพิภพกำลังภายในโบราณ! | Two Realms: I Have an Ancient Martial Arts World",
+      "platform": "kairew",
+      "account": "แปลจนเมื่อย (Kairew)",
+      "account_id": "kairew_adieu",
+      "chapters_count": 16,
+      "total_views": 2051,
+      "total_sales": 190.8,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-10 18:04:34",
+      "days_inactive": 20,
+      "is_inactive_30d": false,
+      "growth_7d": {
+        "views_delta": 47,
+        "views_growth_pct": 2.35,
+        "sales_delta": 5.400000000000006,
+        "sales_growth_pct": 2.91
+      },
+      "growth_30d": {
+        "views_delta": 0,
+        "views_growth_pct": 0.0,
+        "sales_delta": 0.0,
+        "sales_growth_pct": 0.0
+      },
+      "sales_7_chapters": 147.6,
+      "views_7_chapters": 0,
+      "monthly_sales": {
+        "2026-01": 0.0,
+        "2026-02": 0.0,
+        "2026-03": 0.0,
+        "2026-04": 0.0,
+        "2026-05": 0.0,
+        "2026-06": 0.0,
+        "2026-07": 0.0,
+        "2026-08": 0.0,
+        "2026-09": 7.2,
+        "2026-10": 140.4,
+        "2026-11": 37.8,
+        "2026-12": 5.4
+      },
+      "monthly_sales_th": {
+        "มกราคม": 0.0,
+        "กุมภาพันธ์": 0.0,
+        "มีนาคม": 0.0,
+        "เมษายน": 0.0,
+        "พฤษภาคม": 0.0,
+        "มิถุนายน": 0.0,
+        "กรกฎาคม": 0.0,
+        "สิงหาคม": 0.0,
+        "กันยายน": 7.2,
+        "ตุลาคม": 140.4,
+        "พฤศจิกายน": 37.8,
+        "ธันวาคม": 5.4
+      }
+    },
+    {
+      "comic_id": "7302",
+      "subject": "ราชันย์แห่งยมโลก: ข้านี่แหละคือห้วงอเวจี! | Underworld Monarch: I Am the Abyss",
+      "platform": "kairew",
+      "account": "แปลจนเมื่อย (Kairew)",
+      "account_id": "kairew_adieu",
+      "chapters_count": 18,
+      "total_views": 8508,
+      "total_sales": 174.6,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-19 21:16:01",
+      "days_inactive": 11,
+      "is_inactive_30d": false,
+      "growth_7d": {
+        "views_delta": 1073,
+        "views_growth_pct": 14.43,
+        "sales_delta": 100.8,
+        "sales_growth_pct": 136.59
+      },
+      "growth_30d": {
+        "views_delta": 0,
+        "views_growth_pct": 0.0,
+        "sales_delta": 0.0,
+        "sales_growth_pct": 0.0
+      },
+      "sales_7_chapters": 138.6,
+      "views_7_chapters": 0,
+      "monthly_sales": {
+        "2026-01": 0.0,
+        "2026-02": 0.0,
+        "2026-03": 0.0,
+        "2026-04": 0.0,
+        "2026-05": 0.0,
+        "2026-06": 0.0,
+        "2026-07": 0.0,
+        "2026-08": 0.0,
+        "2026-09": 0.0,
+        "2026-10": 36.0,
+        "2026-11": 124.2,
+        "2026-12": 14.4
+      },
+      "monthly_sales_th": {
+        "มกราคม": 0.0,
+        "กุมภาพันธ์": 0.0,
+        "มีนาคม": 0.0,
+        "เมษายน": 0.0,
+        "พฤษภาคม": 0.0,
+        "มิถุนายน": 0.0,
+        "กรกฎาคม": 0.0,
+        "สิงหาคม": 0.0,
+        "กันยายน": 0.0,
+        "ตุลาคม": 36.0,
+        "พฤศจิกายน": 124.2,
+        "ธันวาคม": 14.4
+      }
+    },
+    {
+      "comic_id": "7303",
+      "subject": "กำเนิดใหม่ไซอิ๋ว: มหาปราชญ์กระดูกขาวไร้เทียมทาน! | Reborn as the Strongest White-Bone Great Sage: A Journey to the West",
+      "platform": "kairew",
+      "account": "แปลจนเมื่อย (Kairew)",
+      "account_id": "kairew_adieu",
+      "chapters_count": 31,
+      "total_views": 1726,
+      "total_sales": 160.2,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-20 02:32:56",
+      "days_inactive": 11,
+      "is_inactive_30d": false,
+      "growth_7d": {
+        "views_delta": 210,
+        "views_growth_pct": 13.85,
+        "sales_delta": 64.79999999999998,
+        "sales_growth_pct": 67.92
       },
       "growth_30d": {
         "views_delta": 0,
@@ -2077,233 +2413,9 @@
         "2026-06": 0.0,
         "2026-07": 0.0,
         "2026-08": 0.0,
-        "2026-09": 0.0,
-        "2026-10": 129.6,
-        "2026-11": 118.8,
-        "2026-12": 0.0
-      },
-      "monthly_sales_th": {
-        "มกราคม": 0.0,
-        "กุมภาพันธ์": 0.0,
-        "มีนาคม": 0.0,
-        "เมษายน": 0.0,
-        "พฤษภาคม": 0.0,
-        "มิถุนายน": 0.0,
-        "กรกฎาคม": 0.0,
-        "สิงหาคม": 0.0,
-        "กันยายน": 0.0,
-        "ตุลาคม": 129.6,
-        "พฤศจิกายน": 118.8,
-        "ธันวาคม": 0.0
-      }
-    },
-    {
-      "comic_id": "4673",
-      "subject": "เนโครแมนเซอร์: จากร่างแยกโครงกระดูกสู่เส้นทางเทพเจ้า Absolute Necromancer: Ascension Through Skeleton Clone",
-      "platform": "kairew",
-      "account": "แปลจนเมื่อย (Kairew)",
-      "account_id": "kairew_adieu",
-      "chapters_count": 27,
-      "total_views": 4818,
-      "total_sales": 230.4,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-15 01:14:20",
-      "days_inactive": 5,
-      "is_inactive_30d": false,
-      "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
-      },
-      "growth_30d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
-      },
-      "sales_7_chapters": 66.6,
-      "views_7_chapters": 0,
-      "monthly_sales": {
-        "2026-01": 0.0,
-        "2026-02": 0.0,
-        "2026-03": 0.0,
-        "2026-04": 0.0,
-        "2026-05": 0.0,
-        "2026-06": 0.0,
-        "2026-07": 0.0,
-        "2026-08": 64.8,
-        "2026-09": 59.4,
-        "2026-10": 55.8,
-        "2026-11": 50.4,
-        "2026-12": 0.0
-      },
-      "monthly_sales_th": {
-        "มกราคม": 0.0,
-        "กุมภาพันธ์": 0.0,
-        "มีนาคม": 0.0,
-        "เมษายน": 0.0,
-        "พฤษภาคม": 0.0,
-        "มิถุนายน": 0.0,
-        "กรกฎาคม": 0.0,
-        "สิงหาคม": 64.8,
-        "กันยายน": 59.4,
-        "ตุลาคม": 55.8,
-        "พฤศจิกายน": 50.4,
-        "ธันวาคม": 0.0
-      }
-    },
-    {
-      "comic_id": "6063",
-      "subject": "สองมิติ: ข้าครอบครองพิภพกำลังภายในโบราณ! | Two Realms: I Have an Ancient Martial Arts World",
-      "platform": "kairew",
-      "account": "แปลจนเมื่อย (Kairew)",
-      "account_id": "kairew_adieu",
-      "chapters_count": 16,
-      "total_views": 2004,
-      "total_sales": 185.4,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-10 18:04:34",
-      "days_inactive": 9,
-      "is_inactive_30d": false,
-      "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
-      },
-      "growth_30d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
-      },
-      "sales_7_chapters": 142.2,
-      "views_7_chapters": 0,
-      "monthly_sales": {
-        "2026-01": 0.0,
-        "2026-02": 0.0,
-        "2026-03": 0.0,
-        "2026-04": 0.0,
-        "2026-05": 0.0,
-        "2026-06": 0.0,
-        "2026-07": 0.0,
-        "2026-08": 0.0,
-        "2026-09": 7.2,
-        "2026-10": 140.4,
-        "2026-11": 37.8,
-        "2026-12": 0.0
-      },
-      "monthly_sales_th": {
-        "มกราคม": 0.0,
-        "กุมภาพันธ์": 0.0,
-        "มีนาคม": 0.0,
-        "เมษายน": 0.0,
-        "พฤษภาคม": 0.0,
-        "มิถุนายน": 0.0,
-        "กรกฎาคม": 0.0,
-        "สิงหาคม": 0.0,
-        "กันยายน": 7.2,
-        "ตุลาคม": 140.4,
-        "พฤศจิกายน": 37.8,
-        "ธันวาคม": 0.0
-      }
-    },
-    {
-      "comic_id": "8124",
-      "subject": "มหาสงครามสัตว์อสูร: เปิดเกมมาข้าก็คว้าพรสวรรค์ระดับ SSS!",
-      "platform": "kairew",
-      "account": "แปลจนเมื่อย (Kairew)",
-      "account_id": "kairew_adieu",
-      "chapters_count": 12,
-      "total_views": 2475,
-      "total_sales": 104.4,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-10-28 13:32:56",
-      "days_inactive": 22,
-      "is_inactive_30d": false,
-      "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
-      },
-      "growth_30d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
-      },
-      "sales_7_chapters": 104.4,
-      "views_7_chapters": 0,
-      "monthly_sales": {
-        "2026-01": 0.0,
-        "2026-02": 0.0,
-        "2026-03": 0.0,
-        "2026-04": 0.0,
-        "2026-05": 0.0,
-        "2026-06": 0.0,
-        "2026-07": 0.0,
-        "2026-08": 0.0,
-        "2026-09": 0.0,
-        "2026-10": 61.2,
-        "2026-11": 43.2,
-        "2026-12": 0.0
-      },
-      "monthly_sales_th": {
-        "มกราคม": 0.0,
-        "กุมภาพันธ์": 0.0,
-        "มีนาคม": 0.0,
-        "เมษายน": 0.0,
-        "พฤษภาคม": 0.0,
-        "มิถุนายน": 0.0,
-        "กรกฎาคม": 0.0,
-        "สิงหาคม": 0.0,
-        "กันยายน": 0.0,
-        "ตุลาคม": 61.2,
-        "พฤศจิกายน": 43.2,
-        "ธันวาคม": 0.0
-      }
-    },
-    {
-      "comic_id": "7303",
-      "subject": "กำเนิดใหม่ไซอิ๋ว: มหาปราชญ์กระดูกขาวไร้เทียมทาน! | Reborn as the Strongest White-Bone Great Sage: A Journey to the West",
-      "platform": "kairew",
-      "account": "แปลจนเมื่อย (Kairew)",
-      "account_id": "kairew_adieu",
-      "chapters_count": 31,
-      "total_views": 1516,
-      "total_sales": 95.4,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-20 02:32:56",
-      "days_inactive": 0,
-      "is_inactive_30d": false,
-      "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
-      },
-      "growth_30d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
-      },
-      "sales_7_chapters": 34.2,
-      "views_7_chapters": 0,
-      "monthly_sales": {
-        "2026-01": 0.0,
-        "2026-02": 0.0,
-        "2026-03": 0.0,
-        "2026-04": 0.0,
-        "2026-05": 0.0,
-        "2026-06": 0.0,
-        "2026-07": 0.0,
-        "2026-08": 0.0,
         "2026-09": 34.2,
         "2026-10": 18.0,
-        "2026-11": 43.2,
+        "2026-11": 108.0,
         "2026-12": 0.0
       },
       "monthly_sales_th": {
@@ -2317,63 +2429,7 @@
         "สิงหาคม": 0.0,
         "กันยายน": 34.2,
         "ตุลาคม": 18.0,
-        "พฤศจิกายน": 43.2,
-        "ธันวาคม": 0.0
-      }
-    },
-    {
-      "comic_id": "7302",
-      "subject": "ราชันย์แห่งยมโลก: ข้านี่แหละคือห้วงอเวจี! | Underworld Monarch: I Am the Abyss",
-      "platform": "kairew",
-      "account": "แปลจนเมื่อย (Kairew)",
-      "account_id": "kairew_adieu",
-      "chapters_count": 18,
-      "total_views": 7435,
-      "total_sales": 73.8,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-19 21:16:01",
-      "days_inactive": 0,
-      "is_inactive_30d": false,
-      "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
-      },
-      "growth_30d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
-      },
-      "sales_7_chapters": 73.8,
-      "views_7_chapters": 0,
-      "monthly_sales": {
-        "2026-01": 0.0,
-        "2026-02": 0.0,
-        "2026-03": 0.0,
-        "2026-04": 0.0,
-        "2026-05": 0.0,
-        "2026-06": 0.0,
-        "2026-07": 0.0,
-        "2026-08": 0.0,
-        "2026-09": 0.0,
-        "2026-10": 36.0,
-        "2026-11": 37.8,
-        "2026-12": 0.0
-      },
-      "monthly_sales_th": {
-        "มกราคม": 0.0,
-        "กุมภาพันธ์": 0.0,
-        "มีนาคม": 0.0,
-        "เมษายน": 0.0,
-        "พฤษภาคม": 0.0,
-        "มิถุนายน": 0.0,
-        "กรกฎาคม": 0.0,
-        "สิงหาคม": 0.0,
-        "กันยายน": 0.0,
-        "ตุลาคม": 36.0,
-        "พฤศจิกายน": 37.8,
+        "พฤศจิกายน": 108.0,
         "ธันวาคม": 0.0
       }
     },
@@ -2384,15 +2440,15 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 17,
-      "total_views": 1303,
+      "total_views": 1329,
       "total_sales": 30.6,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
       "last_chapter_updated_at": "2026-10-28 13:23:11",
-      "days_inactive": 22,
-      "is_inactive_30d": false,
+      "days_inactive": 33,
+      "is_inactive_30d": true,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
+        "views_delta": 26,
+        "views_growth_pct": 2.0,
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
@@ -2440,15 +2496,15 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 4,
-      "total_views": 636,
+      "total_views": 652,
       "total_sales": 0.0,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
       "last_chapter_updated_at": "2026-06-06 15:42:08",
-      "days_inactive": 166,
+      "days_inactive": 177,
       "is_inactive_30d": true,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
+        "views_delta": 16,
+        "views_growth_pct": 2.52,
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
@@ -2495,16 +2551,16 @@
       "platform": "kairew",
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
-      "chapters_count": 6,
-      "total_views": 944,
+      "chapters_count": 7,
+      "total_views": 1122,
       "total_sales": 0.0,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-10 22:46:04",
-      "days_inactive": 9,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-30 04:37:14",
+      "days_inactive": 1,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
+        "views_delta": 178,
+        "views_growth_pct": 18.86,
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
@@ -2552,15 +2608,15 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 0,
-      "total_views": 216,
+      "total_views": 235,
       "total_sales": 0.0,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
       "last_chapter_updated_at": "",
       "days_inactive": 999,
       "is_inactive_30d": true,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
+        "views_delta": 19,
+        "views_growth_pct": 8.8,
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
@@ -2608,15 +2664,15 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 9,
-      "total_views": 1745,
+      "total_views": 1833,
       "total_sales": 0.0,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
       "last_chapter_updated_at": "2026-11-09 01:48:03",
-      "days_inactive": 11,
+      "days_inactive": 22,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
+        "views_delta": 88,
+        "views_growth_pct": 5.04,
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
@@ -2664,15 +2720,15 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 10,
-      "total_views": 641,
+      "total_views": 791,
       "total_sales": 0.0,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
       "last_chapter_updated_at": "2026-11-13 05:51:09",
-      "days_inactive": 6,
+      "days_inactive": 18,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
+        "views_delta": 150,
+        "views_growth_pct": 23.4,
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
@@ -2720,15 +2776,15 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 7,
-      "total_views": 461,
+      "total_views": 488,
       "total_sales": 0.0,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
       "last_chapter_updated_at": "2026-11-16 17:41:57",
-      "days_inactive": 3,
+      "days_inactive": 14,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
+        "views_delta": 27,
+        "views_growth_pct": 5.86,
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
@@ -2775,16 +2831,16 @@
       "platform": "kairew",
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
-      "chapters_count": 7,
-      "total_views": 1249,
+      "chapters_count": 9,
+      "total_views": 1367,
       "total_sales": 0.0,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-04 01:29:33",
-      "days_inactive": 16,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-25 10:59:09",
+      "days_inactive": 5,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
+        "views_delta": 118,
+        "views_growth_pct": 9.45,
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
@@ -2831,72 +2887,16 @@
       "platform": "kairew",
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
-      "chapters_count": 9,
-      "total_views": 1647,
+      "chapters_count": 10,
+      "total_views": 1843,
       "total_sales": 0.0,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-10 22:49:39",
-      "days_inactive": 9,
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
+      "last_chapter_updated_at": "2026-11-30 04:36:21",
+      "days_inactive": 1,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
-      },
-      "growth_30d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
-        "sales_delta": 0.0,
-        "sales_growth_pct": 0.0
-      },
-      "sales_7_chapters": 0.0,
-      "views_7_chapters": 0,
-      "monthly_sales": {
-        "2026-01": 0.0,
-        "2026-02": 0.0,
-        "2026-03": 0.0,
-        "2026-04": 0.0,
-        "2026-05": 0.0,
-        "2026-06": 0.0,
-        "2026-07": 0.0,
-        "2026-08": 0.0,
-        "2026-09": 0.0,
-        "2026-10": 0.0,
-        "2026-11": 0.0,
-        "2026-12": 0.0
-      },
-      "monthly_sales_th": {
-        "มกราคม": 0.0,
-        "กุมภาพันธ์": 0.0,
-        "มีนาคม": 0.0,
-        "เมษายน": 0.0,
-        "พฤษภาคม": 0.0,
-        "มิถุนายน": 0.0,
-        "กรกฎาคม": 0.0,
-        "สิงหาคม": 0.0,
-        "กันยายน": 0.0,
-        "ตุลาคม": 0.0,
-        "พฤศจิกายน": 0.0,
-        "ธันวาคม": 0.0
-      }
-    },
-    {
-      "comic_id": "9282",
-      "subject": "ราชันย์แห่งห้วงอเวจี: การหวนคืนของยอดอัจฉริยะที่ถูกหยามเหยียด!",
-      "platform": "kairew",
-      "account": "แปลจนเมื่อย (Kairew)",
-      "account_id": "kairew_adieu",
-      "chapters_count": 4,
-      "total_views": 38,
-      "total_sales": 0.0,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
-      "last_chapter_updated_at": "2026-11-20 02:45:49",
-      "days_inactive": 0,
-      "is_inactive_30d": false,
-      "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
+        "views_delta": 196,
+        "views_growth_pct": 11.9,
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
@@ -2944,15 +2944,15 @@
       "account": "แปลจนเมื่อย (Kairew)",
       "account_id": "kairew_adieu",
       "chapters_count": 5,
-      "total_views": 44,
+      "total_views": 94,
       "total_sales": 0.0,
-      "recorded_at": "2026-11-20T04:38:22.544037+00:00",
+      "recorded_at": "2026-12-01T08:24:34.449281+00:00",
       "last_chapter_updated_at": "2026-11-19 20:53:43",
-      "days_inactive": 0,
+      "days_inactive": 11,
       "is_inactive_30d": false,
       "growth_7d": {
-        "views_delta": 0,
-        "views_growth_pct": 0.0,
+        "views_delta": 50,
+        "views_growth_pct": 113.64,
         "sales_delta": 0.0,
         "sales_growth_pct": 0.0
       },
