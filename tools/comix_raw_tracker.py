@@ -265,6 +265,23 @@ def check_comix_raw_trackers(target_tracker_id: Optional[str] = None, target_man
         for m in (m_res.get("data") or []):
             m_map[str(m.get("mangaid"))] = m
 
+    # Filter out dropped manga (โหมดเลิกทำแล้ว)
+    def _is_dropped(tr):
+        m = m_map.get(str(tr.get("mangaid")))
+        if not m:
+            return False
+        st = str(m.get("status") or m.get("Status") or "").strip().lower()
+        return st in ("drop", "dropped", "เลิกทำแล้ว")
+
+    before_cnt = len(comix_trackers)
+    comix_trackers = [tr for tr in comix_trackers if not _is_dropped(tr)]
+    skipped_dropped = before_cnt - len(comix_trackers)
+    if skipped_dropped > 0:
+        print(f"⏭️ ข้ามมังงะที่เลือกโหมด 'เลิกทำแล้ว': {skipped_dropped} เรื่อง")
+    if not comix_trackers:
+        print("ℹ️ ไม่มีมังงะที่กำลังทำอยู่สำหรับตรวจ Comix.to")
+        return []
+
     # 3. Launch Chrome browser
     exec_path = get_browser_executable_path()
     launch_kwargs = {

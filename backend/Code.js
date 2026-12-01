@@ -4456,6 +4456,12 @@ function resolveSystemChapter(manga, trackerObj, queueMap) {
   };
 }
 
+function isMangaDropped_(manga) {
+  if (!manga) return false;
+  const s = String(manga.status || manga.Status || '').trim().toLowerCase();
+  return s === 'drop' || s === 'dropped' || s === 'เลิกทำแล้ว';
+}
+
 function getRawTrackerList() {
   try {
     const sheet = getSheet(RAW_TRACKER_SHEET_NAME);
@@ -4516,6 +4522,10 @@ function getRawTrackerList() {
         continue;
       }
       if (rawMId && !manga) {
+        continue;
+      }
+      // ข้ามมังงะที่เลือกโหมด "เลิกทำแล้ว" (Drop) — ถือว่าโปรเจคสิ้นสุดแล้ว
+      if (manga && isMangaDropped_(manga)) {
         continue;
       }
 
@@ -5485,8 +5495,9 @@ function checkAllRawTrackers(notifyTelegram = false) {
     };
     const manga = matchTrackerToManga(trkObj, indexes);
 
-    // ถ้ามังงะเรื่องนี้ถูกลบไปแล้ว ให้ข้าม ไม่ต้อง scrape
+    // ถ้ามังงะเรื่องนี้ถูกลบไปแล้ว หรือเลือกโหมด "เลิกทำแล้ว" ให้ข้าม ไม่ต้อง scrape
     if (mangaId && !manga) continue;
+    if (manga && isMangaDropped_(manga)) continue;
 
     const res = scrapeRawUrl(url, pattern, manga ? (manga.scangroup || '') : '');
     if (res.success) {
@@ -5860,8 +5871,9 @@ function getRawTrackerPendingChapters(targetTrackerId) {
       }
 
       const manga = mangaMap[String(item.mangaid)];
-      // ข้ามมังงะที่ถูกลบออกจากระบบแล้ว
+      // ข้ามมังงะที่ถูกลบออกจากระบบแล้ว หรือเลือกโหมด "เลิกทำแล้ว" (โปรเจคสิ้นสุดแล้ว)
       if (item.mangaid && !manga) continue;
+      if (manga && isMangaDropped_(manga)) continue;
 
       const currentChap = parseFloat(item.currentChapter || (manga ? manga.lastchapter : 0)) || 0;
       const rawCount = parseFloat(item.lastrawcount || 0) || 0;

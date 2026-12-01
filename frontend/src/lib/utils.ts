@@ -91,6 +91,12 @@ export function isUrgentManga(manga: any): boolean {
   return v === true || String(v).toLowerCase() === 'true'
 }
 
+export function isMangaDropped(manga: any): boolean {
+  if (!manga) return false
+  const s = String(manga.status ?? manga.Status ?? '').trim().toLowerCase()
+  return s === 'drop' || s === 'dropped' || s === 'เลิกทำแล้ว'
+}
+
 export function isTranslatePayoutExcluded(manga: any): boolean {
   if (!manga) return false
   const v =

@@ -662,14 +662,14 @@ export function MangaModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1.5">
-              <Label>สถานะ</Label>
+              <Label>โหมดโปรเจค / สถานะ</Label>
               <select
                 className="flex h-10 w-full rounded-lg border border-[#26334d] bg-[#0b1120] px-3 py-2 text-sm text-slate-100"
                 {...register("status")}
               >
-                <option value="Ongoing">กำลังอ่าน (Ongoing)</option>
+                <option value="Ongoing">ทำอยู่ (Ongoing)</option>
+                <option value="Drop">เลิกทำแล้ว (ปิดโปรเจค - ไม่ดึง Raw Tracker)</option>
                 <option value="Completed">จบแล้ว (Completed)</option>
-                <option value="Drop">ดอง/เลิกอ่าน (Drop)</option>
               </select>
             </div>
             <div className="space-y-1.5">

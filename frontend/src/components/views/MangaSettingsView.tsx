@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/table"
 import {
   isUrgentManga,
+  isMangaDropped,
   isTranslatePayoutExcluded,
   timeSince,
   TARGET_PLATFORMS,
@@ -40,6 +41,8 @@ import {
   Search,
   Globe,
   Tag,
+  Power,
+  Ban,
 } from "lucide-react"
 
 interface MangaSettingsViewProps {
@@ -60,10 +63,54 @@ export function MangaSettingsView({
   const [gasUrlInput, setGasUrlInput] = React.useState(getGasUrl())
   const [updatingPayoutId, setUpdatingPayoutId] = React.useState<string | number | null>(null)
   const [updatingDiffId, setUpdatingDiffId] = React.useState<string | number | null>(null)
+  const [updatingStatusId, setUpdatingStatusId] = React.useState<string | number | null>(null)
   const [searchQuery, setSearchQuery] = React.useState("")
+  const [filterProjectMode, setFilterProjectMode] = React.useState<"all" | "active" | "dropped">("all")
   const [filterPayout, setFilterPayout] = React.useState<"all" | "excluded" | "included">("all")
   const [filterPlatform, setFilterPlatform] = React.useState<string>("all")
   const [filterDifficulty, setFilterDifficulty] = React.useState<"all" | "easy" | "hard" | "unset">("all")
+
+  const handleSetProjectMode = async (manga: any, targetStatus: "Ongoing" | "Drop") => {
+    const mangaId = manga.mangaid
+    const currentlyDropped = isMangaDropped(manga)
+    if (targetStatus === "Drop" && currentlyDropped) return
+    if (targetStatus === "Ongoing" && !currentlyDropped && String(manga.status || "Ongoing") === "Ongoing") return
+
+    setUpdatingStatusId(mangaId)
+
+    // Optimistic update
+    const updatedList = mangaList.map((m) =>
+      String(m.mangaid) === String(mangaId)
+        ? { ...m, status: targetStatus, Status: targetStatus }
+        : m
+    )
+    onMangaChange(updatedList)
+
+    try {
+      const payload = {
+        ...manga,
+        status: targetStatus,
+        Status: targetStatus,
+      }
+      const res = await callGasApi("UPDATE_MANGA", {
+        id: mangaId,
+        data: payload,
+      })
+      if (Array.isArray(res)) {
+        onMangaChange(res)
+      }
+      toast.success(
+        targetStatus === "Drop"
+          ? `ตั้งค่า "${manga.manganame}": เลิกทำแล้ว (ปิดโปรเจค — Raw Tracker จะไม่ดาวน์โหลดเรื่องนี้)`
+          : `ตั้งค่า "${manga.manganame}": ทำอยู่ (เปิดโปรเจคปกติ)`
+      )
+    } catch (err: any) {
+      onMangaChange(mangaList)
+      toast.error(err.message || "เกิดข้อผิดพลาดในการอัปเดตโหมดโปรเจค")
+    } finally {
+      setUpdatingStatusId(null)
+    }
+  }
 
   const handleSetTypesetDifficulty = async (manga: any, targetDiff: "easy" | "hard") => {
     const mangaId = manga.mangaid
@@ -177,12 +224,26 @@ export function MangaSettingsView({
     return counts
   }, [mangaList])
 
+  const projectModeCounts = React.useMemo(() => {
+    let active = 0
+    let dropped = 0
+    mangaList.forEach((m) => {
+      if (isMangaDropped(m)) dropped++
+      else active++
+    })
+    return { active, dropped }
+  }, [mangaList])
+
   const filteredMangaList = React.useMemo(() => {
     return mangaList.filter((m) => {
       const q = searchQuery.trim().toLowerCase()
       const plats = parsePlatforms(m.platforms || m.Platforms)
       const diff = getMangaTypesetDifficulty(m)
       const diffMeta = getTypesetDifficultyMeta(diff)
+      const dropped = isMangaDropped(m)
+
+      if (filterProjectMode === "active" && dropped) return false
+      if (filterProjectMode === "dropped" && !dropped) return false
 
       if (filterPlatform !== "all" && !plats.includes(filterPlatform)) {
         return false
@@ -208,7 +269,7 @@ export function MangaSettingsView({
       if (filterPayout === "included") return !isExcluded
       return true
     })
-  }, [mangaList, searchQuery, filterPayout, filterPlatform, filterDifficulty])
+  }, [mangaList, searchQuery, filterProjectMode, filterPayout, filterPlatform, filterDifficulty])
 
   const totalExcluded = React.useMemo(() => {
     return mangaList.filter((m) => isTranslatePayoutExcluded(m)).length
@@ -291,6 +352,50 @@ export function MangaSettingsView({
               ไม่นับยอดเบิกจ่าย ({totalExcluded})
             </Button>
           </div>
+        </div>
+
+        {/* Project Mode Quick Filter */}
+        <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-slate-800/80">
+          <span className="text-xs text-slate-400 flex items-center gap-1 mr-1">
+            <Power className="h-3.5 w-3.5 text-slate-400" /> โหมดโปรเจค:
+          </span>
+          <Button
+            type="button"
+            variant={filterProjectMode === "all" ? "default" : "outline"}
+            size="sm"
+            onClick={() => setFilterProjectMode("all")}
+            className="text-xs h-7 px-2.5"
+          >
+            ทั้งหมด ({mangaList.length})
+          </Button>
+          <Button
+            type="button"
+            variant={filterProjectMode === "active" ? "default" : "outline"}
+            size="sm"
+            onClick={() => setFilterProjectMode(filterProjectMode === "active" ? "all" : "active")}
+            className={`text-xs h-7 px-2.5 flex items-center gap-1.5 ${
+              filterProjectMode === "active"
+                ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                : "text-emerald-400 hover:text-emerald-300 border-emerald-500/30"
+            }`}
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            ทำอยู่ ({projectModeCounts.active})
+          </Button>
+          <Button
+            type="button"
+            variant={filterProjectMode === "dropped" ? "default" : "outline"}
+            size="sm"
+            onClick={() => setFilterProjectMode(filterProjectMode === "dropped" ? "all" : "dropped")}
+            className={`text-xs h-7 px-2.5 flex items-center gap-1.5 ${
+              filterProjectMode === "dropped"
+                ? "bg-rose-600 hover:bg-rose-700 text-white"
+                : "text-rose-400 hover:text-rose-300 border-rose-500/40"
+            }`}
+          >
+            <Ban className="h-3 w-3" />
+            เลิกทำแล้ว ({projectModeCounts.dropped})
+          </Button>
         </div>
 
         {/* Platform Quick Filter */}
@@ -381,7 +486,7 @@ export function MangaSettingsView({
               <TableHead>ชื่อมังงะ</TableHead>
               <TableHead>Slug</TableHead>
               <TableHead>แพลตฟอร์ม</TableHead>
-              <TableHead>สถานะ</TableHead>
+              <TableHead className="text-center min-w-[165px]">โหมดโปรเจค</TableHead>
               <TableHead>วันปล่อยดิบ</TableHead>
               <TableHead>ตอนล่าสุด</TableHead>
               <TableHead>Google Docs รวมแปล</TableHead>
@@ -406,7 +511,7 @@ export function MangaSettingsView({
                   colSpan={11}
                   className="text-center py-12 text-slate-400"
                 >
-                  {searchQuery || filterPayout !== "all" || filterPlatform !== "all" || filterDifficulty !== "all"
+                  {searchQuery || filterProjectMode !== "all" || filterPayout !== "all" || filterPlatform !== "all" || filterDifficulty !== "all"
                     ? "ไม่พบข้อมูลที่ตรงกับเงื่อนไขการค้นหา/ตัวกรอง"
                     : "ไม่มีข้อมูลแสดงผล"}
                 </TableCell>
@@ -414,16 +519,26 @@ export function MangaSettingsView({
             ) : (
               filteredMangaList.map((m) => {
                 const urgent = isUrgentManga(m)
+                const dropped = isMangaDropped(m)
                 const excludeTranslate = isTranslatePayoutExcluded(m)
                 const scanGroup = m.scangroup || m.ScanGroup || ""
                 const diff = getMangaTypesetDifficulty(m)
                 const diffMeta = getTypesetDifficultyMeta(diff)
                 return (
-                  <TableRow key={m.mangaid}>
+                  <TableRow key={m.mangaid} className={dropped ? "opacity-65 bg-rose-950/10" : undefined}>
                     <TableCell>
                       <div className="font-semibold text-slate-100 flex items-center gap-1.5 flex-wrap">
-                        {urgent && <span>🔥</span>}
-                        <span>{m.manganame || "Untitled"}</span>
+                        {urgent && !dropped && <span>🔥</span>}
+                        <span className={dropped ? "line-through text-slate-400" : ""}>{m.manganame || "Untitled"}</span>
+                        {dropped && (
+                          <span
+                            className="inline-flex items-center gap-1 rounded bg-rose-950/80 border border-rose-500/60 px-1.5 py-0.5 text-[10px] font-semibold text-rose-300 shadow-sm"
+                            title="โปรเจคนี้เลิกทำแล้ว — Raw Tracker จะไม่ดาวน์โหลดเรื่องนี้"
+                          >
+                            <Ban className="h-2.5 w-2.5 text-rose-400" />
+                            เลิกทำแล้ว
+                          </span>
+                        )}
                         {diffMeta && (
                           <span
                             className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold shadow-sm ${diffMeta.badgeClass}`}
@@ -509,14 +624,44 @@ export function MangaSettingsView({
                         )
                       })()}
                     </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={
-                          m.status === "Ongoing" ? "success" : "secondary"
-                        }
-                      >
-                        {m.status || "Ongoing"}
-                      </Badge>
+                    <TableCell className="text-center">
+                      <div className="inline-flex items-center gap-1 rounded-lg bg-[#0b1120] p-1 border border-slate-800">
+                        <button
+                          type="button"
+                          disabled={updatingStatusId === m.mangaid}
+                          onClick={() => handleSetProjectMode(m, "Ongoing")}
+                          title="โปรเจคกำลังทำอยู่ (Raw Tracker ทำงานตามปกติ)"
+                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer border ${
+                            !dropped
+                              ? "bg-emerald-500/25 text-emerald-300 border-emerald-500/60 shadow-sm"
+                              : "bg-transparent text-slate-400 border-transparent hover:text-emerald-300 hover:bg-emerald-500/10"
+                          }`}
+                        >
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0" />
+                          <span>ทำอยู่</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={updatingStatusId === m.mangaid}
+                          onClick={() => handleSetProjectMode(m, "Drop")}
+                          title="เลิกทำแล้ว (ปิดโปรเจค — Raw Tracker จะไม่ดาวน์โหลดเรื่องนี้)"
+                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer border ${
+                            dropped
+                              ? "bg-rose-500/25 text-rose-300 border-rose-500/60 shadow-sm"
+                              : "bg-transparent text-slate-400 border-transparent hover:text-rose-300 hover:bg-rose-500/10"
+                          }`}
+                        >
+                          <Ban className="h-2.5 w-2.5 shrink-0" />
+                          <span>เลิกทำแล้ว</span>
+                        </button>
+                      </div>
+                      {String(m.status || "").toLowerCase() === "completed" && (
+                        <div className="mt-1">
+                          <Badge variant="secondary" className="text-[10px]">
+                            จบแล้ว
+                          </Badge>
+                        </div>
+                      )}
                     </TableCell>
                     <TableCell className="text-xs text-slate-300">
                       {m.releaseday && m.releaseday !== "None"
