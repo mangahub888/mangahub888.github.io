@@ -55,3 +55,21 @@
   - `tools/gdrive_ocr_job.py` (L760–L797) — ฟังก์ชัน `get_drive_service()` สำหรับ OAuth Bearer Token + Service Account JSON
 - **Verification Run:**
   - ทดสอบโมดูล Python (`normalize_mode`, `build_translation_system_instruction`, `extract_doc_id`, `extract_folder_id`, `build_output_filename('158') == '158(ชั่วคราว ห้ามใช้ลงคำ).txt'`, `extract_recent_tail`, `parse_part2_new_terms`) → ผลลัพธ์ `ALL VERIFICATION CHECKS PASSED`
+
+---
+
+## Update (2026-12-02 — Ticket 0005): Removed from GitHub Actions Workflows
+
+1. **Problem Encountered:**
+   - Run `46858076737` failed with `429 RESOURCE_EXHAUSTED` (`limit: 0` on Free Tier for `gemini-4-neon`; Google AI Pro email subscription does not grant Gemini Developer API billing quota).
+   - Run `46869045896` (CLI dispatch without `GOOGLE_ACCESS_TOKEN`) failed with `ModuleNotFoundError: No module named 'google_auth_oauthlib'` because `GDRIVE_SERVICE_ACCOUNT_KEY` secret is unset.
+   - Run `46872301416` (GAS dispatch with `GEMINI_MODEL=gemini-3.8-flash`) passed OAuth & Glossary loading but failed with `503 UNAVAILABLE` (`This model is currently experiencing high demand`).
+   - Because `--defer-gas-notify` deferred GAS completion until after translation, any translation failure left the queue row stuck in `กำลังทำ`.
+2. **Solution / How It Was Fixed:**
+   - Removed Gemini auto-translate, `--defer-gas-notify`, deferred GAS notify, and rolling-context commit steps from `.github/workflows/gdrive_ocr.yml` so OCR notifies GAS directly upon completion.
+   - Deleted `.github/workflows/gemini_translate.yml`.
+   - Kept `tools/translator/` intact in the repository for future re-enablement if paid API billing is added.
+3. **Data / Evidence Used to Solve It:**
+   - GitHub Actions runs `46858076737`, `46869045896`, `46872301416` (`gh run view --log-failed`).
+   - `gh variable list` (`GEMINI_MODEL=gemini-3.8-flash`).
+   - Verified zero remaining references via `Select-String -Path .github/workflows/* -Pattern "translator|gemini_translate|GEMINI_API_KEY|defer-gas-notify"`.
