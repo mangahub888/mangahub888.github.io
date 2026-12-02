@@ -37,6 +37,11 @@
 - **Problem:** `gdrive_ocr_job.py` ยิง `notify_gas_ocr_completed()` แจ้ง `'เสร็จแล้ว'` ทันทีหลัง OCR จบ ทำให้หน้า UI ขึ้นเสร็จก่อนที่ `gemini_translate` จะแปลเสร็จ
 - **Fix:** เพิ่ม `--defer-gas-notify` และ `--send-deferred-notify` ใน `tools/gdrive_ocr_job.py` และอัปเดต `.github/workflows/gdrive_ocr.yml` ให้เลื่อนการแจ้ง `'เสร็จแล้ว'` ไปยิง **หลังจาก** step `Auto-Translate OCR .TXT via Gemini API` รันเสร็จสมบูรณ์เท่านั้น (เมื่อมี `doc_url`)
 
+### Enable Google Docs API & Scope in GAS via clasp (Ticket `0004`)
+- **Problem:** Run `46853962836` Step 7 ติด `HttpError 403 SERVICE_DISABLED` (`docs.googleapis.com` ยังไม่ได้เปิดใน default Apps Script GCP project `990271245424` และ `backend/appsscript.json` ยังไม่มี scope `documents`)
+- **Fix:** เพิ่ม `enabledAdvancedServices` (`docs` v1) และ `https://www.googleapis.com/auth/documents` ใน `backend/appsscript.json` แล้วรัน `clasp push --force`
+- **Note:** หลังเพิ่ม scope ใหม่ ต้องกด re-authorize ใน Apps Script Editor 1 ครั้งเพื่อให้ `ScriptApp.getOAuthToken()` มีสิทธิ์ `documents`
+
 ### Caveats / Setup Checklist
 1. เพิ่ม Secret **`GEMINI_API_KEY`** ใน GitHub Repo → Settings → Secrets and variables → Actions → **Secrets**
 2. (ตัวเลือก) เพิ่ม Variable **`GEMINI_MODEL`** ในแท็บ **Variables** หากต้องการเปลี่ยนโมเดลเริ่มต้น (ค่าเริ่มต้น: `gemini-2.5-pro`)
