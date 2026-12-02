@@ -80,6 +80,16 @@ def extract_folder_id(folder_url_or_id: str) -> str:
     return val
 
 
+def _load_service_account_credentials(sa: str) -> Any:
+    """Load Google Service Account credentials from a JSON file path or raw JSON string."""
+    from google.oauth2 import service_account
+
+    if os.path.exists(sa):
+        return service_account.Credentials.from_service_account_file(sa, scopes=SCOPES)
+    info = json.loads(sa)
+    return service_account.Credentials.from_service_account_info(info, scopes=SCOPES)
+
+
 def get_google_credentials(
     google_access_token: str | None = None,
     service_account_json: str | None = None,
@@ -98,13 +108,7 @@ def get_google_credentials(
     # 2. Service Account JSON (GitHub Actions secret or file)
     sa = service_account_json or os.environ.get("GDRIVE_SERVICE_ACCOUNT_KEY")
     if sa and sa.strip():
-        from google.oauth2 import service_account
-
-        if os.path.exists(sa):
-            creds = service_account.Credentials.from_service_account_file(sa, scopes=SCOPES)
-        else:
-            info = json.loads(sa)
-            creds = service_account.Credentials.from_service_account_info(info, scopes=SCOPES)
+        creds = _load_service_account_credentials(sa)
         print("🔑 Authenticated Google APIs via Service Account")
         return creds
 
@@ -162,6 +166,12 @@ class GoogleWorkspaceClient:
     ) -> None:
         from googleapiclient.discovery import build
 
+        self._service_account_json = (
+            service_account_json or os.environ.get("GDRIVE_SERVICE_ACCOUNT_KEY") or ""
+        ).strip()
+        self._used_access_token = bool(
+            (google_access_token or os.environ.get("GOOGLE_ACCESS_TOKEN") or "").strip()
+        )
         creds = get_google_credentials(
             google_access_token=google_access_token,
             service_account_json=service_account_json,
@@ -169,13 +179,36 @@ class GoogleWorkspaceClient:
         self.docs = build("docs", "v1", credentials=creds)
         self.drive = build("drive", "v3", credentials=creds)
 
+    def _fallback_docs_to_service_account(self) -> bool:
+        """Switch self.docs to Service Account credentials if OAuth token lacks Docs scope."""
+        if not self._used_access_token or not self._service_account_json:
+            return False
+        from googleapiclient.discovery import build
+
+        print("⚠️ Docs API rejected OAuth Access Token (401/403); falling back to Service Account...")
+        sa_creds = _load_service_account_credentials(self._service_account_json)
+        self.docs = build("docs", "v1", credentials=sa_creds)
+        self._used_access_token = False
+        return True
+
     def fetch_document_tabs(self, doc_id: str) -> list[dict[str, Any]]:
-        """Fetch all tabs of a Google Doc."""
-        doc = (
-            self.docs.documents()
-            .get(documentId=doc_id, includeTabsContent=True)
-            .execute()
-        )
+        """Fetch all tabs of a Google Doc (with automatic Service Account fallback on 401/403)."""
+        try:
+            doc = (
+                self.docs.documents()
+                .get(documentId=doc_id, includeTabsContent=True)
+                .execute()
+            )
+        except Exception as exc:
+            status = getattr(getattr(exc, "resp", None), "status", None)
+            if status in (401, 403) and self._fallback_docs_to_service_account():
+                doc = (
+                    self.docs.documents()
+                    .get(documentId=doc_id, includeTabsContent=True)
+                    .execute()
+                )
+            else:
+                raise
         tabs = doc.get("tabs", [])
         if not tabs and "body" in doc:
             # Legacy single-body fallback
