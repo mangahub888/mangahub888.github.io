@@ -19,6 +19,15 @@
 | Rolling Context Store | `tools/translator/context_store.py` | จัดเก็บและโหลด `summary`, `recent_tail` (15 บอลลูนล่าสุด), และ `last_chapter` แยกตามเรื่องใน `data/translator_state/<doc_id>.json` |
 | Gemini Engine & CLI | `tools/translator/engine.py`, `tools/translator/cli.py` | รัน Gemini API (`google-genai`) รองรับ **กรณี ก** (สกัด Glossary จากแท็บอ้างอิงลง Tab 1 แล้วหยุด) และ **กรณี ข** (แปล + เซฟไฟล์ชั่วคราวลง Drive + ต่อท้ายคำศัพท์ใหม่จากส่วนที่ 2 ลง Tab 1 สถานะ `รอยืนยัน` + อัปเดต Rolling Context) |
 | GitHub Actions Workflow | `.github/workflows/gemini_translate.yml` | รับ `workflow_dispatch` จาก GitHub Pages/GAS, รัน `python -m tools.translator.cli`, ออโต้ commit `data/translator_state/` กลับ repo, และแนบไฟล์แปลเป็น GitHub Artifact |
+| OCR Auto-Chain | `.github/workflows/gdrive_ocr.yml` | รัน `tools.translator.cli` อัตโนมัติทันทีหลัง OCR เสร็จ (เฉพาะเมื่อมี `doc_url`, `continue-on-error: true`, ไม่ต้องแก้หน้า UI) พร้อม `git pull --rebase --autostash` ก่อน push `data/translator_state/` |
+
+### Hardening Fixes (Ticket `0001`)
+1. **Problem:** Case ก เรียก `insertTable` สร้างตารางซ้ำหาก Tab 1 มีหัวตารางอยู่แล้ว (`has_table == True`, `len(entries) == 0`)
+   - **Fix:** `write_glossary_table` ตรวจ `glossary.has_table` ก่อน ถ้ามีอยู่แล้วให้ใช้ `append_glossary_rows(..., force_pending=False)` เติมลงตารางเดิมโดยคงสถานะ `ล็อกแล้ว`/`รอยืนยัน`
+2. **Problem:** `GOOGLE_ACCESS_TOKEN` จาก GAS อาจมีเฉพาะสิทธิ์ `drive` ไม่มีสิทธิ์ `documents` ทำให้ Docs API ติด 401/403
+   - **Fix:** เพิ่ม `_fallback_docs_to_service_account()` ใน `GoogleWorkspaceClient.fetch_document_tabs()` สลับไปใช้ `GDRIVE_SERVICE_ACCOUNT_KEY` อัตโนมัติ (โหลดผ่าน `_load_service_account_credentials` โดยตรงไม่ติด env var เดิม)
+3. **Problem:** `git pull --rebase` ใน `gdrive_ocr.yml` อาจติด conflict หากมีไฟล์ tracked ถูกแก้ระหว่าง OCR
+   - **Fix:** เปลี่ยนเป็น `git pull --rebase --autostash`
 
 ### Caveats / Setup Checklist
 1. เพิ่ม Secret **`GEMINI_API_KEY`** ใน GitHub Repo → Settings → Secrets and variables → Actions → **Secrets**
