@@ -17,7 +17,8 @@ from .rules import (
 )
 
 DEFAULT_MODEL = "gemini-2.5-pro"
-DEFAULT_AGY_MODEL = "gemini-4-neon-medium"
+DEFAULT_AGY_MODEL = "gemini-4-neon-low"
+DEFAULT_AGY_FALLBACK_MODEL = "gemini-3.8-flash"
 
 
 class GeminiTranslatorEngine:
@@ -75,22 +76,34 @@ class GeminiTranslatorEngine:
             f"=== USER INPUT ===\n{contents}\n"
         )
 
-        cmd = [agy_bin, "--output-format", "text", "--disable-slash-commands"]
-        if self.model:
-            cmd.extend(["--model", self.model])
-        cmd.append(f"--print={full_prompt}")
+        models_to_try = [self.model] if self.model else [""]
+        if DEFAULT_AGY_FALLBACK_MODEL not in models_to_try:
+            models_to_try.append(DEFAULT_AGY_FALLBACK_MODEL)
 
-        proc = subprocess.run(
-            cmd,
-            text=True,
-            capture_output=True,
-            encoding="utf-8",
-            timeout=300,
-        )
-        if proc.returncode != 0:
-            err = (proc.stderr or proc.stdout or "").strip()
-            raise RuntimeError(f"Antigravity CLI failed (exit {proc.returncode}): {err}")
-        return (proc.stdout or "").strip()
+        last_err = ""
+        for idx, candidate in enumerate(models_to_try):
+            cmd = [agy_bin, "--output-format", "text", "--disable-slash-commands"]
+            if candidate:
+                cmd.extend(["--model", candidate])
+            cmd.append(f"--print={full_prompt}")
+
+            proc = subprocess.run(
+                cmd,
+                text=True,
+                capture_output=True,
+                encoding="utf-8",
+                timeout=300,
+            )
+            if proc.returncode == 0:
+                return (proc.stdout or "").strip()
+            last_err = (proc.stderr or proc.stdout or "").strip()
+            if idx + 1 < len(models_to_try):
+                print(
+                    f"Antigravity model '{candidate}' failed (exit {proc.returncode}); "
+                    f"falling back to '{models_to_try[idx + 1]}'..."
+                )
+
+        raise RuntimeError(f"Antigravity CLI failed: {last_err}")
 
     def _generate(
         self,

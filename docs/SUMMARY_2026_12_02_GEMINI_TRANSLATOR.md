@@ -101,3 +101,11 @@
 3. **Data / Evidence Used to Solve It:**
    - `agy models` listed `gemini-4-neon-low`, `gemini-4-neon-medium`, `gemini-4-neon-high`, `gemini-4-neon-xhigh`.
    - Live smoke test with `GeminiTranslatorEngine(provider="antigravity", model="gemini-4-neon-low")` passed (`exit code 0`, `assert "ถึงแล้ว" in out`).
+
+---
+
+## Update (2026-12-02 — Ticket 0009): Default `gemini-4-neon-low` + Fallback `gemini-3.8-flash`
+
+1. **Problem Encountered:** Default Antigravity model was `gemini-4-neon-medium` with no fallback on transient CLI/model failure.
+2. **Solution / How It Was Fixed:** Set `DEFAULT_AGY_MODEL = "gemini-4-neon-low"` and added automatic fallback to `DEFAULT_AGY_FALLBACK_MODEL = "gemini-3.8-flash"` in `tools/translator/engine.py`.
+3. **Data / Evidence Used to Solve It:** Unit test verified default model (`gemini-4-neon-low`) and automatic fallback retry to `gemini-3.8-flash` on non-zero exit.
