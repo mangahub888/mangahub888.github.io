@@ -80,6 +80,10 @@ jobs:
           FLAGS_enable_pir_api: "0"
           PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK: "True"
         run: |
+          DEFER_FLAG=""
+          if [ -n "${{ github.event.inputs.doc_url }}" ]; then
+            DEFER_FLAG="--defer-gas-notify"
+          fi
           python tools/gdrive_ocr_job.py \
             --folder-id "${{ github.event.inputs.folder_id }}" \
             --manga-name "${{ github.event.inputs.manga_name }}" \
@@ -92,7 +96,8 @@ jobs:
             --reading-direction "${{ github.event.inputs.reading_direction || 'auto' }}" \
             --google-access-token "${{ github.event.inputs.google_access_token }}" \
             --output-dir "./ocr_output" \
-            --upload-to-source
+            --upload-to-source \
+            $DEFER_FLAG
 
       - name: Upload Backup .MTP & .TXT to GitHub Artifacts
         if: success()
@@ -105,7 +110,6 @@ jobs:
 
       - name: Auto-Translate OCR .TXT via Gemini API (if doc_url provided)
         if: success() && github.event.inputs.doc_url != ''
-        continue-on-error: true
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-2.5-pro' }}
@@ -119,6 +123,13 @@ jobs:
             --chapter-num "${{ github.event.inputs.chapter_num }}" \
             --mode "modern" \
             --output-dir "./translated_output"
+
+      - name: Notify GAS Completion After Gemini Translate
+        if: success() && github.event.inputs.doc_url != ''
+        run: |
+          python tools/gdrive_ocr_job.py \
+            --folder-id "${{ github.event.inputs.folder_id }}" \
+            --send-deferred-notify "./ocr_output/gas_notify_payload.json"
 
       - name: Commit Updated Rolling Context State
         if: success() && github.event.inputs.doc_url != ''
