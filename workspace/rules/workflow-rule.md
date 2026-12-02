@@ -1,29 +1,29 @@
-# Unified Chapter Translation Workflow (Workflow กลางสำหรับการแปลทุกเรื่อง)
+# Unified Ephemeral Session Translation Workflow (Workflow กลางสำหรับการแปลทุกเรื่อง)
 
-> Workflow นี้ใช้ร่วมกันทุกเรื่องทั้งเวลาแปลผ่าน **Antigravity Chat** และเวลาแปลผ่าน **Local CLI (`tools/translator/cli.py --workspace <slug> --provider gemini-cli`)** เพื่อให้ทุกครั้งที่แปลมีการจดจำตัวละคร ศัพท์เฉพาะ และบริบทเนื้อเรื่องลงในคลังประจำโฟลเดอร์ของเรื่องนั้นอย่างสม่ำเสมอ
+> Workflow นี้ใช้ **Ephemeral Session Pattern** — ให้ **GitHub Repo โล่งสะอาด** (เก็บเฉพาะโค้ด + กฎกลาง `workspace/rules/`) และเก็บไฟล์ถาวรทั้งหมดบน **Google Drive + Google Docs**
 
-## โครงสร้างโฟลเดอร์ต่อเรื่อง (`workspace/<manhua-slug>/`)
-- `meta.json` — ข้อมูลประจำเรื่อง (`slug`, `title`, `mode`, `lang`, `doc_url`, `drive_folder_id`)
-- `glossary.md` — คลังตัวละคร, ชื่อเฉพาะ, ท่า/สกิล, สรรพนาม (แบ่งสถานะ `ล็อกแล้ว`, `รอยืนยัน`, `เลิกใช้`)
-- `memory.md` — ความจำเนื้อเรื่อง (Rolling Context) และความสัมพันธ์/สรรพนามล่าสุดของตัวละคร
-- `chapters/` — เก็บผลแปลรายตอน (`ch_<N>_th.txt`)
+## แหล่งเก็บข้อมูลบน Cloud (แยกชัดเจน 3 ส่วน)
+1. **Chapter Drive Folder (จาก `gdrive_ocr`):** เก็บภาพ Raw + ไฟล์ OCR `.txt` + อัปโหลดผลแปล `.txt` กลับเข้าไป
+2. **Translator Memory Drive Folder (`1OW4EZVzOjWXzXCIP_muL1rgxbqel_iRJ`):**
+   - URL: `https://drive.google.com/drive/folders/1OW4EZVzOjWXzXCIP_muL1rgxbqel_iRJ`
+   - เก็บโฟลเดอร์ย่อยประจำแต่ละเรื่อง (`<manhua-slug>/`) ที่มี `meta.json`, `glossary.md`, `memory.md`
+3. **Google Docs Tab 1 (Glossary ของเรื่อง):** สำหรับทีมงานเปิดดู/แก้ไขผ่านเว็บ (ซิงก์ร่วมกับ `glossary.md`)
+4. **Local Session Scratchpad (`workspace/_session/<manhua-slug>/`):** อยู่ใน `.gitignore` — ดึงมาใช้ชั่วคราวแล้ว **ลบทิ้งทุกครั้งหลัง push กลับ Drive**
 
 ---
 
-## ขั้นตอนการทำงาน (ทุกครั้งที่แปลตอนใหม่)
+## ขั้นตอนการทำงานแบบ Session (วนใช้ซ้ำได้ตลอด)
 
-1. **ระบุเรื่องและโหลด Config:**
-   - อ่าน `workspace/<manhua-slug>/meta.json` เพื่อดึง `title`, `mode` (`modern`/`wuxia`), `doc_url`
-2. **โหลดกฎกลาง + คลังประจำเรื่อง:**
-   - อ่านกฎกลางจาก `workspace/rules/translation-rule.md`
-   - อ่าน `workspace/<manhua-slug>/glossary.md` (บังคับใช้เฉพาะรายการ `ล็อกแล้ว`)
-   - อ่าน `workspace/<manhua-slug>/memory.md` (บริบท 3–5 ตอนล่าสุด + คู่สรรพนามตัวละคร)
-3. **แปลตอนใหม่:**
-   - อ่านต้นฉบับ OCR (จากไฟล์ local หรือ Google Drive)
-   - แปลตามกฎกลาง + โหมดสไตล์ + คลังประจำเรื่อง → บันทึกผลลง `workspace/<manhua-slug>/chapters/ch_<N>_th.txt`
-4. **จดจำตัวละครและอัปเดตคลังประจำเรื่อง (Mandatory Memory Update):**
-   - **Glossary (`glossary.md`):** นำคำศัพท์/ชื่อตัวละครใหม่จาก **ส่วนที่ 2** มาเพิ่มในหมวด `รอยืนยัน` (ห้ามทับรายการ `ล็อกแล้ว` โดยไม่ได้รับอนุมัติ)
-   - **Memory (`memory.md`):** เพิ่มสรุปตอน `<N>` แบบกระชับ 3–5 บรรทัด (เหตุการณ์สำคัญ, ตัวละครที่ปรากฏตัวใหม่, คู่สรรพนามที่ใช้)
-5. **Cloud Sync (Optional / เมื่อพร้อมส่งขึ้นคลาวด์):**
-   - `git add workspace/<manhua-slug>/` → `git commit` → `git push` ขึ้น GitHub (Source of Truth)
-   - หากต้องการซิงก์กับ Google Docs Tab 1 ให้รัน `--sync-gdocs` (หรืออัปเดตตาราง Glossary ใน Google Docs)
+1. **Pull Session (ดึงลงมาทำงานชั่วคราว):**
+   - ดึง `meta.json`, `glossary.md`, `memory.md` ของ `<manhua-slug>` จาก **Memory Drive Folder (`1OW4EZVzOjWXzXCIP_muL1rgxbqel_iRJ`)** ลงมาที่ `workspace/_session/<manhua-slug>/`
+   - ดึงไฟล์ OCR `.txt` จาก **Chapter Drive Folder** (และดึง Locked Glossary จาก Google Docs Tab 1 ถ้าระบุ `doc_url`)
+2. **Translate (แปลด้วยกฎกลาง + คลังประจำเรื่อง):**
+   - อ่านกฎกลาง `workspace/rules/translation-rule.md` + `glossary.md` + `memory.md`
+   - แปลผ่าน **Antigravity** หรือ **Gemini CLI (`--provider gemini-cli`)** (ใช้โควต้าบัญชี Google Pro ฟรี)
+3. **Update Memory (จดจำตัวละครและบริบทตอนใหม่):**
+   - เพิ่มคำศัพท์/ตัวละครใหม่จาก **ส่วนที่ 2** เข้า `glossary.md` หมวด `รอยืนยัน` (ห้ามทับ `ล็อกแล้ว`)
+   - เพิ่มสรุปเนื้อเรื่อง 3–5 บรรทัด + คู่สรรพนามล่าสุดลงใน `memory.md`
+4. **Push Back to Drive & Clean Up (ส่งกลับคลาวด์แล้วลบ session ทิ้ง):**
+   - อัปโหลดผลแปล `.txt` กลับเข้า **Chapter Drive Folder**
+   - อัปโหลด `glossary.md` + `memory.md` (+ `meta.json`) ที่อัปเดตแล้วกลับเข้า **Memory Drive Folder (`1OW4EZVzOjWXzXCIP_muL1rgxbqel_iRJ`)**
+   - **ลบ `workspace/_session/<manhua-slug>/` ทิ้ง** ให้ repo และเครื่องกลับมาโล่งพร้อมเริ่ม session เรื่องถัดไป

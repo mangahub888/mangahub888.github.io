@@ -68,3 +68,6 @@ psd_work/
 models/big-lama.pt
 
 
+
+# Ephemeral translation session scratchpad (synced to Google Drive, never committed)
+workspace/_session/
