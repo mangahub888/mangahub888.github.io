@@ -29,6 +29,10 @@
 3. **Problem:** `git pull --rebase` ใน `gdrive_ocr.yml` อาจติด conflict หากมีไฟล์ tracked ถูกแก้ระหว่าง OCR
    - **Fix:** เปลี่ยนเป็น `git pull --rebase --autostash`
 
+### Auto-Create Glossary Tab (Ticket `0002`)
+- **Problem:** กรณีเอกสารอ้างอิงที่ Tab 1 ไม่ว่างและไม่ใช่ Glossary (เช่น เป็นเนื้อหาตอนอ้างอิงเลย) ระบบเดิมจะอ่านไม่เจอตารางแล้วพยายามเขียนทับลง Tab 1
+- **Fix:** เพิ่ม `_is_glossary_tab()` และ `create_glossary_tab_first()` ใน `tools/translator/gdocs_client.py` — หาก Tab 1 มีข้อความและไม่ใช่ Glossary จะเรียก Google Docs API `addDocumentTab` (`title: "Glossary"`, `index: 0`) เพื่อสร้างแท็บ `Glossary` ไว้เป็น Tab 1 อัตโนมัติ (เลื่อน Tab 1 เดิมไปเป็น Tab 2 โดยไม่ลบข้อมูล) แล้วเข้าสู่ Case ก ทันที
+
 ### Caveats / Setup Checklist
 1. เพิ่ม Secret **`GEMINI_API_KEY`** ใน GitHub Repo → Settings → Secrets and variables → Actions → **Secrets**
 2. (ตัวเลือก) เพิ่ม Variable **`GEMINI_MODEL`** ในแท็บ **Variables** หากต้องการเปลี่ยนโมเดลเริ่มต้น (ค่าเริ่มต้น: `gemini-2.5-pro`)
