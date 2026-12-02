@@ -259,8 +259,12 @@ class GoogleWorkspaceClient:
         return result
 
     def write_glossary_table(self, doc_id: str, entries: list[GlossaryEntry]) -> None:
-        """Case ก: Insert a fresh 5-column Glossary table into Tab 1 ONLY."""
+        """Case ก: Populate Tab 1 Glossary table (reuse existing header-only table if present)."""
         glossary = self.read_glossary(doc_id)
+        if glossary.has_table and glossary.table_start_index is not None:
+            self.append_glossary_rows(doc_id, entries, force_pending=False)
+            return
+
         tab_id = glossary.tab_id
         num_rows = len(entries) + 1  # header + entries
 
@@ -319,8 +323,13 @@ class GoogleWorkspaceClient:
                 documentId=doc_id, body={"requests": requests}
             ).execute()
 
-    def append_glossary_rows(self, doc_id: str, new_entries: list[GlossaryEntry]) -> int:
-        """Case ข: Append deduplicated pending rows to the existing Glossary table in Tab 1."""
+    def append_glossary_rows(
+        self,
+        doc_id: str,
+        new_entries: list[GlossaryEntry],
+        force_pending: bool = True,
+    ) -> int:
+        """Append deduplicated rows to the existing Glossary table in Tab 1."""
         if not new_entries:
             return 0
         glossary = self.read_glossary(doc_id)
@@ -372,7 +381,8 @@ class GoogleWorkspaceClient:
         for offset, entry in enumerate(to_add):
             row = table_rows[start_new_row + offset]
             cells = row.get("tableCells", [])
-            vals = [entry.source, entry.thai, entry.category, "รอยืนยัน", entry.note]
+            status_val = "รอยืนยัน" if force_pending else (entry.status or "รอยืนยัน")
+            vals = [entry.source, entry.thai, entry.category, status_val, entry.note]
             for c_idx, val in enumerate(vals):
                 if not val or c_idx >= len(cells):
                     continue
