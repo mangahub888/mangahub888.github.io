@@ -129,7 +129,7 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add data/translator_state/
             git commit -m "chore(translator): update rolling context for ch ${{ github.event.inputs.chapter_num }}"
-            git pull --rebase origin "${{ github.ref_name }}"
+            git pull --rebase --autostash origin "${{ github.ref_name }}"
             git push origin "HEAD:${{ github.ref_name }}"
           fi
 
