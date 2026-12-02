@@ -156,4 +156,10 @@ def build_translation_system_instruction(mode: str | None = "modern") -> str:
         if defaulted
         else ""
     )
-    return f"{CORE_TRANSLATION_RULES}\n\n{mode_block}{default_note}".strip()
+    flavor = (
+        "กฎเสริมอรรถรสภาษาพูดไทย (Dialogue Flavor):\n"
+        "- หลีกเลี่ยงสำนวนแปลทื่อ (เช่น 'ฉันไม่สามารถ...', 'ไม่น่าเชื่อเลยว่าเขาจะ...') ให้ใช้ภาษาพูดที่คนไทยพูดจริงและกระชับ\n"
+        "- ปรับจังหวะตามอารมณ์ฉาก: ฉากต่อสู้/ตึงเครียดให้สั้นหนักแน่น, ฉากกวน/ตลกใช้หางเสียงธรรมชาติได้ (เนี่ย, แฮะ, ล่ะสิ, ชะมัด), หน้าต่างระบบให้กระชับแบบ UI เกมไม่ใส่หางเสียง\n"
+        "- รักษาน้ำเสียงและระดับความสุภาพประจำตัวละครให้สม่ำเสมอตาม characters.md และ Rolling Context"
+    )
+    return f"{CORE_TRANSLATION_RULES}\n\n{flavor}\n\n{mode_block}{default_note}".strip()
