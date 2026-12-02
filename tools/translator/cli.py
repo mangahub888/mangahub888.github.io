@@ -48,7 +48,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--chapter-num", default="", help="Chapter number (e.g. 158)")
     parser.add_argument("--mode", default="modern", help="Style mode: modern (Mode A) or wuxia (Mode B)")
     parser.add_argument("--model", default="", help="Gemini model ID (overrides GEMINI_MODEL env)")
-    parser.add_argument("--provider", default="api", choices=["api", "gemini-cli"], help="LLM backend: api or gemini-cli (default: api)")
+    parser.add_argument("--provider", default="api", choices=["api", "antigravity"], help="LLM backend: api or antigravity (default: api)")
     parser.add_argument("--session-slug", default="", help="Ephemeral session title slug (pulls/pushes .md memory from Drive and cleans up)")
     parser.add_argument("--memory-folder-id", default=DEFAULT_MEMORY_FOLDER_ID, help="Google Drive folder ID for per-title .md memory")
     parser.add_argument("--output-dir", default="./translated_output", help="Local output directory")

@@ -17,10 +17,11 @@ from .rules import (
 )
 
 DEFAULT_MODEL = "gemini-2.5-pro"
+DEFAULT_AGY_MODEL = "gemini-4-neon-medium"
 
 
 class GeminiTranslatorEngine:
-    """Wrapper around google-genai SDK or Gemini CLI for consistent manga/novel translation."""
+    """Wrapper around google-genai SDK or Antigravity (agy) CLI for consistent manga/novel translation."""
 
     def __init__(
         self,
@@ -31,14 +32,17 @@ class GeminiTranslatorEngine:
         self.provider = (
             provider or os.environ.get("GEMINI_PROVIDER") or "api"
         ).strip().lower()
-        self.model = model or os.environ.get("GEMINI_MODEL") or DEFAULT_MODEL
+        if self.provider == "agy":
+            self.provider = "antigravity"
+        default_model = DEFAULT_AGY_MODEL if self.provider == "antigravity" else DEFAULT_MODEL
+        self.model = model or os.environ.get("GEMINI_MODEL") or default_model
         self.client: Any = None
 
-        if self.provider == "gemini-cli":
+        if self.provider == "antigravity":
             return
         if self.provider != "api":
             raise ValueError(
-                f"Unsupported provider '{self.provider}'. Expected 'api' or 'gemini-cli'."
+                f"Unsupported provider '{self.provider}'. Expected 'api' or 'antigravity'."
             )
 
         from google import genai
@@ -48,17 +52,17 @@ class GeminiTranslatorEngine:
             raise RuntimeError("GEMINI_API_KEY is not set.")
         self.client = genai.Client(api_key=resolved_key)
 
-    def _generate_via_cli(
+    def _generate_via_antigravity(
         self,
         contents: str,
         system_instruction: str,
         response_mime_type: str | None = None,
     ) -> str:
-        gemini_bin = shutil.which("gemini")
-        if not gemini_bin:
+        agy_bin = shutil.which("agy")
+        if not agy_bin:
             raise RuntimeError(
-                "Gemini CLI ('gemini') not found in PATH. "
-                "Install it via: npm install -g @google/gemini-cli"
+                "Antigravity CLI ('agy') not found in PATH. "
+                "Install Antigravity CLI from https://antigravity.google"
             )
 
         json_hint = (
@@ -71,13 +75,13 @@ class GeminiTranslatorEngine:
             f"=== USER INPUT ===\n{contents}\n"
         )
 
-        cmd = [gemini_bin, "-p", ""]
+        cmd = [agy_bin, "--output-format", "text", "--disable-slash-commands"]
         if self.model:
-            cmd.extend(["-m", self.model])
+            cmd.extend(["--model", self.model])
+        cmd.append(f"--print={full_prompt}")
 
         proc = subprocess.run(
             cmd,
-            input=full_prompt,
             text=True,
             capture_output=True,
             encoding="utf-8",
@@ -85,7 +89,7 @@ class GeminiTranslatorEngine:
         )
         if proc.returncode != 0:
             err = (proc.stderr or proc.stdout or "").strip()
-            raise RuntimeError(f"Gemini CLI failed (exit {proc.returncode}): {err}")
+            raise RuntimeError(f"Antigravity CLI failed (exit {proc.returncode}): {err}")
         return (proc.stdout or "").strip()
 
     def _generate(
@@ -95,8 +99,8 @@ class GeminiTranslatorEngine:
         response_mime_type: str | None = None,
         temperature: float = 0.3,
     ) -> str:
-        if self.provider == "gemini-cli":
-            return self._generate_via_cli(
+        if self.provider == "antigravity":
+            return self._generate_via_antigravity(
                 contents=contents,
                 system_instruction=system_instruction,
                 response_mime_type=response_mime_type,

@@ -88,3 +88,16 @@
 3. **Data / Evidence Used to Solve It:**
    - Dedicated Memory Drive Folder ID: `1OW4EZVzOjWXzXCIP_muL1rgxbqel_iRJ`.
    - Unit tests passed for `GeminiTranslatorEngine(provider="gemini-cli")` and `session.py` (`append_chapter_memory` + `push_and_clean_session` cleanup); `python -m tools.translator.cli --help` verified.
+
+---
+
+## Update (2026-12-02 — Ticket 0008): Switched CLI Provider from `gemini-cli` to `antigravity` (`agy`)
+
+1. **Problem Encountered:**
+   - `@google/gemini-cli` failed on personal Google accounts with `IneligibleTierError: This client is no longer supported for Gemini Code Assist for individuals. To continue using Gemini, please migrate to the Antigravity suite of products: https://antigravity.google`.
+   - In `agy.exe`, `--print` requires an attached prompt argument (`--print=<prompt>`) and does not read from stdin; placing `--print` before `--output-format` caused `--print` to consume `--output-format`.
+2. **Solution / How It Was Fixed:**
+   - Replaced `gemini-cli` with `antigravity` (alias `agy`, default model `gemini-4-neon-medium`) in `tools/translator/engine.py` and `tools/translator/cli.py`, invoking `[agy_bin, "--output-format", "text", "--disable-slash-commands", "--model", self.model, f"--print={full_prompt}"]`.
+3. **Data / Evidence Used to Solve It:**
+   - `agy models` listed `gemini-4-neon-low`, `gemini-4-neon-medium`, `gemini-4-neon-high`, `gemini-4-neon-xhigh`.
+   - Live smoke test with `GeminiTranslatorEngine(provider="antigravity", model="gemini-4-neon-low")` passed (`exit code 0`, `assert "ถึงแล้ว" in out`).
