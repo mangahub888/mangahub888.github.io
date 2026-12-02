@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import json
 import os
+import pathlib
 import re
 import shutil
 import subprocess
+import tempfile
 from typing import Any
 
 from .context_store import RollingContext
@@ -80,19 +82,38 @@ class GeminiTranslatorEngine:
         if DEFAULT_AGY_FALLBACK_MODEL not in models_to_try:
             models_to_try.append(DEFAULT_AGY_FALLBACK_MODEL)
 
+        prompt_file: pathlib.Path | None = None
+        if len(full_prompt) > 12000:
+            tmp = tempfile.NamedTemporaryFile(
+                mode="w", suffix="_agy_prompt.txt", encoding="utf-8", delete=False
+            )
+            tmp.write(full_prompt)
+            tmp.close()
+            prompt_file = pathlib.Path(tmp.name)
+            print_arg = (
+                f"Read the UTF-8 file at '{prompt_file}' completely and follow ALL system "
+                "instructions and user input inside it strictly. Output ONLY the final requested "
+                "response with no extra commentary."
+            )
+        else:
+            print_arg = full_prompt
+
         last_err = ""
-        for idx, candidate in enumerate(models_to_try):
+        try:
+          for idx, candidate in enumerate(models_to_try):
             cmd = [agy_bin, "--output-format", "text", "--disable-slash-commands"]
             if candidate:
                 cmd.extend(["--model", candidate])
-            cmd.append(f"--print={full_prompt}")
+            if prompt_file is not None:
+                cmd.append("--dangerously-skip-permissions")
+            cmd.append(f"--print={print_arg}")
 
             proc = subprocess.run(
                 cmd,
                 text=True,
                 capture_output=True,
                 encoding="utf-8",
-                timeout=300,
+                timeout=600,
             )
             if proc.returncode == 0:
                 return (proc.stdout or "").strip()
@@ -102,6 +123,9 @@ class GeminiTranslatorEngine:
                     f"Antigravity model '{candidate}' failed (exit {proc.returncode}); "
                     f"falling back to '{models_to_try[idx + 1]}'..."
                 )
+        finally:
+            if prompt_file is not None:
+                prompt_file.unlink(missing_ok=True)
 
         raise RuntimeError(f"Antigravity CLI failed: {last_err}")
 

@@ -109,3 +109,16 @@
 1. **Problem Encountered:** Default Antigravity model was `gemini-4-neon-medium` with no fallback on transient CLI/model failure.
 2. **Solution / How It Was Fixed:** Set `DEFAULT_AGY_MODEL = "gemini-4-neon-low"` and added automatic fallback to `DEFAULT_AGY_FALLBACK_MODEL = "gemini-3.8-flash"` in `tools/translator/engine.py`.
 3. **Data / Evidence Used to Solve It:** Unit test verified default model (`gemini-4-neon-low`) and automatic fallback retry to `gemini-3.8-flash` on non-zero exit.
+
+---
+
+## Update (2026-12-02 — Ticket 0010): Temp-File Handoff & First Full End-to-End Antigravity Translation
+
+1. **Problem Encountered:**
+   - Full chapter prompts (>32KB with 69 locked glossary terms) hit Windows `CreateProcess` limit: `FileNotFoundError: [WinError 206] The filename or extension is too long`.
+   - Windows `cp874` console encoding threw `UnicodeEncodeError` on emoji stdout unless `PYTHONUTF8=1` / `PYTHONIOENCODING=utf-8` is set.
+2. **Solution / How It Was Fixed:**
+   - Updated `GeminiTranslatorEngine._generate_via_antigravity` (`tools/translator/engine.py`) to write prompts >12,000 chars to a temp UTF-8 file and instruct `agy --print` to read it, cleaning up the temp file in `finally:`.
+   - Added `credentials.json` and `token.json` to `.gitignore`.
+3. **Data / Evidence Used to Solve It:**
+   - End-to-end run on `manga-82` (Chapter 9, `gemini-4-neon-low`) succeeded (`exit code 0`): uploaded `9(ชั่วคราว ห้ามใช้ลงคำ).txt` (`id=1cBSXs1eCth7V3NI7ufYmC9PSleVQeIUw`), appended 11 new pending terms to Tab 1 Glossary, pushed `memory.md` to Memory Drive folder `1OW4EZVzOjWXzXCIP_muL1rgxbqel_iRJ`, and cleaned `workspace/_session/manga-82`.
