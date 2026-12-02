@@ -33,6 +33,10 @@
 - **Problem:** กรณีเอกสารอ้างอิงที่ Tab 1 ไม่ว่างและไม่ใช่ Glossary (เช่น เป็นเนื้อหาตอนอ้างอิงเลย) ระบบเดิมจะอ่านไม่เจอตารางแล้วพยายามเขียนทับลง Tab 1
 - **Fix:** เพิ่ม `_is_glossary_tab()` และ `create_glossary_tab_first()` ใน `tools/translator/gdocs_client.py` — หาก Tab 1 มีข้อความและไม่ใช่ Glossary จะเรียก Google Docs API `addDocumentTab` (`title: "Glossary"`, `index: 0`) เพื่อสร้างแท็บ `Glossary` ไว้เป็น Tab 1 อัตโนมัติ (เลื่อน Tab 1 เดิมไปเป็น Tab 2 โดยไม่ลบข้อมูล) แล้วเข้าสู่ Case ก ทันที
 
+### Deferred GAS Completion Status (Ticket `0003`)
+- **Problem:** `gdrive_ocr_job.py` ยิง `notify_gas_ocr_completed()` แจ้ง `'เสร็จแล้ว'` ทันทีหลัง OCR จบ ทำให้หน้า UI ขึ้นเสร็จก่อนที่ `gemini_translate` จะแปลเสร็จ
+- **Fix:** เพิ่ม `--defer-gas-notify` และ `--send-deferred-notify` ใน `tools/gdrive_ocr_job.py` และอัปเดต `.github/workflows/gdrive_ocr.yml` ให้เลื่อนการแจ้ง `'เสร็จแล้ว'` ไปยิง **หลังจาก** step `Auto-Translate OCR .TXT via Gemini API` รันเสร็จสมบูรณ์เท่านั้น (เมื่อมี `doc_url`)
+
 ### Caveats / Setup Checklist
 1. เพิ่ม Secret **`GEMINI_API_KEY`** ใน GitHub Repo → Settings → Secrets and variables → Actions → **Secrets**
 2. (ตัวเลือก) เพิ่ม Variable **`GEMINI_MODEL`** ในแท็บ **Variables** หากต้องการเปลี่ยนโมเดลเริ่มต้น (ค่าเริ่มต้น: `gemini-2.5-pro`)
