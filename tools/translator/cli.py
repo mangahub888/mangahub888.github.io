@@ -156,7 +156,7 @@ def main(argv: list[str] | None = None) -> int:
                 glossary = gws.read_glossary(doc_id)
 
             # Update Rolling Context
-            ctx.summary = engine.update_rolling_summary(ctx.summary, chapter_num, translated)
+            ctx.summary = engine.update_rolling_summary(ctx.summary, chapter_num, translated, glossary=glossary)
             ctx.recent_tail = extract_recent_tail(translated, max_bubbles=15)
             ctx.last_chapter = chapter_num
             state_path = save_context(ctx)

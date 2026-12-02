@@ -279,22 +279,36 @@ class GeminiTranslatorEngine:
         previous_summary: str,
         chapter_num: str,
         translated_output: str,
+        glossary: GlossaryData | None = None,
     ) -> str:
-        """Produce a concise updated plot & character-relationship summary for the next chapter."""
+        """Produce a concise updated plot, character-name, and politeness-level summary for the next chapter."""
         part1 = re.split(r"(?m)^\s*(?:#+\s*)?ส่วนที่\s*2", translated_output, maxsplit=1)[0]
+        glossary_block = ""
+        if glossary and glossary.locked:
+            locked_names = [
+                f"- {e.source} => {e.thai} ({e.category})"
+                for e in glossary.locked
+            ]
+            glossary_block = (
+                "ชื่อตัวละครและศัพท์ล็อกแล้วจาก Glossary (ให้ใช้ชื่อจริงตามนี้เสมอ ห้ามเรียกว่า 'ยังไม่ปรากฏชื่อ' หากมีในรายการ):\n"
+                + "\n".join(locked_names)
+                + "\n\n"
+            )
         prompt = (
+            f"{glossary_block}"
             f"สรุปเนื้อเรื่องก่อนหน้า:\n{previous_summary or '(ยังไม่มี)'}\n\n"
             f"เนื้อหาตอนที่ {chapter_num} ที่เพิ่งแปลเสร็จ:\n{part1[:12000]}\n\n"
-            "โปรดอัปเดตสรุปเนื้อเรื่องต่อเนื่องเป็นภาษาไทยสั้นๆ กระชับ (ไม่เกิน 250 คำ) "
-            "โดยเน้นเหตุการณ์สำคัญ ตัวละครที่ปรากฏ ความสัมพันธ์ และระดับความสนิท/สรรพนามที่ใช้เรียกกัน "
-            "เพื่อส่งต่อเป็นบริบทให้ตอนถัดไป"
+            "โปรดอัปเดตสรุปเนื้อเรื่องต่อเนื่องเป็นภาษาไทยกระชับ (ไม่เกิน 300 คำ) โดยแบ่งเป็น 3 หัวข้อย่อยชัดเจน:\n"
+            "1. **สรุปเหตุการณ์:** เหตุการณ์สำคัญของตอน\n"
+            "2. **ตัวละครที่ปรากฏ:** ระบุชื่อจริงตาม Glossary (ถ้ามี) พร้อมบทบาทสั้นๆ\n"
+            "3. **ระดับความสุภาพและสรรพนามระหว่างตัวละคร:** ระบุเป็นคู่ เช่น `A -> B: แทนตัว '...' / เรียก '...' (ระดับ: กันเอง/สุภาพ/เย็นชา/หยาบ/เคารพ)` "
+            "เพื่อส่งต่อให้ตอนถัดไปใช้ระดับความสุภาพและสรรพนามตรงกัน"
         )
         return self._generate(
             contents=prompt,
             system_instruction="คุณคือผู้ช่วยสรุปบริบทนิยายและการ์ตูนสำหรับงานแปลต่อเนื่อง ตอบเฉพาะข้อความสรุปเท่านั้น",
             temperature=0.2,
         )
-
 
 def parse_part2_new_terms(translated_output: str, chapter_num: str) -> list[GlossaryEntry]:
     """Parse Markdown table rows from Part 2 (คำศัพท์ใหม่/เสนอแก้) into pending GlossaryEntry items."""

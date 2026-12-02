@@ -138,3 +138,11 @@
 1. **Problem Encountered:** `--mode` defaulted to `"modern"` instead of scanning prior reference chapters to confirm `modern` vs `wuxia`.
 2. **Solution / How It Was Fixed:** Added `detect_style_mode` in `tools/translator/rules.py` (scanning up to the latest 10 reference tabs + locked Glossary), wired `mode="auto"` and 10-chapter reference window in `tools/translator/engine.py`, and set `--mode` default to `"auto"` in `tools/translator/cli.py`.
 3. **Data / Evidence Used to Solve It:** Unit tests verified `wuxia` (10-chapter cap) and `modern` auto-detection.
+
+---
+
+## Update (2026-12-02 — Ticket 0013): Glossary-Aware Rolling Memory & Character Politeness Matrix
+
+1. **Problem Encountered:** `update_rolling_summary` did not receive locked Glossary terms (causing "ยังไม่ปรากฏชื่อ") and did not explicitly structure character-to-character politeness levels in `memory.md`.
+2. **Solution / How It Was Fixed:** Passed `glossary=glossary` into `update_rolling_summary` (`tools/translator/engine.py` + `tools/translator/cli.py`) and structured the output into 3 sections including `ระดับความสุภาพและสรรพนามระหว่างตัวละคร`.
+3. **Data / Evidence Used to Solve It:** Live run on `manga-82` Ch.9 generated structured politeness pairs and uploaded `memory.md` to Drive `1OW4EZVzOjWXzXCIP_muL1rgxbqel_iRJ/manga-82/`.
