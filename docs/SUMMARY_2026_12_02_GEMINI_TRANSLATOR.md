@@ -154,3 +154,11 @@
 1. **Problem Encountered:** Needed shared guidelines to avoid translationese and a permanent per-title `characters.md` so character voice/politeness profiles don't get truncated out of rolling `memory.md`.
 2. **Solution / How It Was Fixed:** Created `workspace/rules/dialogue-flavor.md`, injected flavor guidelines into `tools/translator/rules.py`, added `characters.md` to `SESSION_FILES` (`tools/translator/session.py`), and wired `characters_profile` into `engine.py` & `cli.py`.
 3. **Data / Evidence Used to Solve It:** Unit checks verified `Dialogue Flavor` injection, `characters.md` in `SESSION_FILES`, and `translate_chapter(..., characters_profile=...)`.
+
+---
+
+## Update (2026-12-02 — Ticket 0015): Auto-Update `characters.md` with Explicit Gender & Ending Particles
+
+1. **Problem Encountered:** Without explicit character gender tracking, Thai translations can mix up `ผม`/`เธอ` and `ครับ`/`ค่ะ` across chapters.
+2. **Solution / How It Was Fixed:** Added `GeminiTranslatorEngine.update_characters_profile(...)` (`tools/translator/engine.py`) with a 5-column table (`ชื่อตัวละคร | เพศ (ชาย/หญิง/ไม่ระบุ) | สรรพนามแทนตัว | คำลงท้าย (ครับ/ค่ะ/ห้วน) | นิสัยการพูด & ความสัมพันธ์`) and wired automatic updates in `tools/translator/cli.py` (synced to Drive via `push_and_clean_session`).
+3. **Data / Evidence Used to Solve It:** Unit test verified `update_characters_profile` prompt schema and CLI integration.

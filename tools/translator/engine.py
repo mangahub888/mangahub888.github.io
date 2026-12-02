@@ -318,6 +318,42 @@ class GeminiTranslatorEngine:
             temperature=0.2,
         )
 
+    def update_characters_profile(
+        self,
+        existing_characters_md: str,
+        chapter_num: str,
+        translated_output: str,
+        glossary: GlossaryData | None = None,
+    ) -> str:
+        """Merge newly seen characters into `characters.md` with explicit gender, pronouns, and polite particles."""
+        part1 = re.split(r"(?m)^\s*(?:#+\s*)?ส่วนที่\s*2", translated_output, maxsplit=1)[0]
+        glossary_block = ""
+        if glossary and glossary.locked:
+            locked_names = [
+                f"- {e.source} => {e.thai} ({e.category})"
+                for e in glossary.locked
+            ]
+            glossary_block = "ชื่อล็อกแล้วจาก Glossary:\n" + "\n".join(locked_names) + "\n\n"
+
+        prompt = (
+            f"{glossary_block}"
+            f"ไฟล์ characters.md เดิม:\n{existing_characters_md or '(ยังไม่มี)'}\n\n"
+            f"เนื้อหาตอนที่ {chapter_num} ที่เพิ่งแปลเสร็จ:\n{part1[:12000]}\n\n"
+            "โปรดอัปเดตไฟล์ `characters.md` โดยคงข้อมูลตัวละครเดิมที่ยืนยันแล้วไว้ทั้งหมด และเพิ่มตัวละครใหม่ที่พบในตอนนี้ "
+            "(หรือเติมเพศ/สรรพนามที่ชัดเจนขึ้นสำหรับตัวละครที่เดิมระบุว่า 'ไม่ระบุ')\n"
+            "รูปแบบผลลัพธ์ (ตอบเป็น Markdown ล้วนเท่านั้น):\n"
+            "# Character Profiles (โปรไฟล์ตัวละคร & เพศ)\n\n"
+            "| ชื่อตัวละคร | เพศ (ชาย/หญิง/ไม่ระบุ) | สรรพนามแทนตัว | คำลงท้าย (ครับ/ค่ะ/ห้วน) | นิสัยการพูด & ความสัมพันธ์ |\n"
+            "| --- | --- | --- | --- | --- |\n"
+            "(ระบุเพศให้ชัดเจนที่สุดเพื่อป้องกันการแปลผิดระหว่าง ผม/ฉัน/เธอ และ ครับ/ค่ะ)"
+        )
+        return self._generate(
+            contents=prompt,
+            system_instruction="คุณคือผู้ช่วยดูแลคลังโปรไฟล์ตัวละครและเพศสำหรับงานแปลการ์ตูน ตอบเฉพาะเนื้อหา Markdown ของ characters.md เท่านั้น",
+            temperature=0.2,
+        )
+
+
 def parse_part2_new_terms(translated_output: str, chapter_num: str) -> list[GlossaryEntry]:
     """Parse Markdown table rows from Part 2 (คำศัพท์ใหม่/เสนอแก้) into pending GlossaryEntry items."""
     m = re.search(

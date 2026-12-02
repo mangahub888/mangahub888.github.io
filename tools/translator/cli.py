@@ -168,6 +168,13 @@ def main(argv: list[str] | None = None) -> int:
             print(f"🧠 Updated Rolling Context: {state_path}")
             if session_dir is not None:
                 append_chapter_memory(session_dir, chapter_num, ctx.summary)
+                char_path = session_dir / "characters.md"
+                existing_chars = char_path.read_text(encoding="utf-8") if char_path.exists() else ""
+                updated_chars = engine.update_characters_profile(
+                    existing_chars, chapter_num, translated, glossary=glossary
+                )
+                char_path.write_text(updated_chars.strip() + "\n", encoding="utf-8")
+                print(f"Updated Character Profiles (with gender): {char_path}")
 
     finally:
         if session_dir is not None and args.session_slug:
