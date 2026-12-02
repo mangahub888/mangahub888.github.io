@@ -1114,7 +1114,18 @@ def main():
     parser.add_argument("--reading-direction", default="auto", choices=["auto", "ltr", "rtl"], help="Reading direction: auto (comix.to -> rtl, else ltr), ltr, or rtl")
     parser.add_argument("--upload-to-source", action="store_true", default=True, help="Upload .mtp directly into source folder")
     parser.add_argument("--cleanup", action="store_true", default=False, help="Clean up local images and files after upload")
+    parser.add_argument("--defer-gas-notify", action="store_true", default=False, help="Save GAS completion payload to output_dir/gas_notify_payload.json instead of notifying immediately")
+    parser.add_argument("--send-deferred-notify", default="", help="Send a previously deferred GAS completion payload JSON file and exit")
     args = parser.parse_args()
+
+    if args.send_deferred_notify:
+        payload_path = Path(args.send_deferred_notify)
+        if not payload_path.exists():
+            print(f"⚠️ Deferred GAS notify payload not found: {payload_path}")
+            return
+        payload_data = json.loads(payload_path.read_text(encoding="utf-8"))
+        notify_gas_ocr_completed(**payload_data)
+        return
 
     # Clean folder ID
     clean_folder_id = args.folder_id.split("/")[-1].split("?")[0].strip()
@@ -1323,19 +1334,28 @@ def main():
     elif not drive_service:
         print("\n⚠️ Google Drive service not initialized. Files saved locally in ocr_output/")
 
-    # Notify GAS WorkQueue that OCR has finished
-    notify_gas_ocr_completed(
-        folder_id=clean_folder_id,
-        queue_id=args.queue_id,
-        chapter=args.chapter_num,
-        manga_name=args.manga_name,
-        mtp_file_id=uploaded_mtp_id or "",
-        txt_file_id=uploaded_txt_id or "",
-        prompt_file_id=uploaded_prompt_id or "",
-        gas_url=args.gas_url,
-        passcode=args.gas_passcode,
-        reading_direction=reading_dir
-    )
+    # Notify GAS WorkQueue that OCR has finished (or defer until Gemini translation completes)
+    gas_notify_payload = {
+        "folder_id": clean_folder_id,
+        "queue_id": args.queue_id,
+        "chapter": args.chapter_num,
+        "manga_name": args.manga_name,
+        "mtp_file_id": uploaded_mtp_id or "",
+        "txt_file_id": uploaded_txt_id or "",
+        "prompt_file_id": uploaded_prompt_id or "",
+        "gas_url": args.gas_url,
+        "passcode": args.gas_passcode,
+        "reading_direction": reading_dir,
+    }
+    if args.defer_gas_notify:
+        deferred_path = out_dir / "gas_notify_payload.json"
+        deferred_path.write_text(
+            json.dumps(gas_notify_payload, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        print(f"\n⏳ [GAS Update] Deferred completion status to {deferred_path} (waiting for Gemini translation)")
+    else:
+        notify_gas_ocr_completed(**gas_notify_payload)
 
     # 6. Cleanup local files if requested
     if args.cleanup:
