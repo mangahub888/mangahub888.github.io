@@ -122,3 +122,11 @@
    - Added `credentials.json` and `token.json` to `.gitignore`.
 3. **Data / Evidence Used to Solve It:**
    - End-to-end run on `manga-82` (Chapter 9, `gemini-4-neon-low`) succeeded (`exit code 0`): uploaded `9(ชั่วคราว ห้ามใช้ลงคำ).txt` (`id=1cBSXs1eCth7V3NI7ufYmC9PSleVQeIUw`), appended 11 new pending terms to Tab 1 Glossary, pushed `memory.md` to Memory Drive folder `1OW4EZVzOjWXzXCIP_muL1rgxbqel_iRJ`, and cleaned `workspace/_session/manga-82`.
+
+---
+
+## Update (2026-12-02 — Ticket 0011): Enforced Thousand-Separator Commas (Rule #9)
+
+1. **Problem Encountered:** Chapter 9 output formatted 4-digit status window numbers without commas (`4000`, `2400`, `2000`).
+2. **Solution / How It Was Fixed:** Updated Rule #9 in `tools/translator/rules.py` and `workspace/rules/translation-rule.md` to require thousand-separator commas for all 4+ digit numbers including status windows.
+3. **Data / Evidence Used to Solve It:** Observed in `translated_output/9(ชั่วคราว ห้ามใช้ลงคำ).txt` (`[#92]`, `[#97]`).
