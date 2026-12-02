@@ -103,11 +103,41 @@ jobs:
           path: ocr_output/
           retention-days: 7
 
+      - name: Auto-Translate OCR .TXT via Gemini API (if doc_url provided)
+        if: success() && github.event.inputs.doc_url != ''
+        continue-on-error: true
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-2.5-pro' }}
+          GDRIVE_SERVICE_ACCOUNT_KEY: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_KEY }}
+          GOOGLE_ACCESS_TOKEN: ${{ github.event.inputs.google_access_token }}
+        run: |
+          pip install -q google-genai
+          python -m tools.translator.cli \
+            --doc-url "${{ github.event.inputs.doc_url }}" \
+            --folder-id "${{ github.event.inputs.folder_id }}" \
+            --chapter-num "${{ github.event.inputs.chapter_num }}" \
+            --mode "modern" \
+            --output-dir "./translated_output"
+
+      - name: Commit Updated Rolling Context State
+        if: success() && github.event.inputs.doc_url != ''
+        continue-on-error: true
+        run: |
+          if [ -d "data/translator_state" ] && [ -n "$(git status --porcelain data/translator_state)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/translator_state/
+            git commit -m "chore(translator): update rolling context for ch ${{ github.event.inputs.chapter_num }}"
+            git pull --rebase origin "${{ github.ref_name }}"
+            git push origin "HEAD:${{ github.ref_name }}"
+          fi
+
       - name: Clean Up Runner Workspace & Git Working Tree
         if: always()
         run: |
           echo "🧹 Cleaning up downloaded raw images and local OCR files..."
-          rm -rf downloaded_manga ocr_output __pycache__ .pytest_cache
-          git clean -fdx -e models/best.pt -e models/koharu-768px -e fonts
+          rm -rf downloaded_manga ocr_output translated_output __pycache__ .pytest_cache
+          git clean -fdx -e models/best.pt -e models/koharu-768px -e fonts -e data/translator_state
           echo "✓ Git working tree cleaned:"
           git status
