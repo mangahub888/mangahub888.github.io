@@ -16,6 +16,7 @@ from .gdocs_client import GlossaryData, GlossaryEntry
 from .rules import (
     GLOSSARY_EXTRACTION_SYSTEM_INSTRUCTION,
     build_translation_system_instruction,
+    detect_style_mode,
 )
 
 DEFAULT_MODEL = "gemini-2.5-pro"
@@ -164,7 +165,7 @@ class GeminiTranslatorEngine:
     ) -> list[GlossaryEntry]:
         """Case ก: Extract 5-column Glossary entries from reference chapter tabs."""
         blocks = [
-            f"=== {title} ===\n{text}" for title, text in reference_tabs.items()
+            f"=== {title} ===\n{text}" for title, text in recent_ref_tabs.items()
         ]
         prompt = (
             "โปรดสกัดคำศัพท์ที่ต้องล็อกจากตอนอ้างอิงทั้งหมดด้านล่างนี้:\n\n"
@@ -236,8 +237,9 @@ class GeminiTranslatorEngine:
         if rc_block:
             sections.append(rc_block)
 
-        # 4. Reference Tabs (style/tone examples only)
-        if reference_tabs:
+        # 4. Reference Tabs (latest 10 chapters for style/tone & vocabulary)
+        recent_ref_tabs = dict(list(reference_tabs.items())[-10:]) if reference_tabs else {}
+        if recent_ref_tabs:
             ref_blocks = [
                 f"--- ตัวอย่างสำนวน: {title} ---\n{text[:6000]}"
                 for title, text in reference_tabs.items()
@@ -252,7 +254,20 @@ class GeminiTranslatorEngine:
             f"=== ต้นฉบับที่ต้องแปล (ตอนที่ {chapter_num}) ===\n{source_text.strip()}"
         )
 
-        system_instruction = build_translation_system_instruction(mode)
+        resolved_mode = mode
+        if not resolved_mode or resolved_mode.strip().lower() == "auto":
+            detected, stats = detect_style_mode(
+                reference_tabs=recent_ref_tabs,
+                glossary_terms=[e.thai for e in glossary.locked],
+                max_chapters=10,
+            )
+            resolved_mode = detected
+            print(
+                f"Auto-detected style mode: '{resolved_mode}' "
+                f"(scanned {stats['chapters_scanned']} ref chapter(s); "
+                f"wuxia={stats['wuxia']}, modern={stats['modern']})"
+            )
+        system_instruction = build_translation_system_instruction(resolved_mode)
         return self._generate(
             contents="\n\n".join(sections),
             system_instruction=system_instruction,

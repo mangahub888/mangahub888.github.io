@@ -96,6 +96,45 @@ GLOSSARY_EXTRACTION_SYSTEM_INSTRUCTION = """
 """.strip()
 
 
+WUXIA_MARKERS = (
+    "ข้า", "เจ้า", "ท่าน", "ขอรับ", "เจ้าค่ะ", "นาง",
+    "ศิษย์พี่", "ศิษย์น้อง", "อาจารย์", "สำนัก", "ลมปราณ",
+    "จอมยุทธ์", "ยุทธภพ", "กระบี่", "ตระกูล", "ปรมาจารย์",
+)
+MODERN_MARKERS = (
+    "ผม", "ครับ", "ค่ะ", "นาย", "เลเวล", "ดันเจี้ยน",
+    "สกิล", "ระบบ", "ฮันเตอร์", "สเตตัส", "คูลดาวน์",
+    "ไอเทม", "บอส", "มอนสเตอร์", "บัฟ", "ผู้ตื่นรู้",
+)
+
+
+def detect_style_mode(
+    reference_tabs: dict[str, str] | None = None,
+    glossary_terms: list[str] | None = None,
+    max_chapters: int = 10,
+) -> tuple[str, dict[str, int]]:
+    """Scan up to the latest `max_chapters` reference tabs + glossary to detect 'wuxia' vs 'modern'."""
+    chunks: list[str] = []
+    if reference_tabs:
+        recent_items = list(reference_tabs.items())[-max_chapters:]
+        chunks.extend(text for _, text in recent_items)
+    if glossary_terms:
+        chunks.append(" ".join(glossary_terms))
+
+    corpus = "\n".join(chunks)
+    if not corpus.strip():
+        return "modern", {"wuxia": 0, "modern": 0, "chapters_scanned": 0}
+
+    wuxia_score = sum(corpus.count(m) for m in WUXIA_MARKERS)
+    modern_score = sum(corpus.count(m) for m in MODERN_MARKERS)
+    mode = "wuxia" if wuxia_score > modern_score and wuxia_score >= 3 else "modern"
+    return mode, {
+        "wuxia": wuxia_score,
+        "modern": modern_score,
+        "chapters_scanned": min(len(reference_tabs or {}), max_chapters),
+    }
+
+
 def normalize_mode(mode: str | None) -> tuple[str, bool]:
     """Return canonical mode ('modern' or 'wuxia') and whether fallback was used."""
     if not mode or not mode.strip():

@@ -46,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--folder-id", default="", help="Google Drive source folder ID or URL")
     parser.add_argument("--input", default="", help="Local .txt file or directory of .txt files")
     parser.add_argument("--chapter-num", default="", help="Chapter number (e.g. 158)")
-    parser.add_argument("--mode", default="modern", help="Style mode: modern (Mode A) or wuxia (Mode B)")
+    parser.add_argument("--mode", default="auto", help="Style mode: auto (scan latest 10 chapters), modern (Mode A), or wuxia (Mode B)")
     parser.add_argument("--model", default="", help="Gemini model ID (overrides GEMINI_MODEL env)")
     parser.add_argument("--provider", default="api", choices=["api", "antigravity"], help="LLM backend: api or antigravity (default: api)")
     parser.add_argument("--session-slug", default="", help="Ephemeral session title slug (pulls/pushes .md memory from Drive and cleans up)")

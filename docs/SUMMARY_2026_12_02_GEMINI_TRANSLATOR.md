@@ -130,3 +130,11 @@
 1. **Problem Encountered:** Chapter 9 output formatted 4-digit status window numbers without commas (`4000`, `2400`, `2000`).
 2. **Solution / How It Was Fixed:** Updated Rule #9 in `tools/translator/rules.py` and `workspace/rules/translation-rule.md` to require thousand-separator commas for all 4+ digit numbers including status windows.
 3. **Data / Evidence Used to Solve It:** Observed in `translated_output/9(ชั่วคราว ห้ามใช้ลงคำ).txt` (`[#92]`, `[#97]`).
+
+---
+
+## Update (2026-12-02 — Ticket 0012): Auto-Detect Style Mode from Latest 10 Chapters
+
+1. **Problem Encountered:** `--mode` defaulted to `"modern"` instead of scanning prior reference chapters to confirm `modern` vs `wuxia`.
+2. **Solution / How It Was Fixed:** Added `detect_style_mode` in `tools/translator/rules.py` (scanning up to the latest 10 reference tabs + locked Glossary), wired `mode="auto"` and 10-chapter reference window in `tools/translator/engine.py`, and set `--mode` default to `"auto"` in `tools/translator/cli.py`.
+3. **Data / Evidence Used to Solve It:** Unit tests verified `wuxia` (10-chapter cap) and `modern` auto-detection.
