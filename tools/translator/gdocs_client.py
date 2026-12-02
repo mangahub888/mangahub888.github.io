@@ -215,15 +215,66 @@ class GoogleWorkspaceClient:
             return [{"tabProperties": {"tabId": "", "title": "Tab 1"}, "documentTab": {"body": doc["body"]}}]
         return tabs
 
-    def read_glossary(self, doc_id: str) -> GlossaryData:
-        """Read Tab 1 and parse the 5-column Glossary table."""
+    def _is_glossary_tab(self, tab: dict[str, Any]) -> bool:
+        """Return True if a tab looks like a Glossary tab (by title or 5-col table header)."""
+        title = (tab.get("tabProperties", {}).get("title") or "").strip().lower()
+        if any(k in title for k in ("glossary", "ศัพท์", "อภิธาน")):
+            return True
+        content = tab.get("documentTab", {}).get("body", {}).get("content", [])
+        for elem in content:
+            if "table" not in elem:
+                continue
+            rows = elem["table"].get("tableRows", [])
+            if not rows:
+                continue
+            first_row = [
+                _extract_text_from_elements(c.get("content", [])).strip()
+                for c in rows[0].get("tableCells", [])
+            ]
+            if len(first_row) >= 2 and (
+                first_row[0] in ("จีน", "ต้นฉบับ", "Source") or first_row[1] == "ไทย"
+            ):
+                return True
+        return False
+
+    def create_glossary_tab_first(self, doc_id: str) -> None:
+        """Create a new 'Glossary' tab at index 0 (Tab 1), shifting existing tabs right."""
+        print("📑 Tab 1 is non-empty and not a Glossary; creating 'Glossary' tab at index 0...")
+        self.docs.documents().batchUpdate(
+            documentId=doc_id,
+            body={
+                "requests": [
+                    {
+                        "addDocumentTab": {
+                            "tabProperties": {
+                                "title": "Glossary",
+                                "index": 0,
+                            }
+                        }
+                    }
+                ]
+            },
+        ).execute()
+
+    def read_glossary(self, doc_id: str, ensure_tab: bool = True) -> GlossaryData:
+        """Read Tab 1 and parse the 5-column Glossary table.
+
+        If Tab 1 is non-empty and not a Glossary, automatically creates a new
+        'Glossary' tab at index 0 and re-reads Tab 1.
+        """
         tabs = self.fetch_document_tabs(doc_id)
         if not tabs:
             raise RuntimeError(f"Document {doc_id} has no readable tabs.")
 
         first_tab = tabs[0]
-        tab_id = first_tab.get("tabProperties", {}).get("tabId", "")
         content = first_tab.get("documentTab", {}).get("body", {}).get("content", [])
+        plain_text = _extract_text_from_elements(content).strip()
+
+        if ensure_tab and plain_text and not self._is_glossary_tab(first_tab):
+            self.create_glossary_tab_first(doc_id)
+            return self.read_glossary(doc_id, ensure_tab=False)
+
+        tab_id = first_tab.get("tabProperties", {}).get("tabId", "")
 
         for elem in content:
             if "table" not in elem:
