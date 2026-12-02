@@ -9,7 +9,7 @@ from typing import Any
 
 DEFAULT_MEMORY_FOLDER_ID = "1OW4EZVzOjWXzXCIP_muL1rgxbqel_iRJ"
 SESSION_ROOT = Path("workspace/_session")
-SESSION_FILES = ("meta.json", "glossary.md", "memory.md")
+SESSION_FILES = ("meta.json", "glossary.md", "characters.md", "memory.md")
 
 
 def ensure_drive_subfolder(drive: Any, parent_id: str, folder_name: str) -> str:

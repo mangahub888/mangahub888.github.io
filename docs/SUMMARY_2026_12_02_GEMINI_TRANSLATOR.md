@@ -146,3 +146,11 @@
 1. **Problem Encountered:** `update_rolling_summary` did not receive locked Glossary terms (causing "ยังไม่ปรากฏชื่อ") and did not explicitly structure character-to-character politeness levels in `memory.md`.
 2. **Solution / How It Was Fixed:** Passed `glossary=glossary` into `update_rolling_summary` (`tools/translator/engine.py` + `tools/translator/cli.py`) and structured the output into 3 sections including `ระดับความสุภาพและสรรพนามระหว่างตัวละคร`.
 3. **Data / Evidence Used to Solve It:** Live run on `manga-82` Ch.9 generated structured politeness pairs and uploaded `memory.md` to Drive `1OW4EZVzOjWXzXCIP_muL1rgxbqel_iRJ/manga-82/`.
+
+---
+
+## Update (2026-12-02 — Ticket 0014): Thai Dialogue Flavor Guide & Per-Title `characters.md`
+
+1. **Problem Encountered:** Needed shared guidelines to avoid translationese and a permanent per-title `characters.md` so character voice/politeness profiles don't get truncated out of rolling `memory.md`.
+2. **Solution / How It Was Fixed:** Created `workspace/rules/dialogue-flavor.md`, injected flavor guidelines into `tools/translator/rules.py`, added `characters.md` to `SESSION_FILES` (`tools/translator/session.py`), and wired `characters_profile` into `engine.py` & `cli.py`.
+3. **Data / Evidence Used to Solve It:** Unit checks verified `Dialogue Flavor` injection, `characters.md` in `SESSION_FILES`, and `translate_chapter(..., characters_profile=...)`.

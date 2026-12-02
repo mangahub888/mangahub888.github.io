@@ -136,6 +136,11 @@ def main(argv: list[str] | None = None) -> int:
                 reference_tabs=ref_tabs,
                 rolling_context=ctx,
                 mode=args.mode,
+            characters_profile=(
+                (session_dir / "characters.md").read_text(encoding="utf-8")
+                if session_dir is not None and (session_dir / "characters.md").exists()
+                else ""
+            ),
             )
 
             out_name = build_output_filename(chapter_num)

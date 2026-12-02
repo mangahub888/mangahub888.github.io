@@ -207,6 +207,7 @@ class GeminiTranslatorEngine:
         reference_tabs: dict[str, str],
         rolling_context: RollingContext,
         mode: str | None = "modern",
+        characters_profile: str = "",
     ) -> str:
         """Case ข: Translate a chapter with locked Glossary, Reference style, and Rolling Context."""
         sections: list[str] = []
@@ -220,6 +221,13 @@ class GeminiTranslatorEngine:
             "=== Glossary (สถานะ: ล็อกแล้ว — บังคับใช้ตามนี้เท่านั้น) ===\n"
             + ("\n".join(locked_lines) if locked_lines else "(ไม่มีรายการ)")
         )
+
+        # 1b. Character Voice & Politeness Profile (characters.md)
+        if characters_profile and characters_profile.strip():
+            sections.append(
+                "=== โปรไฟล์น้ำเสียงและระดับความสุภาพตัวละครหลัก (characters.md) ===\n"
+                + characters_profile.strip()[:6000]
+            )
 
         # 2. Pending Glossary (candidates only)
         if glossary.pending:
