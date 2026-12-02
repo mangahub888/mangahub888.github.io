@@ -73,3 +73,18 @@
    - GitHub Actions runs `46858076737`, `46869045896`, `46872301416` (`gh run view --log-failed`).
    - `gh variable list` (`GEMINI_MODEL=gemini-3.8-flash`).
    - Verified zero remaining references via `Select-String -Path .github/workflows/* -Pattern "translator|gemini_translate|GEMINI_API_KEY|defer-gas-notify"`.
+
+---
+
+## Update (2026-12-02 — Tickets 0006 & 0007): Ephemeral Session + Gemini CLI Provider
+
+1. **Problem Encountered:**
+   - Gemini Developer API (`GEMINI_API_KEY`) does not include Google AI Pro subscription quota, while storing per-title `.md` memory files permanently in git would bloat the repository.
+2. **Solution / How It Was Fixed:**
+   - Added unified shared rules in `workspace/rules/translation-rule.md` and `workspace/rules/workflow-rule.md` (Ticket 0006).
+   - Switched to Ephemeral Session Pattern (`workspace/_session/` in `.gitignore`) backed by the dedicated Memory Drive Folder `1OW4EZVzOjWXzXCIP_muL1rgxbqel_iRJ` (Ticket 0007 Slice 1).
+   - Added `provider="gemini-cli"` to `tools/translator/engine.py` to invoke `gemini -p` via stdin subprocess using personal Google AI Pro OAuth quota at zero API cost (Ticket 0007 Slice 2).
+   - Added `tools/translator/session.py` (`pull_session`, `append_chapter_memory`, `push_and_clean_session`) and wired `--provider`, `--session-slug`, and `--memory-folder-id` into `tools/translator/cli.py` (Ticket 0007 Slice 3).
+3. **Data / Evidence Used to Solve It:**
+   - Dedicated Memory Drive Folder ID: `1OW4EZVzOjWXzXCIP_muL1rgxbqel_iRJ`.
+   - Unit tests passed for `GeminiTranslatorEngine(provider="gemini-cli")` and `session.py` (`append_chapter_memory` + `push_and_clean_session` cleanup); `python -m tools.translator.cli --help` verified.

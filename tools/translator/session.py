@@ -1,0 +1,113 @@
+"""Ephemeral session manager: pull/push per-title .md memory from Google Drive and clean local scratchpad."""
+
+from __future__ import annotations
+
+import io
+import shutil
+from pathlib import Path
+from typing import Any
+
+DEFAULT_MEMORY_FOLDER_ID = "1OW4EZVzOjWXzXCIP_muL1rgxbqel_iRJ"
+SESSION_ROOT = Path("workspace/_session")
+SESSION_FILES = ("meta.json", "glossary.md", "memory.md")
+
+
+def ensure_drive_subfolder(drive: Any, parent_id: str, folder_name: str) -> str:
+    """Find or create a subfolder named `folder_name` inside `parent_id`."""
+    safe_name = folder_name.replace("'", "\\'")
+    q = (
+        f"'{parent_id}' in parents and name = '{safe_name}' "
+        "and mimeType = 'application/vnd.google-apps.folder' and trashed = false"
+    )
+    res = drive.files().list(q=q, fields="files(id, name)", pageSize=5).execute()
+    files = res.get("files", [])
+    if files:
+        return files[0]["id"]
+    meta = {
+        "name": folder_name,
+        "mimeType": "application/vnd.google-apps.folder",
+        "parents": [parent_id],
+    }
+    created = drive.files().create(body=meta, fields="id").execute()
+    return created["id"]
+
+
+def pull_session(
+    drive: Any,
+    slug: str,
+    memory_folder_id: str = DEFAULT_MEMORY_FOLDER_ID,
+    session_root: Path = SESSION_ROOT,
+) -> Path:
+    """Pull per-title memory files from Drive into `workspace/_session/<slug>/`."""
+    from googleapiclient.http import MediaIoBaseDownload
+
+    session_dir = session_root / slug
+    session_dir.mkdir(parents=True, exist_ok=True)
+    sub_id = ensure_drive_subfolder(drive, memory_folder_id, slug)
+
+    q = f"'{sub_id}' in parents and trashed = false"
+    res = drive.files().list(q=q, fields="files(id, name, mimeType)", pageSize=50).execute()
+    for f in res.get("files", []):
+        if f["name"] not in SESSION_FILES:
+            continue
+        req = drive.files().get_media(fileId=f["id"])
+        buf = io.BytesIO()
+        downloader = MediaIoBaseDownload(buf, req)
+        done = False
+        while not done:
+            _, done = downloader.next_chunk()
+        (session_dir / f["name"]).write_bytes(buf.getvalue())
+
+    return session_dir
+
+
+def push_and_clean_session(
+    drive: Any,
+    slug: str,
+    session_dir: Path,
+    memory_folder_id: str = DEFAULT_MEMORY_FOLDER_ID,
+    keep_local: bool = False,
+) -> list[str]:
+    """Upload updated session files back to Drive and remove local scratchpad."""
+    from googleapiclient.http import MediaFileUpload
+
+    sub_id = ensure_drive_subfolder(drive, memory_folder_id, slug)
+    uploaded: list[str] = []
+
+    q = f"'{sub_id}' in parents and trashed = false"
+    existing = {
+        f["name"]: f["id"]
+        for f in drive.files().list(q=q, fields="files(id, name)", pageSize=50).execute().get("files", [])
+    }
+
+    for fname in SESSION_FILES:
+        fpath = session_dir / fname
+        if not fpath.exists():
+            continue
+        mime = "application/json" if fname.endswith(".json") else "text/markdown"
+        media = MediaFileUpload(str(fpath), mimetype=mime, resumable=False)
+        if fname in existing:
+            drive.files().update(fileId=existing[fname], media_body=media).execute()
+        else:
+            drive.files().create(
+                body={"name": fname, "parents": [sub_id]},
+                media_body=media,
+                fields="id",
+            ).execute()
+        uploaded.append(fname)
+
+    if not keep_local and session_dir.exists():
+        shutil.rmtree(session_dir, ignore_errors=True)
+
+    return uploaded
+
+
+def append_chapter_memory(session_dir: Path, chapter_num: str, summary: str) -> Path:
+    """Append a concise chapter summary to `memory.md` inside the session directory."""
+    mem_path = session_dir / "memory.md"
+    if not mem_path.exists():
+        mem_path.write_text("# Rolling Memory\n\n## สรุปเนื้อเรื่องรายตอน\n", encoding="utf-8")
+    existing = mem_path.read_text(encoding="utf-8").rstrip()
+    entry = f"\n\n### ตอนที่ {chapter_num}\n{summary.strip()}\n"
+    mem_path.write_text(existing + entry, encoding="utf-8")
+    return mem_path

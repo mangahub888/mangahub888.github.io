@@ -14,6 +14,12 @@ from .gdocs_client import (
     extract_doc_id,
     extract_folder_id,
 )
+from .session import (
+    DEFAULT_MEMORY_FOLDER_ID,
+    append_chapter_memory,
+    pull_session,
+    push_and_clean_session,
+)
 
 TEMP_OUTPUT_SUFFIX = "(ชั่วคราว ห้ามใช้ลงคำ).txt"
 
@@ -42,6 +48,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--chapter-num", default="", help="Chapter number (e.g. 158)")
     parser.add_argument("--mode", default="modern", help="Style mode: modern (Mode A) or wuxia (Mode B)")
     parser.add_argument("--model", default="", help="Gemini model ID (overrides GEMINI_MODEL env)")
+    parser.add_argument("--provider", default="api", choices=["api", "gemini-cli"], help="LLM backend: api or gemini-cli (default: api)")
+    parser.add_argument("--session-slug", default="", help="Ephemeral session title slug (pulls/pushes .md memory from Drive and cleans up)")
+    parser.add_argument("--memory-folder-id", default=DEFAULT_MEMORY_FOLDER_ID, help="Google Drive folder ID for per-title .md memory")
     parser.add_argument("--output-dir", default="./translated_output", help="Local output directory")
     parser.add_argument("--google-access-token", default="", help="OAuth Bearer token from GAS")
     parser.add_argument("--service-account", default="", help="Service Account JSON string or file path")
@@ -55,7 +64,7 @@ def main(argv: list[str] | None = None) -> int:
         google_access_token=args.google_access_token or None,
         service_account_json=args.service_account or None,
     )
-    engine = GeminiTranslatorEngine(model=args.model or None)
+    engine = GeminiTranslatorEngine(model=args.model or None, provider=args.provider)
 
     print(f"📖 Checking Tab 1 Glossary in Google Doc: {doc_id}")
     glossary = gws.read_glossary(doc_id)
@@ -108,40 +117,62 @@ def main(argv: list[str] | None = None) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     ctx = load_context(doc_id)
 
-    for chapter_num, source_text in jobs:
-        print(f"🚀 Translating Chapter {chapter_num} using model '{engine.model}' (mode={args.mode})...")
-        translated = engine.translate_chapter(
-            source_text=source_text,
-            chapter_num=chapter_num,
-            glossary=glossary,
-            reference_tabs=ref_tabs,
-            rolling_context=ctx,
-            mode=args.mode,
+    session_dir: Path | None = None
+    if args.session_slug:
+        session_dir = pull_session(
+            gws.drive,
+            slug=args.session_slug,
+            memory_folder_id=extract_folder_id(args.memory_folder_id),
         )
+        print(f"Pulled ephemeral session from Drive: {session_dir}")
 
-        out_name = build_output_filename(chapter_num)
-        out_path = out_dir / out_name
-        out_path.write_text(translated + "\n", encoding="utf-8")
-        print(f"💾 Saved local output: {out_path}")
+    try:
+        for chapter_num, source_text in jobs:
+            print(f"🚀 Translating Chapter {chapter_num} using model '{engine.model}' (mode={args.mode})...")
+            translated = engine.translate_chapter(
+                source_text=source_text,
+                chapter_num=chapter_num,
+                glossary=glossary,
+                reference_tabs=ref_tabs,
+                rolling_context=ctx,
+                mode=args.mode,
+            )
 
-        if folder_id and not args.no_upload:
-            file_id = gws.upload_txt_to_folder(folder_id, out_name, translated + "\n")
-            print(f"☁️ Uploaded to source Drive folder: {out_name} (id={file_id})")
+            out_name = build_output_filename(chapter_num)
+            out_path = out_dir / out_name
+            out_path.write_text(translated + "\n", encoding="utf-8")
+            print(f"💾 Saved local output: {out_path}")
 
-        # Auto-append Part 2 new terms to Tab 1 Glossary as รอยืนยัน
-        new_terms = parse_part2_new_terms(translated, chapter_num)
-        if new_terms:
-            added = gws.append_glossary_rows(doc_id, new_terms)
-            print(f"📝 Appended {added} new pending term(s) to Tab 1 Glossary")
-            # Refresh glossary in memory for batch mode
-            glossary = gws.read_glossary(doc_id)
+            if folder_id and not args.no_upload:
+                file_id = gws.upload_txt_to_folder(folder_id, out_name, translated + "\n")
+                print(f"☁️ Uploaded to source Drive folder: {out_name} (id={file_id})")
 
-        # Update Rolling Context
-        ctx.summary = engine.update_rolling_summary(ctx.summary, chapter_num, translated)
-        ctx.recent_tail = extract_recent_tail(translated, max_bubbles=15)
-        ctx.last_chapter = chapter_num
-        state_path = save_context(ctx)
-        print(f"🧠 Updated Rolling Context: {state_path}")
+            # Auto-append Part 2 new terms to Tab 1 Glossary as รอยืนยัน
+            new_terms = parse_part2_new_terms(translated, chapter_num)
+            if new_terms:
+                added = gws.append_glossary_rows(doc_id, new_terms)
+                print(f"📝 Appended {added} new pending term(s) to Tab 1 Glossary")
+                # Refresh glossary in memory for batch mode
+                glossary = gws.read_glossary(doc_id)
+
+            # Update Rolling Context
+            ctx.summary = engine.update_rolling_summary(ctx.summary, chapter_num, translated)
+            ctx.recent_tail = extract_recent_tail(translated, max_bubbles=15)
+            ctx.last_chapter = chapter_num
+            state_path = save_context(ctx)
+            print(f"🧠 Updated Rolling Context: {state_path}")
+            if session_dir is not None:
+                append_chapter_memory(session_dir, chapter_num, ctx.summary)
+
+    finally:
+        if session_dir is not None and args.session_slug:
+            uploaded = push_and_clean_session(
+                gws.drive,
+                slug=args.session_slug,
+                session_dir=session_dir,
+                memory_folder_id=extract_folder_id(args.memory_folder_id),
+            )
+            print(f"Pushed {uploaded} to Memory Drive folder and cleaned {session_dir}")
 
     return 0
 
