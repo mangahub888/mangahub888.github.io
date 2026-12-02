@@ -11,7 +11,7 @@
 ## Task Slices & Micro-Commit Checklist
 
 - [x] Slice 1: Clean static title folder from git, add `workspace/_session/` to `.gitignore`, and update `workspace/rules/workflow-rule.md` with the ephemeral session flow & Memory Drive Folder ID `1OW4EZVzOjWXzXCIP_muL1rgxbqel_iRJ` (Verify -> `/scrutinize` -> `ship` -> commit)
-- [ ] Slice 2: Add `provider="gemini-cli"` backend to `tools/translator/engine.py` invoking `gemini -p` via subprocess with clean error handling and unit test (Verify -> `/scrutinize` -> `ship` -> commit)
+- [x] Slice 2: Add `provider="gemini-cli"` backend to `tools/translator/engine.py` invoking `gemini -p` via subprocess with clean error handling and unit test (Verify -> `/scrutinize` -> `ship` -> commit)
 - [ ] Slice 3: Add ephemeral session helper (`tools/translator/session.py`) and wire `--provider gemini-cli` + `--memory-folder-id` (default `1OW4EZVzOjWXzXCIP_muL1rgxbqel_iRJ`) in `tools/translator/cli.py` to pull -> translate -> push & clean `workspace/_session/` (Verify -> `/scrutinize` -> `ship` -> commit)
 
 ## Acceptance Criteria

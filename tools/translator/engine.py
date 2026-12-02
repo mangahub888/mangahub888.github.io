@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
+import subprocess
 from typing import Any
 
 from .context_store import RollingContext
@@ -18,16 +20,73 @@ DEFAULT_MODEL = "gemini-2.5-pro"
 
 
 class GeminiTranslatorEngine:
-    """Wrapper around the google-genai SDK for consistent manga/novel translation."""
+    """Wrapper around google-genai SDK or Gemini CLI for consistent manga/novel translation."""
 
-    def __init__(self, api_key: str | None = None, model: str | None = None) -> None:
+    def __init__(
+        self,
+        api_key: str | None = None,
+        model: str | None = None,
+        provider: str | None = None,
+    ) -> None:
+        self.provider = (
+            provider or os.environ.get("GEMINI_PROVIDER") or "api"
+        ).strip().lower()
+        self.model = model or os.environ.get("GEMINI_MODEL") or DEFAULT_MODEL
+        self.client: Any = None
+
+        if self.provider == "gemini-cli":
+            return
+        if self.provider != "api":
+            raise ValueError(
+                f"Unsupported provider '{self.provider}'. Expected 'api' or 'gemini-cli'."
+            )
+
         from google import genai
 
         resolved_key = api_key or os.environ.get("GEMINI_API_KEY")
         if not resolved_key:
             raise RuntimeError("GEMINI_API_KEY is not set.")
         self.client = genai.Client(api_key=resolved_key)
-        self.model = model or os.environ.get("GEMINI_MODEL") or DEFAULT_MODEL
+
+    def _generate_via_cli(
+        self,
+        contents: str,
+        system_instruction: str,
+        response_mime_type: str | None = None,
+    ) -> str:
+        gemini_bin = shutil.which("gemini")
+        if not gemini_bin:
+            raise RuntimeError(
+                "Gemini CLI ('gemini') not found in PATH. "
+                "Install it via: npm install -g @google/gemini-cli"
+            )
+
+        json_hint = (
+            "\n\n[OUTPUT FORMAT REQUIREMENT]: Return valid JSON only, with no markdown fences or extra text."
+            if response_mime_type == "application/json"
+            else ""
+        )
+        full_prompt = (
+            f"=== SYSTEM INSTRUCTIONS ===\n{system_instruction}{json_hint}\n\n"
+            f"=== USER INPUT ===\n{contents}\n"
+        )
+
+        cmd = [gemini_bin, "-p", ""]
+        if self.model:
+            cmd.extend(["-m", self.model])
+
+        proc = subprocess.run(
+            cmd,
+            input=full_prompt,
+            text=True,
+            capture_output=True,
+            encoding="utf-8",
+            timeout=300,
+        )
+        if proc.returncode != 0:
+            err = (proc.stderr or proc.stdout or "").strip()
+            raise RuntimeError(f"Gemini CLI failed (exit {proc.returncode}): {err}")
+        return (proc.stdout or "").strip()
 
     def _generate(
         self,
@@ -36,6 +95,13 @@ class GeminiTranslatorEngine:
         response_mime_type: str | None = None,
         temperature: float = 0.3,
     ) -> str:
+        if self.provider == "gemini-cli":
+            return self._generate_via_cli(
+                contents=contents,
+                system_instruction=system_instruction,
+                response_mime_type=response_mime_type,
+            )
+
         from google.genai import types
 
         cfg_kwargs: dict[str, Any] = {
