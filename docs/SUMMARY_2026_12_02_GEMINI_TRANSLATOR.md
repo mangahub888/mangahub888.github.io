@@ -162,3 +162,11 @@
 1. **Problem Encountered:** Without explicit character gender tracking, Thai translations can mix up `ผม`/`เธอ` and `ครับ`/`ค่ะ` across chapters.
 2. **Solution / How It Was Fixed:** Added `GeminiTranslatorEngine.update_characters_profile(...)` (`tools/translator/engine.py`) with a 5-column table (`ชื่อตัวละคร | เพศ (ชาย/หญิง/ไม่ระบุ) | สรรพนามแทนตัว | คำลงท้าย (ครับ/ค่ะ/ห้วน) | นิสัยการพูด & ความสัมพันธ์`) and wired automatic updates in `tools/translator/cli.py` (synced to Drive via `push_and_clean_session`).
 3. **Data / Evidence Used to Solve It:** Unit test verified `update_characters_profile` prompt schema and CLI integration.
+
+---
+
+## Update (2026-12-02 — Ticket 0016): Locked `Mode.md` (>=5 Ref Chapters) & Chained `gdrive_ocr.yml` -> Translate -> GAS Notify
+
+1. **Problem Encountered:** Style mode was re-detected every run, and `gdrive_ocr.yml` needed to chain into translation and report GAS completion only after translation finishes.
+2. **Solution / How It Was Fixed:** Added `Mode.md` to `SESSION_FILES` (`read_locked_mode`/`write_locked_mode`) in `tools/translator/session.py` + `cli.py`, and re-chained `.github/workflows/gdrive_ocr.yml` (`--defer-gas-notify` -> `tools.translator.cli --mode auto --session-slug ...` with `::add-mask::` -> `Notify GAS Completion After Translate`).
+3. **Data / Evidence Used to Solve It:** Unit tests passed for `Mode.md` read/write; `yaml.safe_load` validated `.github/workflows/gdrive_ocr.yml`.
