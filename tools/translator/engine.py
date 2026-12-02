@@ -1,0 +1,219 @@
+"""Gemini API translation engine: Case ก extraction, Case ข translation, and rolling summary."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from typing import Any
+
+from .context_store import RollingContext
+from .gdocs_client import GlossaryData, GlossaryEntry
+from .rules import (
+    GLOSSARY_EXTRACTION_SYSTEM_INSTRUCTION,
+    build_translation_system_instruction,
+)
+
+DEFAULT_MODEL = "gemini-2.5-pro"
+
+
+class GeminiTranslatorEngine:
+    """Wrapper around the google-genai SDK for consistent manga/novel translation."""
+
+    def __init__(self, api_key: str | None = None, model: str | None = None) -> None:
+        from google import genai
+
+        resolved_key = api_key or os.environ.get("GEMINI_API_KEY")
+        if not resolved_key:
+            raise RuntimeError("GEMINI_API_KEY is not set.")
+        self.client = genai.Client(api_key=resolved_key)
+        self.model = model or os.environ.get("GEMINI_MODEL") or DEFAULT_MODEL
+
+    def _generate(
+        self,
+        contents: str,
+        system_instruction: str,
+        response_mime_type: str | None = None,
+        temperature: float = 0.3,
+    ) -> str:
+        from google.genai import types
+
+        cfg_kwargs: dict[str, Any] = {
+            "system_instruction": system_instruction,
+            "temperature": temperature,
+        }
+        if response_mime_type:
+            cfg_kwargs["response_mime_type"] = response_mime_type
+
+        resp = self.client.models.generate_content(
+            model=self.model,
+            contents=contents,
+            config=types.GenerateContentConfig(**cfg_kwargs),
+        )
+        return (resp.text or "").strip()
+
+    def extract_glossary_from_references(
+        self, reference_tabs: dict[str, str]
+    ) -> list[GlossaryEntry]:
+        """Case ก: Extract 5-column Glossary entries from reference chapter tabs."""
+        blocks = [
+            f"=== {title} ===\n{text}" for title, text in reference_tabs.items()
+        ]
+        prompt = (
+            "โปรดสกัดคำศัพท์ที่ต้องล็อกจากตอนอ้างอิงทั้งหมดด้านล่างนี้:\n\n"
+            + "\n\n".join(blocks)
+        )
+        raw = self._generate(
+            contents=prompt,
+            system_instruction=GLOSSARY_EXTRACTION_SYSTEM_INSTRUCTION,
+            response_mime_type="application/json",
+            temperature=0.1,
+        )
+        # Strip accidental markdown code fences if present
+        cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw.strip(), flags=re.IGNORECASE)
+        items = json.loads(cleaned)
+        entries: list[GlossaryEntry] = []
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            src = str(item.get("source", "")).strip()
+            thai = str(item.get("thai", "")).strip()
+            if not src and not thai:
+                continue
+            entries.append(
+                GlossaryEntry(
+                    source=src,
+                    thai=thai,
+                    category=str(item.get("category", "")).strip(),
+                    status=str(item.get("status", "รอยืนยัน")).strip() or "รอยืนยัน",
+                    note=str(item.get("note", "")).strip(),
+                )
+            )
+        return entries
+
+    def translate_chapter(
+        self,
+        source_text: str,
+        chapter_num: str,
+        glossary: GlossaryData,
+        reference_tabs: dict[str, str],
+        rolling_context: RollingContext,
+        mode: str | None = "modern",
+    ) -> str:
+        """Case ข: Translate a chapter with locked Glossary, Reference style, and Rolling Context."""
+        sections: list[str] = []
+
+        # 1. Locked Glossary
+        locked_lines = [
+            f"- {e.source} => {e.thai} ({e.category})"
+            for e in glossary.locked
+        ]
+        sections.append(
+            "=== Glossary (สถานะ: ล็อกแล้ว — บังคับใช้ตามนี้เท่านั้น) ===\n"
+            + ("\n".join(locked_lines) if locked_lines else "(ไม่มีรายการ)")
+        )
+
+        # 2. Pending Glossary (candidates only)
+        if glossary.pending:
+            pending_lines = [
+                f"- {e.source} => {e.thai} ({e.category}) [รอยืนยัน]"
+                for e in glossary.pending
+            ]
+            sections.append(
+                "=== Glossary (สถานะ: รอยืนยัน — ห้ามบังคับใช้ ให้แสดงเป็นตัวเลือกในส่วนที่ 2 หากพบในตอนนี้) ===\n"
+                + "\n".join(pending_lines)
+            )
+
+        # 3. Rolling Context
+        rc_block = rolling_context.format_for_prompt()
+        if rc_block:
+            sections.append(rc_block)
+
+        # 4. Reference Tabs (style/tone examples only)
+        if reference_tabs:
+            ref_blocks = [
+                f"--- ตัวอย่างสำนวน: {title} ---\n{text[:6000]}"
+                for title, text in reference_tabs.items()
+            ]
+            sections.append(
+                "=== ตอนอ้างอิง (ใช้เป็นแบบอย่างสำนวนและน้ำเสียงเท่านั้น ถ้าขัดกับ Glossary ให้ Glossary ชนะ) ===\n"
+                + "\n\n".join(ref_blocks)
+            )
+
+        # 5. Source chapter to translate
+        sections.append(
+            f"=== ต้นฉบับที่ต้องแปล (ตอนที่ {chapter_num}) ===\n{source_text.strip()}"
+        )
+
+        system_instruction = build_translation_system_instruction(mode)
+        return self._generate(
+            contents="\n\n".join(sections),
+            system_instruction=system_instruction,
+            temperature=0.35,
+        )
+
+    def update_rolling_summary(
+        self,
+        previous_summary: str,
+        chapter_num: str,
+        translated_output: str,
+    ) -> str:
+        """Produce a concise updated plot & character-relationship summary for the next chapter."""
+        part1 = re.split(r"(?m)^\s*(?:#+\s*)?ส่วนที่\s*2", translated_output, maxsplit=1)[0]
+        prompt = (
+            f"สรุปเนื้อเรื่องก่อนหน้า:\n{previous_summary or '(ยังไม่มี)'}\n\n"
+            f"เนื้อหาตอนที่ {chapter_num} ที่เพิ่งแปลเสร็จ:\n{part1[:12000]}\n\n"
+            "โปรดอัปเดตสรุปเนื้อเรื่องต่อเนื่องเป็นภาษาไทยสั้นๆ กระชับ (ไม่เกิน 250 คำ) "
+            "โดยเน้นเหตุการณ์สำคัญ ตัวละครที่ปรากฏ ความสัมพันธ์ และระดับความสนิท/สรรพนามที่ใช้เรียกกัน "
+            "เพื่อส่งต่อเป็นบริบทให้ตอนถัดไป"
+        )
+        return self._generate(
+            contents=prompt,
+            system_instruction="คุณคือผู้ช่วยสรุปบริบทนิยายและการ์ตูนสำหรับงานแปลต่อเนื่อง ตอบเฉพาะข้อความสรุปเท่านั้น",
+            temperature=0.2,
+        )
+
+
+def parse_part2_new_terms(translated_output: str, chapter_num: str) -> list[GlossaryEntry]:
+    """Parse Markdown table rows from Part 2 (คำศัพท์ใหม่/เสนอแก้) into pending GlossaryEntry items."""
+    m = re.search(
+        r"(?m)^\s*(?:#+\s*)?ส่วนที่\s*2[^\n]*\n(.*?)(?=^\s*(?:#+\s*)?ส่วนที่\s*3|\Z)",
+        translated_output,
+        flags=re.DOTALL,
+    )
+    if not m:
+        return []
+
+    block = m.group(1).strip()
+    if not block or block == "ไม่มี":
+        return []
+
+    entries: list[GlossaryEntry] = []
+    for line in block.splitlines():
+        line = line.strip()
+        if not line.startswith("|") or not line.endswith("|"):
+            continue
+        cols = [c.strip() for c in line.strip("|").split("|")]
+        if len(cols) < 3:
+            continue
+        # Skip header and separator rows
+        if cols[0] in ("จีน", "ต้นฉบับ", "Source") or set(cols[0].replace("-", "").strip()) == set():
+            continue
+        if all(set(c.replace("-", "").replace(":", "").strip()) == set() for c in cols):
+            continue
+        source = cols[0]
+        thai = cols[1]
+        category = cols[2] if len(cols) > 2 else ""
+        location = cols[3] if len(cols) > 3 else f"ตอน {chapter_num}"
+        if not source or source == "ไม่มี":
+            continue
+        entries.append(
+            GlossaryEntry(
+                source=source,
+                thai=thai,
+                category=category,
+                status="รอยืนยัน",
+                note=location or f"ตอน {chapter_num}",
+            )
+        )
+    return entries

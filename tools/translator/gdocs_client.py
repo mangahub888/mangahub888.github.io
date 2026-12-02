@@ -1,0 +1,455 @@
+"""Headless Google Docs & Drive client for GitHub Actions and local runs.
+
+Auth priority (matching tools/gdrive_ocr_job.py):
+1. GOOGLE_ACCESS_TOKEN (OAuth Bearer token from GAS / workflow_dispatch)
+2. GDRIVE_SERVICE_ACCOUNT_KEY (Service Account JSON string or file path)
+3. Local OAuth2 token.json / credentials.json (for local dev)
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import re
+from dataclasses import dataclass
+from typing import Any
+
+SCOPES = [
+    "https://www.googleapis.com/auth/drive",
+    "https://www.googleapis.com/auth/documents",
+]
+
+GLOSSARY_HEADERS = ["จีน", "ไทย", "ประเภท", "สถานะ", "หมายเหตุ"]
+
+
+@dataclass
+class GlossaryEntry:
+    source: str
+    thai: str
+    category: str
+    status: str
+    note: str
+
+
+@dataclass
+class GlossaryData:
+    tab_id: str
+    has_table: bool
+    table_start_index: int | None
+    table_end_index: int | None
+    row_count: int
+    entries: list[GlossaryEntry]
+
+    @property
+    def is_bootstrap_needed(self) -> bool:
+        """Case ก: Tab 1 has no table or only header/empty rows."""
+        return (not self.has_table) or len(self.entries) == 0
+
+    @property
+    def locked(self) -> list[GlossaryEntry]:
+        return [e for e in self.entries if "ล็อกแล้ว" in e.status]
+
+    @property
+    def pending(self) -> list[GlossaryEntry]:
+        return [e for e in self.entries if "รอยืนยัน" in e.status]
+
+    @property
+    def deprecated(self) -> list[GlossaryEntry]:
+        return [e for e in self.entries if "เลิกใช้" in e.status]
+
+
+def extract_doc_id(doc_url_or_id: str) -> str:
+    """Extract Google Docs document ID from a URL or raw ID."""
+    val = doc_url_or_id.strip()
+    m = re.search(r"/document/d/([a-zA-Z0-9_-]+)", val)
+    if m:
+        return m.group(1)
+    return val
+
+
+def extract_folder_id(folder_url_or_id: str) -> str:
+    """Extract Google Drive folder ID from a URL or raw ID."""
+    val = folder_url_or_id.strip()
+    m = re.search(r"/folders/([a-zA-Z0-9_-]+)", val)
+    if m:
+        return m.group(1)
+    m = re.search(r"[?&]id=([a-zA-Z0-9_-]+)", val)
+    if m:
+        return m.group(1)
+    return val
+
+
+def get_google_credentials(
+    google_access_token: str | None = None,
+    service_account_json: str | None = None,
+    token_path: str = "token.json",
+    credentials_path: str = "credentials.json",
+) -> Any:
+    """Obtain Google credentials using the 3-tier fallback."""
+    # 1. OAuth Access Token (from GAS / GitHub Actions input)
+    token = google_access_token or os.environ.get("GOOGLE_ACCESS_TOKEN")
+    if token and token.strip():
+        from google.oauth2.credentials import Credentials
+
+        print("🔑 Authenticated Google APIs via OAuth Access Token")
+        return Credentials(token.strip())
+
+    # 2. Service Account JSON (GitHub Actions secret or file)
+    sa = service_account_json or os.environ.get("GDRIVE_SERVICE_ACCOUNT_KEY")
+    if sa and sa.strip():
+        from google.oauth2 import service_account
+
+        if os.path.exists(sa):
+            creds = service_account.Credentials.from_service_account_file(sa, scopes=SCOPES)
+        else:
+            info = json.loads(sa)
+            creds = service_account.Credentials.from_service_account_info(info, scopes=SCOPES)
+        print("🔑 Authenticated Google APIs via Service Account")
+        return creds
+
+    # 3. Local OAuth2 (interactive fallback for local dev)
+    from google.auth.transport.requests import Request
+    from google.oauth2.credentials import Credentials
+    from google_auth_oauthlib.flow import InstalledAppFlow
+
+    creds = None
+    if os.path.exists(token_path):
+        creds = Credentials.from_authorized_user_file(token_path, SCOPES)
+    if not creds or not creds.valid:
+        if creds and creds.expired and creds.refresh_token:
+            creds.refresh(Request())
+        elif os.path.exists(credentials_path):
+            flow = InstalledAppFlow.from_client_secrets_file(credentials_path, SCOPES)
+            creds = flow.run_local_server(port=0)
+        else:
+            raise RuntimeError(
+                "No Google credentials found. Provide GOOGLE_ACCESS_TOKEN, "
+                "GDRIVE_SERVICE_ACCOUNT_KEY, or local credentials.json."
+            )
+        with open(token_path, "w", encoding="utf-8") as f:
+            f.write(creds.to_json())
+    print("🔑 Authenticated Google APIs via local OAuth2")
+    return creds
+
+
+def _extract_text_from_elements(elements: list[dict[str, Any]]) -> str:
+    """Flatten Google Docs structural elements into plain text."""
+    parts: list[str] = []
+    for elem in elements:
+        if "paragraph" in elem:
+            for pe in elem["paragraph"].get("elements", []):
+                tr = pe.get("textRun")
+                if tr and "content" in tr:
+                    parts.append(tr["content"])
+        elif "table" in elem:
+            for row in elem["table"].get("tableRows", []):
+                cells = [
+                    _extract_text_from_elements(cell.get("content", [])).strip()
+                    for cell in row.get("tableCells", [])
+                ]
+                parts.append(" | ".join(cells) + "\n")
+    return "".join(parts)
+
+
+class GoogleWorkspaceClient:
+    """Wrapper for Google Docs (tabs + Tab 1 Glossary) and Google Drive (.txt I/O)."""
+
+    def __init__(
+        self,
+        google_access_token: str | None = None,
+        service_account_json: str | None = None,
+    ) -> None:
+        from googleapiclient.discovery import build
+
+        creds = get_google_credentials(
+            google_access_token=google_access_token,
+            service_account_json=service_account_json,
+        )
+        self.docs = build("docs", "v1", credentials=creds)
+        self.drive = build("drive", "v3", credentials=creds)
+
+    def fetch_document_tabs(self, doc_id: str) -> list[dict[str, Any]]:
+        """Fetch all tabs of a Google Doc."""
+        doc = (
+            self.docs.documents()
+            .get(documentId=doc_id, includeTabsContent=True)
+            .execute()
+        )
+        tabs = doc.get("tabs", [])
+        if not tabs and "body" in doc:
+            # Legacy single-body fallback
+            return [{"tabProperties": {"tabId": "", "title": "Tab 1"}, "documentTab": {"body": doc["body"]}}]
+        return tabs
+
+    def read_glossary(self, doc_id: str) -> GlossaryData:
+        """Read Tab 1 and parse the 5-column Glossary table."""
+        tabs = self.fetch_document_tabs(doc_id)
+        if not tabs:
+            raise RuntimeError(f"Document {doc_id} has no readable tabs.")
+
+        first_tab = tabs[0]
+        tab_id = first_tab.get("tabProperties", {}).get("tabId", "")
+        content = first_tab.get("documentTab", {}).get("body", {}).get("content", [])
+
+        for elem in content:
+            if "table" not in elem:
+                continue
+            table = elem["table"]
+            rows = table.get("tableRows", [])
+            entries: list[GlossaryEntry] = []
+            for idx, row in enumerate(rows):
+                cells = [
+                    _extract_text_from_elements(c.get("content", [])).strip()
+                    for c in row.get("tableCells", [])
+                ]
+                while len(cells) < 5:
+                    cells.append("")
+                # Skip header row or empty rows
+                if idx == 0 and (cells[0] in ("จีน", "ต้นฉบับ", "Source") or cells[1] == "ไทย"):
+                    continue
+                if not cells[0] and not cells[1]:
+                    continue
+                entries.append(
+                    GlossaryEntry(
+                        source=cells[0],
+                        thai=cells[1],
+                        category=cells[2],
+                        status=cells[3],
+                        note=cells[4],
+                    )
+                )
+            return GlossaryData(
+                tab_id=tab_id,
+                has_table=True,
+                table_start_index=elem.get("startIndex"),
+                table_end_index=elem.get("endIndex"),
+                row_count=len(rows),
+                entries=entries,
+            )
+
+        return GlossaryData(
+            tab_id=tab_id,
+            has_table=False,
+            table_start_index=None,
+            table_end_index=None,
+            row_count=0,
+            entries=[],
+        )
+
+    def read_reference_tabs(self, doc_id: str, ref_tabs_filter: str | None = None) -> dict[str, str]:
+        """Read reference chapter tabs (all tabs except Tab 1, optionally filtered by title)."""
+        tabs = self.fetch_document_tabs(doc_id)
+        if len(tabs) <= 1:
+            return {}
+
+        wanted: list[str] = []
+        if ref_tabs_filter and ref_tabs_filter.strip():
+            wanted = [t.strip().lower() for t in ref_tabs_filter.split(",") if t.strip()]
+
+        result: dict[str, str] = {}
+        for tab in tabs[1:]:
+            title = tab.get("tabProperties", {}).get("title", "Untitled")
+            if wanted and not any(w in title.lower() for w in wanted):
+                continue
+            body_content = tab.get("documentTab", {}).get("body", {}).get("content", [])
+            text = _extract_text_from_elements(body_content).strip()
+            if text:
+                result[title] = text
+        return result
+
+    def write_glossary_table(self, doc_id: str, entries: list[GlossaryEntry]) -> None:
+        """Case ก: Insert a fresh 5-column Glossary table into Tab 1 ONLY."""
+        glossary = self.read_glossary(doc_id)
+        tab_id = glossary.tab_id
+        num_rows = len(entries) + 1  # header + entries
+
+        # Step 1: Insert table at start of Tab 1 (index 1)
+        loc: dict[str, Any] = {"index": 1}
+        if tab_id:
+            loc["tabId"] = tab_id
+
+        self.docs.documents().batchUpdate(
+            documentId=doc_id,
+            body={
+                "requests": [
+                    {
+                        "insertTable": {
+                            "rows": num_rows,
+                            "columns": 5,
+                            "location": loc,
+                        }
+                    }
+                ]
+            },
+        ).execute()
+
+        # Step 2: Re-fetch Tab 1 to get exact cell start indices, then fill in reverse order
+        tabs = self.fetch_document_tabs(doc_id)
+        content = tabs[0].get("documentTab", {}).get("body", {}).get("content", [])
+        target_table = next((e["table"] for e in content if "table" in e), None)
+        if not target_table:
+            raise RuntimeError("Failed to locate newly inserted Glossary table in Tab 1.")
+
+        all_rows = [GLOSSARY_HEADERS] + [
+            [e.source, e.thai, e.category, e.status, e.note] for e in entries
+        ]
+        requests: list[dict[str, Any]] = []
+        table_rows = target_table.get("tableRows", [])
+        for r_idx, row_values in enumerate(all_rows):
+            if r_idx >= len(table_rows):
+                break
+            cells = table_rows[r_idx].get("tableCells", [])
+            for c_idx, val in enumerate(row_values[:5]):
+                if not val or c_idx >= len(cells):
+                    continue
+                cell_content = cells[c_idx].get("content", [])
+                if not cell_content:
+                    continue
+                insert_idx = cell_content[0].get("startIndex", 0)
+                cell_loc: dict[str, Any] = {"index": insert_idx}
+                if tab_id:
+                    cell_loc["tabId"] = tab_id
+                requests.append({"insertText": {"location": cell_loc, "text": val}})
+
+        # Apply in reverse index order so earlier offsets don't shift
+        requests.sort(key=lambda r: r["insertText"]["location"]["index"], reverse=True)
+        if requests:
+            self.docs.documents().batchUpdate(
+                documentId=doc_id, body={"requests": requests}
+            ).execute()
+
+    def append_glossary_rows(self, doc_id: str, new_entries: list[GlossaryEntry]) -> int:
+        """Case ข: Append deduplicated pending rows to the existing Glossary table in Tab 1."""
+        if not new_entries:
+            return 0
+        glossary = self.read_glossary(doc_id)
+        if not glossary.has_table or glossary.table_start_index is None:
+            return 0
+
+        existing_sources = {e.source.strip().lower() for e in glossary.entries}
+        to_add = [
+            e for e in new_entries
+            if e.source.strip() and e.source.strip().lower() not in existing_sources
+        ]
+        if not to_add:
+            return 0
+
+        tab_id = glossary.tab_id
+        # Step 1: Insert N empty rows at the end of the table
+        insert_row_reqs: list[dict[str, Any]] = []
+        last_row_idx = glossary.row_count - 1
+        for i in range(len(to_add)):
+            table_loc: dict[str, Any] = {"index": glossary.table_start_index}
+            if tab_id:
+                table_loc["tabId"] = tab_id
+            insert_row_reqs.append(
+                {
+                    "insertTableRow": {
+                        "tableCellLocation": {
+                            "tableStartLocation": table_loc,
+                            "rowIndex": last_row_idx + i,
+                            "columnIndex": 0,
+                        },
+                        "insertBelow": True,
+                    }
+                }
+            )
+        self.docs.documents().batchUpdate(
+            documentId=doc_id, body={"requests": insert_row_reqs}
+        ).execute()
+
+        # Step 2: Re-fetch to get cell indices for the newly added rows
+        tabs = self.fetch_document_tabs(doc_id)
+        content = tabs[0].get("documentTab", {}).get("body", {}).get("content", [])
+        target_table = next((e["table"] for e in content if "table" in e), None)
+        if not target_table:
+            return 0
+
+        table_rows = target_table.get("tableRows", [])
+        start_new_row = len(table_rows) - len(to_add)
+        text_reqs: list[dict[str, Any]] = []
+        for offset, entry in enumerate(to_add):
+            row = table_rows[start_new_row + offset]
+            cells = row.get("tableCells", [])
+            vals = [entry.source, entry.thai, entry.category, "รอยืนยัน", entry.note]
+            for c_idx, val in enumerate(vals):
+                if not val or c_idx >= len(cells):
+                    continue
+                cell_content = cells[c_idx].get("content", [])
+                if not cell_content:
+                    continue
+                cell_loc: dict[str, Any] = {"index": cell_content[0].get("startIndex", 0)}
+                if tab_id:
+                    cell_loc["tabId"] = tab_id
+                text_reqs.append({"insertText": {"location": cell_loc, "text": val}})
+
+        text_reqs.sort(key=lambda r: r["insertText"]["location"]["index"], reverse=True)
+        if text_reqs:
+            self.docs.documents().batchUpdate(
+                documentId=doc_id, body={"requests": text_reqs}
+            ).execute()
+        return len(to_add)
+
+    def download_source_txt_from_folder(
+        self, folder_id: str, chapter_num: str | None = None
+    ) -> tuple[str, str]:
+        """Find and download the OCR source .txt file from a Google Drive folder."""
+        from googleapiclient.http import MediaIoBaseDownload
+
+        query = f"'{folder_id}' in parents and trashed = false and name contains '.txt'"
+        res = (
+            self.drive.files()
+            .list(q=query, fields="files(id, name, modifiedTime)", orderBy="modifiedTime desc")
+            .execute()
+        )
+        files = [
+            f for f in res.get("files", [])
+            if "(ชั่วคราว ห้ามใช้ลงคำ)" not in f["name"]
+        ]
+        if not files:
+            raise FileNotFoundError(f"No source .txt file found in Drive folder {folder_id}")
+
+        chosen = files[0]
+        if chapter_num:
+            for f in files:
+                if str(chapter_num) in f["name"]:
+                    chosen = f
+                    break
+
+        request = self.drive.files().get_media(fileId=chosen["id"])
+        buf = io.BytesIO()
+        downloader = MediaIoBaseDownload(buf, request)
+        done = False
+        while not done:
+            _, done = downloader.next_chunk()
+        return chosen["name"], buf.getvalue().decode("utf-8", errors="replace")
+
+    def upload_txt_to_folder(self, folder_id: str, filename: str, content: str) -> str:
+        """Upload (or overwrite if exists) a UTF-8 .txt file into a Google Drive folder."""
+        from googleapiclient.http import MediaIoBaseUpload
+
+        escaped_name = filename.replace("'", "\\'")
+        query = f"'{folder_id}' in parents and trashed = false and name = '{escaped_name}'"
+        existing = self.drive.files().list(q=query, fields="files(id, name)").execute().get("files", [])
+
+        media = MediaIoBaseUpload(
+            io.BytesIO(content.encode("utf-8")),
+            mimetype="text/plain; charset=utf-8",
+            resumable=False,
+        )
+        if existing:
+            file_id = existing[0]["id"]
+            self.drive.files().update(fileId=file_id, media_body=media).execute()
+            return file_id
+
+        created = (
+            self.drive.files()
+            .create(
+                body={"name": filename, "parents": [folder_id]},
+                media_body=media,
+                fields="id",
+            )
+            .execute()
+        )
+        return created["id"]

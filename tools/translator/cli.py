@@ -1,0 +1,150 @@
+"""CLI entrypoint for Gemini API Auto-Translation (GitHub Actions & Local)."""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+from .context_store import extract_recent_tail, load_context, save_context
+from .engine import GeminiTranslatorEngine, parse_part2_new_terms
+from .gdocs_client import (
+    GoogleWorkspaceClient,
+    extract_doc_id,
+    extract_folder_id,
+)
+
+TEMP_OUTPUT_SUFFIX = "(ชั่วคราว ห้ามใช้ลงคำ).txt"
+
+
+def natural_sort_key(path: Path) -> list[int | str]:
+    return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", path.name)]
+
+
+def infer_chapter_num(filename: str, fallback: str = "") -> str:
+    if fallback and fallback.strip():
+        return fallback.strip()
+    m = re.search(r"(\d+(?:\.\d+)?)", filename)
+    return m.group(1) if m else Path(filename).stem
+
+
+def build_output_filename(chapter_num: str) -> str:
+    return f"{chapter_num}{TEMP_OUTPUT_SUFFIX}"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Gemini API Manga/Novel Auto-Translator")
+    parser.add_argument("--doc-url", required=True, help="Google Docs Reference URL or ID (Tab 1 = Glossary)")
+    parser.add_argument("--ref-tabs", default="", help="Comma-separated reference tab names (optional)")
+    parser.add_argument("--folder-id", default="", help="Google Drive source folder ID or URL")
+    parser.add_argument("--input", default="", help="Local .txt file or directory of .txt files")
+    parser.add_argument("--chapter-num", default="", help="Chapter number (e.g. 158)")
+    parser.add_argument("--mode", default="modern", help="Style mode: modern (Mode A) or wuxia (Mode B)")
+    parser.add_argument("--model", default="", help="Gemini model ID (overrides GEMINI_MODEL env)")
+    parser.add_argument("--output-dir", default="./translated_output", help="Local output directory")
+    parser.add_argument("--google-access-token", default="", help="OAuth Bearer token from GAS")
+    parser.add_argument("--service-account", default="", help="Service Account JSON string or file path")
+    parser.add_argument("--no-upload", action="store_true", help="Skip uploading translated .txt to Drive")
+    args = parser.parse_args(argv)
+
+    doc_id = extract_doc_id(args.doc_url)
+    folder_id = extract_folder_id(args.folder_id) if args.folder_id else ""
+
+    gws = GoogleWorkspaceClient(
+        google_access_token=args.google_access_token or None,
+        service_account_json=args.service_account or None,
+    )
+    engine = GeminiTranslatorEngine(model=args.model or None)
+
+    print(f"📖 Checking Tab 1 Glossary in Google Doc: {doc_id}")
+    glossary = gws.read_glossary(doc_id)
+    ref_tabs = gws.read_reference_tabs(doc_id, args.ref_tabs)
+
+    # Case ก: Tab 1 has no Glossary table or is empty/header-only -> bootstrap & stop
+    if glossary.is_bootstrap_needed:
+        if not ref_tabs:
+            print(
+                "❌ แท็บแรกยังไม่มี Glossary และไม่สามารถอ่านตอนอ้างอิงจากแท็บอื่นได้ "
+                "(โปรดตรวจสอบชื่อแท็บใน --ref-tabs หรือสิทธิ์การเข้าถึงเอกสาร)",
+                file=sys.stderr,
+            )
+            return 2
+        print(f"🔍 Case ก: Extracting Glossary from {len(ref_tabs)} reference tab(s): {', '.join(ref_tabs.keys())}")
+        extracted = engine.extract_glossary_from_references(ref_tabs)
+        gws.write_glossary_table(doc_id, extracted)
+        print(
+            f"✅ ดึงคำศัพท์มา {len(extracted)} คำ จากตอน {', '.join(ref_tabs.keys())} "
+            "ลงแท็บแรกเรียบร้อยแล้ว ให้กดยืนยันการแก้ไข ตรวจรายการสถานะรอยืนยัน แล้วรันอีกครั้งได้เลย"
+        )
+        return 0
+
+    # Case ข: Translate
+    print(
+        f"✅ Case ข: Loaded Glossary ({len(glossary.locked)} locked, "
+        f"{len(glossary.pending)} pending, {len(glossary.deprecated)} deprecated)"
+    )
+
+    jobs: list[tuple[str, str]] = []  # (chapter_num, source_text)
+    if args.input:
+        inp = Path(args.input)
+        if inp.is_dir():
+            for p in sorted(inp.glob("*.txt"), key=natural_sort_key):
+                if TEMP_OUTPUT_SUFFIX in p.name:
+                    continue
+                jobs.append((infer_chapter_num(p.name), p.read_text(encoding="utf-8")))
+        else:
+            jobs.append((infer_chapter_num(inp.name, args.chapter_num), inp.read_text(encoding="utf-8")))
+    elif folder_id:
+        src_name, src_text = gws.download_source_txt_from_folder(folder_id, args.chapter_num or None)
+        ch = infer_chapter_num(src_name, args.chapter_num)
+        print(f"📥 Downloaded source OCR text from Drive: {src_name} (Chapter {ch})")
+        jobs.append((ch, src_text))
+    else:
+        print("❌ Must provide either --folder-id or --input.", file=sys.stderr)
+        return 1
+
+    out_dir = Path(args.output_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    ctx = load_context(doc_id)
+
+    for chapter_num, source_text in jobs:
+        print(f"🚀 Translating Chapter {chapter_num} using model '{engine.model}' (mode={args.mode})...")
+        translated = engine.translate_chapter(
+            source_text=source_text,
+            chapter_num=chapter_num,
+            glossary=glossary,
+            reference_tabs=ref_tabs,
+            rolling_context=ctx,
+            mode=args.mode,
+        )
+
+        out_name = build_output_filename(chapter_num)
+        out_path = out_dir / out_name
+        out_path.write_text(translated + "\n", encoding="utf-8")
+        print(f"💾 Saved local output: {out_path}")
+
+        if folder_id and not args.no_upload:
+            file_id = gws.upload_txt_to_folder(folder_id, out_name, translated + "\n")
+            print(f"☁️ Uploaded to source Drive folder: {out_name} (id={file_id})")
+
+        # Auto-append Part 2 new terms to Tab 1 Glossary as รอยืนยัน
+        new_terms = parse_part2_new_terms(translated, chapter_num)
+        if new_terms:
+            added = gws.append_glossary_rows(doc_id, new_terms)
+            print(f"📝 Appended {added} new pending term(s) to Tab 1 Glossary")
+            # Refresh glossary in memory for batch mode
+            glossary = gws.read_glossary(doc_id)
+
+        # Update Rolling Context
+        ctx.summary = engine.update_rolling_summary(ctx.summary, chapter_num, translated)
+        ctx.recent_tail = extract_recent_tail(translated, max_bubbles=15)
+        ctx.last_chapter = chapter_num
+        state_path = save_context(ctx)
+        print(f"🧠 Updated Rolling Context: {state_path}")
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
