@@ -14,7 +14,10 @@ from .gdocs_client import (
     extract_doc_id,
     extract_folder_id,
 )
+from .rules import detect_style_mode
 from .session import (
+    read_locked_mode,
+    write_locked_mode,
     DEFAULT_MEMORY_FOLDER_ID,
     append_chapter_memory,
     pull_session,
@@ -126,6 +129,28 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(f"Pulled ephemeral session from Drive: {session_dir}")
 
+    effective_mode = args.mode
+    if effective_mode == "auto" and session_dir is not None:
+        locked_mode = read_locked_mode(session_dir)
+        if locked_mode:
+            effective_mode = locked_mode
+            print(f"Loaded locked style mode from Mode.md: '{effective_mode}'")
+        else:
+            detected, stats = detect_style_mode(
+                reference_tabs=ref_tabs,
+                glossary_terms=[e.thai for e in glossary.locked],
+                max_chapters=10,
+            )
+            effective_mode = detected
+            print(
+                f"Auto-detected style mode: '{effective_mode}' "
+                f"(scanned {stats['chapters_scanned']} ref chapter(s); "
+                f"wuxia={stats['wuxia']}, modern={stats['modern']})"
+            )
+            if stats["chapters_scanned"] >= 5:
+                write_locked_mode(session_dir, effective_mode, stats["chapters_scanned"])
+                print(f"Saved locked Mode.md ({effective_mode}) for future runs")
+
     try:
         for chapter_num, source_text in jobs:
             print(f"🚀 Translating Chapter {chapter_num} using model '{engine.model}' (mode={args.mode})...")
@@ -135,7 +160,7 @@ def main(argv: list[str] | None = None) -> int:
                 glossary=glossary,
                 reference_tabs=ref_tabs,
                 rolling_context=ctx,
-                mode=args.mode,
+                mode=effective_mode,
             characters_profile=(
                 (session_dir / "characters.md").read_text(encoding="utf-8")
                 if session_dir is not None and (session_dir / "characters.md").exists()

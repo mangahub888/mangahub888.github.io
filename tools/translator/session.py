@@ -9,7 +9,7 @@ from typing import Any
 
 DEFAULT_MEMORY_FOLDER_ID = "1OW4EZVzOjWXzXCIP_muL1rgxbqel_iRJ"
 SESSION_ROOT = Path("workspace/_session")
-SESSION_FILES = ("meta.json", "glossary.md", "characters.md", "memory.md")
+SESSION_FILES = ("meta.json", "Mode.md", "glossary.md", "characters.md", "memory.md")
 
 
 def ensure_drive_subfolder(drive: Any, parent_id: str, folder_name: str) -> str:
@@ -111,3 +111,30 @@ def append_chapter_memory(session_dir: Path, chapter_num: str, summary: str) -> 
     entry = f"\n\n### ตอนที่ {chapter_num}\n{summary.strip()}\n"
     mem_path.write_text(existing + entry, encoding="utf-8")
     return mem_path
+
+
+def read_locked_mode(session_dir: Path) -> str | None:
+    """Read locked style mode ('modern' or 'wuxia') from `Mode.md` if present."""
+    mode_path = session_dir / "Mode.md"
+    if not mode_path.exists():
+        return None
+    text = mode_path.read_text(encoding="utf-8").lower()
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith("mode:"):
+            val = s.split(":", 1)[1].strip()
+            if val in ("modern", "wuxia"):
+                return val
+    return None
+
+
+def write_locked_mode(session_dir: Path, mode: str, chapters_scanned: int) -> Path:
+    """Persist detected style mode into `Mode.md` so future runs skip auto-detection."""
+    mode_path = session_dir / "Mode.md"
+    content = (
+        "# Translation Style Mode (Locked)\n\n"
+        f"mode: {mode}\n"
+        f"chapters_scanned: {chapters_scanned}\n"
+    )
+    mode_path.write_text(content, encoding="utf-8")
+    return mode_path
