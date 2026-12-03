@@ -73,23 +73,21 @@ def main(argv: list[str] | None = None) -> int:
     glossary = gws.read_glossary(doc_id)
     ref_tabs = gws.read_reference_tabs(doc_id, args.ref_tabs)
 
-    # Case ก: Tab 1 has no Glossary table or is empty/header-only -> bootstrap & stop
+    # Case ก: Tab 1 has no Glossary table or is empty/header-only
     if glossary.is_bootstrap_needed:
         if not ref_tabs:
             print(
-                "❌ แท็บแรกยังไม่มี Glossary และไม่สามารถอ่านตอนอ้างอิงจากแท็บอื่นได้ "
-                "(โปรดตรวจสอบชื่อแท็บใน --ref-tabs หรือสิทธิ์การเข้าถึงเอกสาร)",
-                file=sys.stderr,
+                "ℹ️ แท็บแรกยังไม่มี Glossary และยังไม่มีตอนอ้างอิง (เรื่องใหม่) — เริ่มแปลด้วย Glossary ว่าง"
             )
-            return 2
-        print(f"🔍 Case ก: Extracting Glossary from {len(ref_tabs)} reference tab(s): {', '.join(ref_tabs.keys())}")
-        extracted = engine.extract_glossary_from_references(ref_tabs)
-        gws.write_glossary_table(doc_id, extracted)
-        print(
-            f"✅ ดึงคำศัพท์มา {len(extracted)} คำ จากตอน {', '.join(ref_tabs.keys())} "
-            "ลงแท็บแรกเรียบร้อยแล้ว ให้กดยืนยันการแก้ไข ตรวจรายการสถานะรอยืนยัน แล้วรันอีกครั้งได้เลย"
-        )
-        return 0
+        else:
+            print(f"🔍 Case ก: Extracting Glossary from {len(ref_tabs)} reference tab(s): {', '.join(ref_tabs.keys())}")
+            extracted = engine.extract_glossary_from_references(ref_tabs)
+            gws.write_glossary_table(doc_id, extracted)
+            print(
+                f"✅ ดึงคำศัพท์มา {len(extracted)} คำ จากตอน {', '.join(ref_tabs.keys())} "
+                "ลงแท็บแรกเรียบร้อยแล้ว ให้กดยืนยันการแก้ไข ตรวจรายการสถานะรอยืนยัน แล้วรันอีกครั้งได้เลย"
+            )
+            return 0
 
     # Case ข: Translate
     print(
@@ -180,8 +178,12 @@ def main(argv: list[str] | None = None) -> int:
             # Auto-append Part 2 new terms to Tab 1 Glossary as รอยืนยัน
             new_terms = parse_part2_new_terms(translated, chapter_num)
             if new_terms:
-                added = gws.append_glossary_rows(doc_id, new_terms)
-                print(f"📝 Appended {added} new pending term(s) to Tab 1 Glossary")
+                if not glossary.has_table:
+                    gws.write_glossary_table(doc_id, new_terms)
+                    print(f"📝 Created Tab 1 Glossary table with {len(new_terms)} new pending term(s)")
+                else:
+                    added = gws.append_glossary_rows(doc_id, new_terms)
+                    print(f"📝 Appended {added} new pending term(s) to Tab 1 Glossary")
                 # Refresh glossary in memory for batch mode
                 glossary = gws.read_glossary(doc_id)
 
