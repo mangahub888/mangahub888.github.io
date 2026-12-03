@@ -506,6 +506,9 @@ def get_pending_thunderscans_tasks():
         manga_id = str(t.get("mangaid"))
         
         m_obj = m_map.get(manga_id, {})
+        m_status = str(m_obj.get("status") or m_obj.get("Status") or "").strip().lower()
+        if m_status in ("drop", "dropped", "เลิกทำแล้ว"):
+            continue
         manga_last_chap = float(m_obj.get("lastchapter") or 0) if m_obj else 0.0
         rt_curr_chap = float(t.get("currentchapter") or 0) if t.get("currentchapter") else 0.0
         current_chap = rt_curr_chap if rt_curr_chap > 0 else manga_last_chap

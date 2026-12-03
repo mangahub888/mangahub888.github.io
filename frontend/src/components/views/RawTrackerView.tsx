@@ -25,6 +25,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select"
 import { callGasApi } from "@/api/gasClient"
 import {
   isUrgentManga,
+  isMangaDropped,
   parseChapterNumber,
   formatChapterDisplay,
   sanitizeTrackerStatus,
@@ -598,19 +599,21 @@ export function RawTrackerView({
     [mangaMap, mangaList]
   )
 
-  // กรองเฉพาะ Tracker ที่มังงะยังคงมีอยู่ในตารางมังงะ (ตัดเรื่องที่ถูกลบออกจาก Mangas ออกอัตโนมัติ)
+  // กรองเฉพาะ Tracker ที่มังงะยังคงมีอยู่ในตารางมังงะและไม่ได้ถูกตั้งสถานะเลิกทำแล้ว (Drop)
   const activeTrackers = React.useMemo(() => {
     if (!mangaList || mangaList.length === 0) return trackers
     return trackers.filter((t) => {
       const mId = t.mangaid != null ? String(t.mangaid).trim() : ""
       if (mId) {
-        return mangaMap.has(mId)
+        const m = mangaMap.get(mId)
+        return Boolean(m && !isMangaDropped(m))
       }
       if (t.manganame) {
         const nameLower = t.manganame.trim().toLowerCase()
-        return mangaList.some(
-          (m) => m.manganame && m.manganame.trim().toLowerCase() === nameLower
+        const m = mangaList.find(
+          (x) => x.manganame && x.manganame.trim().toLowerCase() === nameLower
         )
+        return Boolean(m && !isMangaDropped(m))
       }
       return true
     })
@@ -817,12 +820,14 @@ export function RawTrackerView({
 
   const mangaOptions = React.useMemo(
     () =>
-      mangaList.map((m) => ({
-        value: String(m.mangaid),
-        label: `${m.manganame} (${m.status || "Ongoing"})${
-          m.isurgent ? " [งานด่วน]" : ""
-        }`,
-      })),
+      mangaList
+        .filter((m) => !isMangaDropped(m))
+        .map((m) => ({
+          value: String(m.mangaid),
+          label: `${m.manganame} (${m.status || "Ongoing"})${
+            m.isurgent ? " [งานด่วน]" : ""
+          }`,
+        })),
     [mangaList]
   )
 
