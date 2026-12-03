@@ -934,7 +934,7 @@ function ensureSheetHeaders(sheet, name) {
     const lastCol = sheet.getLastColumn();
     if (lastCol > 0) {
       const currentHeaders = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => h.toString().toLowerCase().trim());
-      const required = ['poststatus', 'postername', 'posttime', 'isediting', 'editingby', 'editingtime', 'typesettype', 'ocrstatus', 'ocrtime', 'psdstatus', 'psdtime', 'psdname'];
+      const required = ['poststatus', 'postername', 'posttime', 'isediting', 'editingby', 'editingtime', 'typesettype', 'ocrstatus', 'ocrtime', 'psdstatus', 'psdtime', 'psdname', 'chaptertitle'];
       const displayMap = {
         'poststatus': 'PostStatus',
         'postername': 'PosterName',
@@ -947,7 +947,8 @@ function ensureSheetHeaders(sheet, name) {
         'ocrtime': 'OcrTime',
         'psdstatus': 'PsdStatus',
         'psdtime': 'PsdTime',
-        'psdname': 'PsdName'
+        'psdname': 'PsdName',
+        'chaptertitle': 'ChapterTitle'
       };
       required.forEach(req => {
         if (currentHeaders.indexOf(req) === -1) {
@@ -1850,6 +1851,7 @@ function addQueue(queueData) {
 
       if (header === 'worklink') return queueData.worklink || '';
       if (header === 'note') return queueData.note || '';
+      if (header === 'chaptertitle') return queueData.chaptertitle || queueData.chapterTitle || '';
 
       if (header.endsWith('time') && header !== 'editingtime') {
         if (queueData[header] !== undefined && queueData[header] !== null && String(queueData[header]).trim() !== '') {
@@ -7060,6 +7062,7 @@ function uploadChapterStitchedPart(payload) {
         const uploadStatus = payload.uploadstatus || 'เสร็จแล้ว';
         const rawWorkLink = payload.worklink || ('[อัป Raw] ' + folderUrl);
         const workLink = rawWorkLink.startsWith('[อัป Raw]') ? rawWorkLink : ('[อัป Raw] ' + rawWorkLink);
+        const rawChapterTitle = String(payload.chapterTitle || payload.chaptertitle || chapter || '').trim();
         const extractedChap = extractChapterNumberFromTitle(String(chapter || ''));
         const cleanChapter = (extractedChap !== null && !isNaN(extractedChap))
           ? String(extractedChap)
@@ -7089,6 +7092,7 @@ function uploadChapterStitchedPart(payload) {
             uploadstatus: uploadStatus,
             uploadername: uploaderName,
             worklink: finalWorkLink,
+            chaptertitle: rawChapterTitle,
             note: payload.note || ('KuaiKan VIP Concat รวมเป็น ' + totalParts + ' หน้า ลง แปลจนเมื่อย')
           };
 
@@ -7105,6 +7109,7 @@ function uploadChapterStitchedPart(payload) {
           queueRes = addQueue({
             mangaid: payload.mangaId,
             chapter: cleanChapter,
+            chaptertitle: rawChapterTitle,
             uploadstatus: uploadStatus,
             uploadername: uploaderName,
             worklink: workLink,
@@ -7259,6 +7264,7 @@ function downloadKuaikanChapterToDrive(payload) {
         const uploadStatus = (payload && payload.uploadstatus) || 'เสร็จแล้ว';
         const rawWorkLink = (payload && payload.worklink) || ('[อัป Raw] ' + folderUrl);
         const workLink = rawWorkLink.startsWith('[อัป Raw]') ? rawWorkLink : ('[อัป Raw] ' + rawWorkLink);
+        const rawChapterTitle = String(payload.chapterTitle || payload.chaptertitle || chapter || '').trim();
         const extractedChap = extractChapterNumberFromTitle(String(chapter || ''));
         const cleanChapter = (extractedChap !== null && !isNaN(extractedChap))
           ? String(extractedChap)
@@ -7288,6 +7294,7 @@ function downloadKuaikanChapterToDrive(payload) {
             uploadstatus: uploadStatus,
             uploadername: uploaderName,
             worklink: finalWorkLink,
+            chaptertitle: rawChapterTitle,
             note: (payload && payload.note) || ('Auto KuaiKan VIP DL (ตอน: ' + (testRes ? testRes.title : chapter) + ') ลง แปลจนเมื่อย')
           };
 
@@ -7303,6 +7310,7 @@ function downloadKuaikanChapterToDrive(payload) {
           queueRes = addQueue({
             mangaid: mangaId,
             chapter: cleanChapter,
+            chaptertitle: rawChapterTitle,
             uploadstatus: uploadStatus,
             uploadername: uploaderName,
             worklink: workLink,

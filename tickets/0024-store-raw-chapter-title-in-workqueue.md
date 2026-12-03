@@ -1,0 +1,31 @@
+# 0024: Store Downloaded Raw Chapter Title in WorkQueue Across All Raw Trackers
+
+- **Status:** ready-for-agent
+- **Blocked by:** none
+
+## Goal
+Persist the original downloaded `chapterTitle` (e.g. `第374话 叙旧`, `Chapter 242`) on every `WorkQueue` item created or updated by any raw tracker/purchaser, and display it in the WorkQueue edit modal so editors and operators never lose track of which raw chapter was downloaded.
+
+## Scope & Objective
+- **Backend (`backend/Code.js`):**
+  - Add `ChapterTitle` (`chaptertitle`) column to `WorkQueue` schema in `ensureSheetHeaders`.
+  - Persist `chaptertitle` in `addQueue` and ensure `updateFullQueueItem` supports updating it.
+  - Pass `chaptertitle: String(payload.chapterTitle || payload.chaptertitle || chapter || '').trim()` in both raw-upload auto-queue handlers (lines ~7054 and ~7254) used by all raw trackers (`auto_raw_tracker.py`, `comix_purchaser.py`, `kuaikan_playwright_purchaser.py`, `tencent_purchaser.py`, `thunderscans_purchaser.py`).
+- **Frontend (`frontend/src/components/modals/QueueModals.tsx`):**
+  - Display and allow editing `chaptertitle` ("ชื่อตอนต้นฉบับ") in the "แก้ไขรายละเอียดงาน" modal.
+
+## Task Slices & Micro-Commit Checklist
+- [ ] **Slice 1:** Add `ChapterTitle` column and persist `chaptertitle` in `backend/Code.js` (`ensureSheetHeaders`, `addQueue`, both raw-upload auto-queue handlers).
+  - Verify -> `/scrutinize` -> ship -> commit
+- [ ] **Slice 2:** Add `chaptertitle` field to the WorkQueue edit modal in `frontend/src/components/modals/QueueModals.tsx`.
+  - Verify -> `/scrutinize` -> ship -> commit
+
+## Acceptance Criteria
+1. `WorkQueue` sheet automatically adds `ChapterTitle` header if missing.
+2. Both `addQueue` and `updateFullQueueItem` persist `chaptertitle` when provided by any raw tracker upload.
+3. Both raw-upload auto-queue handlers in `backend/Code.js` pass the raw `chapter` title as `chaptertitle`.
+4. The WorkQueue edit modal displays `chaptertitle` and saves edits back via `UPDATE_FULL_QUEUE_ITEM`.
+5. `node --check backend/Code.js` and `npm run build` (in `frontend/`) pass cleanly.
+
+## Resolution / Notes
+_(To be populated upon completion)_
