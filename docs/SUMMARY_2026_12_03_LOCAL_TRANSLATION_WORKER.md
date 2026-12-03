@@ -49,3 +49,10 @@
 - **Problem Encountered:** `agy` CLI rejected fallback model `gemini-3.8-flash` (`not recognized`), causing Chapter 34 (`manga-101`) to fail when `gemini-4-neon-low` exited 1.
 - **Solution:** Updated `DEFAULT_AGY_FALLBACK_MODEL` to `"gemini-4-hydrogen-low"` and logged the first line of `last_err` when falling back in `tools/translator/engine.py`.
 - **Evidence:** `agy models` confirmed `gemini-4-hydrogen-low` is available on this machine.
+
+---
+
+## Follow-up Update (Ticket `0022` — 2026-12-03)
+- **Problem Encountered:** `extractstatus` (QC ดึงคำ) is deprecated/auto-`skip`; the active Auto-OCR column is `ocrstatus` (ดึงคำออโต้).
+- **Solution:** Switched `gdrive_ocr_job.py`, `local_worker.py`, and `QueueModals.tsx` so Cloud OCR sets `ocrstatus = "รอแปล"` (`step="ocr"`) and `local_worker.py` polls/updates `ocrstatus` (`รอแปล` -> `เสร็จแล้ว`).
+- **Evidence:** Python unit tests + `npm --prefix frontend run build` (0 errors).

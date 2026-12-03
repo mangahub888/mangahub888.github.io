@@ -104,13 +104,13 @@ def fetch_pending_translate_items(
     for item in queue_list:
         if not isinstance(item, dict):
             continue
+        ocr_st = str(item.get("ocrstatus") or "").strip()
         extract_st = str(item.get("extractstatus") or "").strip()
         if legacy_pending:
-            ocr_st = str(item.get("ocrstatus") or "").strip()
             tr_st = str(item.get("translatestatus") or "").strip()
             if not (tr_st == "รอเริ่ม" and (ocr_st == "เสร็จแล้ว" or extract_st == "เสร็จแล้ว")):
                 continue
-        elif extract_st != target_status:
+        elif ocr_st != target_status:
             continue
 
         folder_id = extract_drive_folder_id(str(item.get("worklink") or ""))
@@ -140,12 +140,13 @@ def update_extract_status(
     status: str,
     gas_url: str = DEFAULT_GAS_URL,
     passcode: str = DEFAULT_PASSCODE,
+    step: str = "ocr",
 ) -> bool:
     if not queue_id:
         return False
     res = post_gas(
         "UPDATE_QUEUE_STEP",
-        {"queueId": str(queue_id), "step": "extract", "status": status},
+        {"queueId": str(queue_id), "step": step, "status": status},
         gas_url=gas_url,
         passcode=passcode,
     )

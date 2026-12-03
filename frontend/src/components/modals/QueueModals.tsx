@@ -1008,7 +1008,7 @@ export function StepUpdateModal({
               onChange={(e) => setStatus(e.target.value)}
             >
               <option value="รอเริ่ม">⏸️ รอเริ่ม</option>
-              {step === "extract" && (
+              {(step === "ocr" || step === "extract") && (
                 <React.Fragment>
                   <option value="กำลังดึง">🔍 กำลังดึง</option>
                   <option value="รอแปล">🌐 รอแปล</option>

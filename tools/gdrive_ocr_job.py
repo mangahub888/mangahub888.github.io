@@ -1071,7 +1071,7 @@ def update_gas_extract_status(queue_id, status="รอแปล", gas_url=None, 
         "passcode": passcode,
         "payload": {
             "queueId": str(queue_id),
-            "step": "extract",
+            "step": "ocr",
             "status": status,
         }
     }
@@ -1081,16 +1081,16 @@ def update_gas_extract_status(queue_id, status="รอแปล", gas_url=None, 
             data=json.dumps(payload).encode("utf-8"),
             headers={"Content-Type": "application/json"}
         )
-        print(f"\n📡 [GAS Update] Setting extractstatus='{status}' for Queue {queue_id}...")
+        print(f"\n📡 [GAS Update] Setting ocrstatus='{status}' for Queue {queue_id}...")
         with urllib.request.urlopen(req, timeout=30) as resp:
             res = json.loads(resp.read().decode("utf-8"))
             if res.get("status") == "success":
-                print(f"   ✓ Successfully updated extractstatus='{status}' for Queue {queue_id}!")
+                print(f"   ✓ Successfully updated ocrstatus='{status}' for Queue {queue_id}!")
                 return True
-            print(f"   ⚠️ GAS extractstatus response: {res}")
+            print(f"   ⚠️ GAS ocrstatus response: {res}")
             return False
     except Exception as e:
-        print(f"   ⚠️ Failed to update GAS extractstatus: {e}")
+        print(f"   ⚠️ Failed to update GAS ocrstatus: {e}")
         return False
 
 
