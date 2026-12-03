@@ -42,3 +42,10 @@
 - **Problem Encountered:** Skipping an already-translated chapter still triggered the 600s (`--delay-seconds`) cooldown before checking the next chapter.
 - **Solution:** Returned `skipped` boolean from `process_one_item()` in `tools/translator/local_worker.py` and bypassed `time.sleep(args.delay_seconds)` when `skipped=True`.
 - **Evidence:** Unit test verified `skipped=True` (no delay) vs `skipped=False` (normal 600s delay).
+
+---
+
+## Follow-up Fix (Ticket `0021` — 2026-12-03)
+- **Problem Encountered:** `agy` CLI rejected fallback model `gemini-3.8-flash` (`not recognized`), causing Chapter 34 (`manga-101`) to fail when `gemini-4-neon-low` exited 1.
+- **Solution:** Updated `DEFAULT_AGY_FALLBACK_MODEL` to `"gemini-4-hydrogen-low"` and logged the first line of `last_err` when falling back in `tools/translator/engine.py`.
+- **Evidence:** `agy models` confirmed `gemini-4-hydrogen-low` is available on this machine.

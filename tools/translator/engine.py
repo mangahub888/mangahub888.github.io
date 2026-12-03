@@ -21,7 +21,7 @@ from .rules import (
 
 DEFAULT_MODEL = "gemini-2.5-pro"
 DEFAULT_AGY_MODEL = "gemini-4-neon-low"
-DEFAULT_AGY_FALLBACK_MODEL = "gemini-3.8-flash"
+DEFAULT_AGY_FALLBACK_MODEL = "gemini-4-hydrogen-low"
 
 
 class GeminiTranslatorEngine:
@@ -120,8 +120,9 @@ class GeminiTranslatorEngine:
                 return (proc.stdout or "").strip()
             last_err = (proc.stderr or proc.stdout or "").strip()
             if idx + 1 < len(models_to_try):
+                err_preview = last_err.splitlines()[0][:200] if last_err else ""
                 print(
-                    f"Antigravity model '{candidate}' failed (exit {proc.returncode}); "
+                    f"Antigravity model '{candidate}' failed (exit {proc.returncode}: {err_preview}); "
                     f"falling back to '{models_to_try[idx + 1]}'..."
                 )
         finally:
