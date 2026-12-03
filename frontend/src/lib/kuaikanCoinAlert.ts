@@ -78,7 +78,7 @@ export function notifyCoinAlertChange(alert: KuaikanCoinAlertInfo | null) {
 export const KUAIKAN_LOW_COIN_THRESHOLD = 3000
 export const KUAIKAN_LOW_VIP_DAYS_THRESHOLD = 7
 
-function computeVipRemainingDays(vipInfo?: KuaikanVipInfo | null, isVip?: boolean): number | null {
+export function computeVipRemainingDays(vipInfo?: KuaikanVipInfo | null, isVip?: boolean): number | null {
   const rawExpiredAt = (vipInfo as any)?.raw?.vip_expired_at
   if (typeof rawExpiredAt === "number" && rawExpiredAt > 0) {
     return Math.ceil((rawExpiredAt - Date.now()) / (24 * 60 * 60 * 1000))

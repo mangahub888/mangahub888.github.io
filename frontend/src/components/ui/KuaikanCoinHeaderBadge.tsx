@@ -1,7 +1,12 @@
 import * as React from "react"
 import { Button } from "@/components/ui/button"
 import { AlertTriangle, Crown, RefreshCw } from "lucide-react"
-import { useKuaikanCoinAlert } from "@/lib/kuaikanCoinAlert"
+import {
+  useKuaikanCoinAlert,
+  computeVipRemainingDays,
+  KUAIKAN_LOW_COIN_THRESHOLD,
+  KUAIKAN_LOW_VIP_DAYS_THRESHOLD,
+} from "@/lib/kuaikanCoinAlert"
 import { useGitHubActionsStatus } from "@/lib/useGitHubActionsStatus"
 
 interface KuaikanCoinHeaderBadgeProps {
@@ -12,12 +17,37 @@ export function KuaikanCoinHeaderBadge({ onClick }: KuaikanCoinHeaderBadgeProps)
   const { hasAlert, alertInfo, sessionData, vipInfo, isVip, coinBalance } = useKuaikanCoinAlert()
   const { isKuaikanRunning, activeKuaikanRun } = useGitHubActionsStatus()
 
-  // 1. If active emergency alert (insufficient coins or VIP required)
+  // 1. If active alert (low coins < 3000, VIP < 7 days / expired, or purchase failure)
   if (hasAlert) {
+    const vipDays = computeVipRemainingDays(vipInfo, isVip)
+    const isLowCoins = typeof coinBalance === "number" && coinBalance < KUAIKAN_LOW_COIN_THRESHOLD
+    const isLowVip = vipDays !== null && vipDays < KUAIKAN_LOW_VIP_DAYS_THRESHOLD
     const isVipAlert = Boolean(
+      isLowVip ||
       alertInfo?.vipRequired ||
       (alertInfo?.message && (alertInfo.message.includes("VIP Early Access") || alertInfo.message.includes("抢先看") || alertInfo.message.includes("สมาชิก KuaiKan VIP")))
     )
+
+    const formattedCoins = coinBalance !== null && coinBalance !== undefined
+      ? Number(coinBalance).toLocaleString()
+      : null
+    const vipStatusText = vipDays !== null
+      ? (vipDays <= 0 ? "VIP หมดอายุ" : `VIP ${vipDays} วัน`)
+      : null
+
+    let badgeLabel = "⚠️ เหรียญ KuaiKan หมด"
+    if (isLowCoins && isLowVip) {
+      badgeLabel = "⚠️ เติมเงิน & ต่อ VIP"
+    } else if (isLowCoins) {
+      badgeLabel = "⚠️ เติมเหรียญ KuaiKan"
+    } else if (isVipAlert) {
+      badgeLabel = isLowVip ? "👑 ต่ออายุ VIP" : "👑 KuaiKan VIP Required"
+    }
+
+    const detailParts = [
+      vipStatusText && isLowVip ? vipStatusText : null,
+      formattedCoins !== null ? `${formattedCoins} KK` : null,
+    ].filter(Boolean)
 
     return (
       <Button
@@ -25,25 +55,21 @@ export function KuaikanCoinHeaderBadge({ onClick }: KuaikanCoinHeaderBadgeProps)
         size="sm"
         onClick={onClick}
         className={
-          isVipAlert
+          isVipAlert && !isLowCoins
             ? "bg-gradient-to-r from-purple-600 via-indigo-600 to-amber-600 hover:from-purple-700 hover:to-amber-700 text-white font-extrabold text-xs gap-1.5 shadow-lg shadow-purple-600/30 animate-pulse cursor-pointer border border-purple-400/40"
             : "bg-gradient-to-r from-rose-600 via-rose-500 to-amber-600 hover:from-rose-700 hover:to-amber-700 text-white font-extrabold text-xs gap-1.5 shadow-lg shadow-rose-600/30 animate-pulse cursor-pointer border border-rose-400/40"
         }
-        title={
-          isVipAlert
-            ? "คำเตือน: ตรวจพบตอนติด VIP Early Access ต้องใช้สมาชิก VIP! คลิกเพื่อดูรายละเอียด"
-            : "คำเตือนฉุกเฉิน: ตรวจพบเหรียญ KuaiKan หมด! คลิกเพื่อดูรายละเอียด"
-        }
+        title={alertInfo?.message || "คำเตือน KuaiKan: คลิกเพื่อจัดการเติมเงิน / ต่ออายุ VIP"}
       >
-        {isVipAlert ? (
+        {isVipAlert && !isLowCoins ? (
           <Crown className="h-3.5 w-3.5 text-amber-200 fill-amber-300/40" />
         ) : (
           <AlertTriangle className="h-3.5 w-3.5 text-amber-200 fill-amber-300/40" />
         )}
-        <span className="font-bold">{isVipAlert ? "👑 KuaiKan VIP Required" : "⚠️ เหรียญ KuaiKan หมด"}</span>
-        {coinBalance !== null && coinBalance !== undefined && (
-          <span className="hidden md:inline text-[11px] font-normal opacity-90">
-            ({Number(coinBalance).toLocaleString()} KK)
+        <span className="font-bold">{badgeLabel}</span>
+        {detailParts.length > 0 && (
+          <span className="hidden md:inline text-[11px] font-normal opacity-95">
+            ({detailParts.join(" • ")})
           </span>
         )}
       </Button>
