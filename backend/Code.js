@@ -5843,6 +5843,10 @@ function resolveKuaikanChapterNumbers_(rawChapters, currentChap) {
   return resolved;
 }
 
+function normalizeChapterTitleKey_(title) {
+  return String(title || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
 function getRawTrackerPendingChapters(targetTrackerId) {
   try {
     const trackerList = getRawTrackerList();
@@ -5850,17 +5854,24 @@ function getRawTrackerPendingChapters(targetTrackerId) {
     const mangaMap = {};
     mangaList.forEach(m => { mangaMap[String(m.mangaid)] = m; });
 
-    // ดึงคิวงานเพื่อป้องกันการดึงตอนที่อยู่ในคิวซ้ำซ้อน
+    // ดึงคิวงานเพื่อป้องกันการดึงตอนที่อยู่ในคิวซ้ำซ้อน (เทียบจาก chaptertitle เป็นหลัก, fallback เลขตอนเฉพาะแถวเก่าที่ยังไม่มี chaptertitle)
     const existingQueue = getWorkQueue(false);
+    const queuedTitlesByManga = {};
     const queuedChaptersByManga = {};
     existingQueue.forEach(q => {
       const mKey = String(q.mangaid);
-      if (!queuedChaptersByManga[mKey]) queuedChaptersByManga[mKey] = new Set();
-      const cStr = String(q.chapter || '').trim();
-      if (cStr) {
-        queuedChaptersByManga[mKey].add(cStr);
-        const match = cStr.match(/(\d+(?:\.\d+)?)/);
-        if (match) queuedChaptersByManga[mKey].add(String(parseFloat(match[1])));
+      const tKey = normalizeChapterTitleKey_(q.chaptertitle || q.chapterTitle);
+      if (tKey) {
+        if (!queuedTitlesByManga[mKey]) queuedTitlesByManga[mKey] = new Set();
+        queuedTitlesByManga[mKey].add(tKey);
+      } else {
+        if (!queuedChaptersByManga[mKey]) queuedChaptersByManga[mKey] = new Set();
+        const cStr = String(q.chapter || '').trim();
+        if (cStr) {
+          queuedChaptersByManga[mKey].add(cStr);
+          const match = cStr.match(/(\d+(?:\.\d+)?)/);
+          if (match) queuedChaptersByManga[mKey].add(String(parseFloat(match[1])));
+        }
       }
     });
 
@@ -5923,8 +5934,12 @@ function getRawTrackerPendingChapters(targetTrackerId) {
               const tail = chapterMatches.slice(-diffCount);
               tail.forEach(function(chap, idx) {
                 const mappedNum = currentChap + idx + 1;
-                const mQueued = queuedChaptersByManga[String(item.mangaid)];
-                const isAlreadyQueued = mQueued && (mQueued.has(String(mappedNum)) || mQueued.has(String(chap.chapterNum)));
+                const mKey = String(item.mangaid);
+                const mTitles = queuedTitlesByManga[mKey];
+                const mQueued = queuedChaptersByManga[mKey];
+                const titleKey = normalizeChapterTitleKey_(chap.chapterTitle);
+                const isAlreadyQueued = (mTitles && titleKey && mTitles.has(titleKey))
+                  || (mQueued && (mQueued.has(String(mappedNum)) || mQueued.has(String(chap.chapterNum))));
                 if (!isAlreadyQueued) {
                   pendingTasks.push({
                     trackerId: item.trackerid,
@@ -5942,8 +5957,12 @@ function getRawTrackerPendingChapters(targetTrackerId) {
             } else {
               chapterMatches.forEach(function(chap) {
                 const cStr = String(chap.chapterNum);
-                const mQueued = queuedChaptersByManga[String(item.mangaid)];
-                const isAlreadyQueued = mQueued && (mQueued.has(cStr) || mQueued.has(String(Math.floor(chap.chapterNum))));
+                const mKey = String(item.mangaid);
+                const mTitles = queuedTitlesByManga[mKey];
+                const mQueued = queuedChaptersByManga[mKey];
+                const titleKey = normalizeChapterTitleKey_(chap.chapterTitle);
+                const isAlreadyQueued = (mTitles && titleKey && mTitles.has(titleKey))
+                  || (mQueued && (mQueued.has(cStr) || mQueued.has(String(Math.floor(chap.chapterNum)))));
                 if (chap.chapterNum > currentChap && !isAlreadyQueued) {
                   pendingTasks.push({
                     trackerId: item.trackerid,
@@ -6031,8 +6050,12 @@ function getRawTrackerPendingChapters(targetTrackerId) {
 
               chapterMatches.forEach(function(chap) {
                 const cStr = String(chap.chapterNum);
-                const mQueued = queuedChaptersByManga[String(item.mangaid)];
-                const isAlreadyQueued = mQueued && (mQueued.has(cStr) || mQueued.has(String(Math.floor(chap.chapterNum))));
+                const mKey = String(item.mangaid);
+                const mTitles = queuedTitlesByManga[mKey];
+                const mQueued = queuedChaptersByManga[mKey];
+                const titleKey = normalizeChapterTitleKey_(chap.chapterTitle);
+                const isAlreadyQueued = (mTitles && titleKey && mTitles.has(titleKey))
+                  || (mQueued && (mQueued.has(cStr) || mQueued.has(String(Math.floor(chap.chapterNum)))));
                 if (chap.chapterNum > currentChap && !isAlreadyQueued) {
                   pendingTasks.push({
                     trackerId: item.trackerid,
@@ -7074,12 +7097,15 @@ function uploadChapterStitchedPart(payload) {
         const isExtractNeeded = manga && (manga.needsextract === true || String(manga.needsextract).toLowerCase() === 'true');
         const defaultExtractStatus = isExtractNeeded ? (payload.extractstatus || 'รอเริ่ม') : 'skip';
 
-        // ตรวจสอบว่ามีคิวงานของ mangaId และ chapter นี้อยู่แล้วหรือไม่
+        // ตรวจสอบว่ามีคิวงานของ mangaId และ chaptertitle (หรือ chapter เดิมกรณีแถวเก่า) นี้อยู่แล้วหรือไม่
         const existingQueue = getWorkQueue(true);
-        const existingItem = existingQueue.find(q => 
-          String(q.mangaid) === String(payload.mangaId) && 
-          String(q.chapter).trim() === cleanChapter
-        );
+        const rawTitleKey = normalizeChapterTitleKey_(rawChapterTitle);
+        const existingItem = existingQueue.find(q => {
+          if (String(q.mangaid) !== String(payload.mangaId)) return false;
+          const qTitleKey = normalizeChapterTitleKey_(q.chaptertitle || q.chapterTitle);
+          if (qTitleKey && rawTitleKey) return qTitleKey === rawTitleKey;
+          return !qTitleKey && String(q.chapter).trim() === cleanChapter;
+        });
 
         if (existingItem && existingItem.queueid) {
           let currentLink = existingItem.worklink || '';
@@ -7276,12 +7302,15 @@ function downloadKuaikanChapterToDrive(payload) {
         const isExtractNeeded = manga && (manga.needsextract === true || String(manga.needsextract).toLowerCase() === 'true');
         const defaultExtractStatus = isExtractNeeded ? ((payload && payload.extractstatus) || 'รอเริ่ม') : 'skip';
 
-        // ตรวจสอบว่ามีคิวงานของ mangaId และ chapter นี้อยู่แล้วหรือไม่
+        // ตรวจสอบว่ามีคิวงานของ mangaId และ chaptertitle (หรือ chapter เดิมกรณีแถวเก่า) นี้อยู่แล้วหรือไม่
         const existingQueue = getWorkQueue(true);
-        const existingItem = existingQueue.find(q => 
-          String(q.mangaid) === String(mangaId) && 
-          String(q.chapter).trim() === cleanChapter
-        );
+        const rawTitleKey = normalizeChapterTitleKey_(rawChapterTitle);
+        const existingItem = existingQueue.find(q => {
+          if (String(q.mangaid) !== String(mangaId)) return false;
+          const qTitleKey = normalizeChapterTitleKey_(q.chaptertitle || q.chapterTitle);
+          if (qTitleKey && rawTitleKey) return qTitleKey === rawTitleKey;
+          return !qTitleKey && String(q.chapter).trim() === cleanChapter;
+        });
 
         if (existingItem && existingItem.queueid) {
           let currentLink = existingItem.worklink || '';
