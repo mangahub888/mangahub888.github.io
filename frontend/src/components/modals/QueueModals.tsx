@@ -42,6 +42,7 @@ export function AddQueueModal({
 }: AddQueueModalProps) {
   const [mangaId, setMangaId] = React.useState("")
   const [chapter, setChapter] = React.useState("")
+  const [chapterTitle, setChapterTitle] = React.useState("")
   const [costPerChapter, setCostPerChapter] = React.useState<string | number>(0)
   const [uploaderName, setUploaderName] = React.useState("")
   const [rawLinkInput, setRawLinkInput] = React.useState("")
@@ -256,6 +257,15 @@ export function AddQueueModal({
           </div>
 
           <div className="space-y-1.5">
+            <Label>ชื่อตอนต้นฉบับ (Raw Chapter Title)</Label>
+            <Input
+              value={chapterTitle}
+              onChange={(e) => setChapterTitle(e.target.value)}
+              placeholder="เช่น 第374话 叙旧 หรือ Chapter 242 (เก็บอัตโนมัติจาก Raw Tracker)"
+            />
+          </div>
+
+          <div className="space-y-1.5">
             <Label>🔼 ผู้อัปโหลด Raw</Label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <SearchableSelect
@@ -395,6 +405,7 @@ export function UpdateQueueModal({
   onSuccess,
 }: UpdateQueueModalProps) {
   const [chapter, setChapter] = React.useState("")
+  const [chapterTitle, setChapterTitle] = React.useState("")
   const [costPerChapter, setCostPerChapter] = React.useState<string | number>(0)
   const [uploadStatus, setUploadStatus] = React.useState("รอเริ่ม")
   const [uploaderName, setUploaderName] = React.useState("")
@@ -439,6 +450,7 @@ export function UpdateQueueModal({
   React.useEffect(() => {
     if (open && item) {
       setChapter(item.chapter || "")
+      setChapterTitle(item.chaptertitle || item.chapterTitle || "")
       setCostPerChapter(manga?.costperchapter ?? 0)
       setUploadStatus(item.uploadstatus || "รอเริ่ม")
       setUploaderName(item.uploadername || "")
@@ -509,6 +521,7 @@ export function UpdateQueueModal({
 
       const updateData = {
         chapter,
+        chaptertitle: chapterTitle,
         uploadstatus: uploadStatus,
         ocrstatus: ocrStatus,
         extractstatus: extractStatus,
@@ -577,6 +590,15 @@ export function UpdateQueueModal({
                 onChange={(e) => setCostPerChapter(e.target.value)}
               />
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>ชื่อตอนต้นฉบับ (Raw Chapter Title)</Label>
+            <Input
+              value={chapterTitle}
+              onChange={(e) => setChapterTitle(e.target.value)}
+              placeholder="เช่น 第374话 叙旧 หรือ Chapter 242 (เก็บอัตโนมัติจาก Raw Tracker)"
+            />
           </div>
 
           <hr className="border-[#26334d]" />

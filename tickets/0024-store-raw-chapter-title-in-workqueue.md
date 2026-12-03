@@ -1,6 +1,6 @@
 # 0024: Store Downloaded Raw Chapter Title in WorkQueue Across All Raw Trackers
 
-- **Status:** ready-for-agent
+- **Status:** done
 - **Blocked by:** none
 
 ## Goal
@@ -15,9 +15,9 @@ Persist the original downloaded `chapterTitle` (e.g. `第374话 叙旧`, `Chapte
   - Display and allow editing `chaptertitle` ("ชื่อตอนต้นฉบับ") in the "แก้ไขรายละเอียดงาน" modal.
 
 ## Task Slices & Micro-Commit Checklist
-- [ ] **Slice 1:** Add `ChapterTitle` column and persist `chaptertitle` in `backend/Code.js` (`ensureSheetHeaders`, `addQueue`, both raw-upload auto-queue handlers).
+- [x] **Slice 1:** Add `ChapterTitle` column and persist `chaptertitle` in `backend/Code.js` (`ensureSheetHeaders`, `addQueue`, both raw-upload auto-queue handlers).
   - Verify -> `/scrutinize` -> ship -> commit
-- [ ] **Slice 2:** Add `chaptertitle` field to the WorkQueue edit modal in `frontend/src/components/modals/QueueModals.tsx`.
+- [x] **Slice 2:** Add `chaptertitle` field to the WorkQueue edit modal in `frontend/src/components/modals/QueueModals.tsx`.
   - Verify -> `/scrutinize` -> ship -> commit
 
 ## Acceptance Criteria
@@ -28,4 +28,5 @@ Persist the original downloaded `chapterTitle` (e.g. `第374话 叙旧`, `Chapte
 5. `node --check backend/Code.js` and `npm run build` (in `frontend/`) pass cleanly.
 
 ## Resolution / Notes
-_(To be populated upon completion)_
+- Slice 1 (`ed986a9`): Added `ChapterTitle` (`chaptertitle`) to `WorkQueue` schema in `backend/Code.js`, persisted it in `addQueue`, and passed `rawChapterTitle` in both raw-upload auto-queue handlers used by all raw trackers. Verified with `node --check backend/Code.js`.
+- Slice 2: Added "ชื่อตอนต้นฉบับ (Raw Chapter Title)" input to `QueueModals.tsx` (`UpdateQueueModal` + `AddQueueModal`) and wired it to `UPDATE_FULL_QUEUE_ITEM`. Verified with `npm run build` (`tsc -b && vite build`, 8.71s).
