@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import socket
 import subprocess
 import sys
 import time
@@ -80,6 +81,50 @@ def post_gas(action: str, payload: Dict[str, Any], gas_url: str = DEFAULT_GAS_UR
     )
     with urllib.request.urlopen(req, timeout=45) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+def claim_translator_lease(
+    worker_id: str,
+    ttl_seconds: int = 900,
+    gas_url: str = DEFAULT_GAS_URL,
+    passcode: str = DEFAULT_PASSCODE,
+) -> Tuple[bool, str, str, int]:
+    """Attempts to claim or renew the single-active translator worker lease in GAS.
+
+    Returns (acquired, holder_worker_id, expires_at_iso, expires_in_seconds).
+    """
+    res = post_gas(
+        "CLAIM_TRANSLATOR_LEASE",
+        {"workerId": str(worker_id), "ttlSeconds": int(ttl_seconds)},
+        gas_url=gas_url,
+        passcode=passcode,
+    )
+    if not isinstance(res, dict) or res.get("status") != "success":
+        raise RuntimeError(f"GAS CLAIM_TRANSLATOR_LEASE failed: {res}")
+    data = res.get("data") if isinstance(res.get("data"), dict) else res
+    acquired = bool(data.get("acquired"))
+    holder = str(data.get("workerId") or "")
+    expires_at = str(data.get("expiresAt") or "")
+    expires_in = int(data.get("expiresInSeconds") or 0)
+    return acquired, holder, expires_at, expires_in
+
+
+def release_translator_lease(
+    worker_id: str,
+    gas_url: str = DEFAULT_GAS_URL,
+    passcode: str = DEFAULT_PASSCODE,
+) -> bool:
+    """Releases the single-active translator worker lease in GAS if held by worker_id."""
+    res = post_gas(
+        "RELEASE_TRANSLATOR_LEASE",
+        {"workerId": str(worker_id)},
+        gas_url=gas_url,
+        passcode=passcode,
+    )
+    if not isinstance(res, dict) or res.get("status") != "success":
+        return False
+    data = res.get("data") if isinstance(res.get("data"), dict) else res
+    return bool(data.get("released"))
 
 
 def fetch_pending_translate_items(
@@ -271,66 +316,155 @@ def main() -> None:
     parser.add_argument("--once", action="store_true", help="Process at most one chapter and exit")
     parser.add_argument("--dry-run", action="store_true", help="List pending items without translating")
     parser.add_argument("--legacy-pending", action="store_true", help="Pick up pre-0017 items where ocr/extract=='เสร็จแล้ว' and translatestatus=='รอเริ่ม'")
+    parser.add_argument("--worker-id", default=socket.gethostname(), help="Unique worker ID for single-active lease election (default: hostname)")
+    parser.add_argument("--lease-ttl", type=int, default=0, help="Lease TTL in seconds (default: max(900, delay_seconds + 300))")
+    parser.add_argument("--no-lease", action="store_true", help="Disable single-active translator worker lease election")
     args = parser.parse_args()
 
+    worker_id = str(args.worker_id or socket.gethostname()).strip() or "local-worker"
+    lease_ttl = args.lease_ttl if args.lease_ttl > 0 else max(900, args.delay_seconds + 300)
+    use_lease = (not args.no_lease) and (not args.dry_run)
+
     mode_label = "legacy-pending (ocr/extract=เสร็จแล้ว & translate=รอเริ่ม)" if args.legacy_pending else f"target='{args.status}'"
+    lease_label = f"lease=ON(id={worker_id}, ttl={lease_ttl}s)" if use_lease else "lease=OFF"
     print(
         f"[{_ts()}] 🤖 Local Translation Worker online "
-        f"(provider={args.provider}, {mode_label}, delay={args.delay_seconds}s, poll={args.poll_interval}s)"
+        f"(provider={args.provider}, {mode_label}, delay={args.delay_seconds}s, poll={args.poll_interval}s, {lease_label})"
     )
 
     processed_ids: set[str] = set()
-    while True:
-        try:
-            items = fetch_pending_translate_items(
+    lease_held = False
+
+    try:
+        while True:
+            if use_lease:
+                try:
+                    acquired, holder, expires_at, expires_in = claim_translator_lease(
+                        worker_id=worker_id,
+                        ttl_seconds=lease_ttl,
+                        gas_url=args.gas_url,
+                        passcode=args.gas_passcode,
+                    )
+                except Exception as exc:
+                    print(f"[{_ts()}] ⚠️ Failed to claim translator lease: {exc}")
+                    if args.once:
+                        sys.exit(1)
+                    time.sleep(max(10, args.poll_interval))
+                    continue
+
+                if not acquired:
+                    lease_held = False
+                    print(
+                        f"[{_ts()}] ⏸️ Standby: another runner '{holder}' is currently active "
+                        f"until {expires_at} (~{expires_in}s left). Sleeping {args.poll_interval}s..."
+                    )
+                    if args.once:
+                        return
+                    time.sleep(max(10, args.poll_interval))
+                    continue
+
+                if not lease_held:
+                    print(
+                        f"[{_ts()}] 👑 Acquired active translator lease "
+                        f"(worker_id='{worker_id}', ttl={lease_ttl}s, expires_at={expires_at})"
+                    )
+                lease_held = True
+
+            try:
+                items = fetch_pending_translate_items(
+                    gas_url=args.gas_url,
+                    passcode=args.gas_passcode,
+                    target_status=args.status,
+                    legacy_pending=args.legacy_pending,
+                )
+                if processed_ids:
+                    items = [it for it in items if it["queue_id"] not in processed_ids]
+            except Exception as exc:
+                print(f"[{_ts()}] ⚠️ Failed to poll GAS: {exc}")
+                if args.once or args.dry_run:
+                    sys.exit(1)
+                time.sleep(max(10, args.poll_interval))
+                continue
+
+            if args.dry_run:
+                print(f"[{_ts()}] 📋 Found {len(items)} item(s) with extractstatus='{args.status}':")
+                for it in items:
+                    print(f"  - Queue {it['queue_id']}: {it['manga_name']} Ch.{it['chapter']} (folder={it['folder_id']}, slug={it['session_slug']})")
+                return
+
+            if not items:
+                if args.once:
+                    print(f"[{_ts()}] ℹ️ No items with extractstatus='{args.status}'. Exiting (--once).")
+                    return
+                print(f"[{_ts()}] 💤 No '{args.status}' items found. Sleeping {args.poll_interval}s...")
+                time.sleep(max(10, args.poll_interval))
+                continue
+
+            if use_lease:
+                try:
+                    acquired, holder, expires_at, expires_in = claim_translator_lease(
+                        worker_id=worker_id,
+                        ttl_seconds=lease_ttl,
+                        gas_url=args.gas_url,
+                        passcode=args.gas_passcode,
+                    )
+                    if not acquired:
+                        lease_held = False
+                        print(
+                            f"[{_ts()}] ⏸️ Standby: lost lease before starting chapter; "
+                            f"runner '{holder}' is active until {expires_at} (~{expires_in}s left)."
+                        )
+                        if args.once:
+                            return
+                        time.sleep(max(10, args.poll_interval))
+                        continue
+                except Exception as exc:
+                    print(f"[{_ts()}] ⚠️ Lease renewal warning before chapter: {exc}")
+
+            first = items[0]
+            processed_ids.add(first["queue_id"])
+            _, _, skipped = process_one_item(
+                first,
+                provider=args.provider,
+                output_dir=args.output_dir,
                 gas_url=args.gas_url,
                 passcode=args.gas_passcode,
-                target_status=args.status,
-                legacy_pending=args.legacy_pending,
+                lock_status=args.lock_status,
             )
-            if processed_ids:
-                items = [it for it in items if it["queue_id"] not in processed_ids]
-        except Exception as exc:
-            print(f"[{_ts()}] ⚠️ Failed to poll GAS: {exc}")
-            if args.once or args.dry_run:
-                sys.exit(1)
-            time.sleep(max(10, args.poll_interval))
-            continue
 
-        if args.dry_run:
-            print(f"[{_ts()}] 📋 Found {len(items)} item(s) with extractstatus='{args.status}':")
-            for it in items:
-                print(f"  - Queue {it['queue_id']}: {it['manga_name']} Ch.{it['chapter']} (folder={it['folder_id']}, slug={it['session_slug']})")
-            return
-
-        if not items:
             if args.once:
-                print(f"[{_ts()}] ℹ️ No items with extractstatus='{args.status}'. Exiting (--once).")
                 return
-            print(f"[{_ts()}] 💤 No '{args.status}' items found. Sleeping {args.poll_interval}s...")
-            time.sleep(max(10, args.poll_interval))
-            continue
 
-        first = items[0]
-        processed_ids.add(first["queue_id"])
-        _, _, skipped = process_one_item(
-            first,
-            provider=args.provider,
-            output_dir=args.output_dir,
-            gas_url=args.gas_url,
-            passcode=args.gas_passcode,
-            lock_status=args.lock_status,
-        )
+            if use_lease:
+                try:
+                    claim_translator_lease(
+                        worker_id=worker_id,
+                        ttl_seconds=lease_ttl,
+                        gas_url=args.gas_url,
+                        passcode=args.gas_passcode,
+                    )
+                except Exception as exc:
+                    print(f"[{_ts()}] ⚠️ Lease renewal warning after chapter: {exc}")
 
-        if args.once:
-            return
+            if skipped:
+                continue
 
-        if skipped:
-            continue
-
-        if args.delay_seconds > 0:
-            print(f"[{_ts()}] ⏳ Waiting {args.delay_seconds}s ({args.delay_seconds / 60:.1f} mins) before next chapter...")
-            time.sleep(args.delay_seconds)
+            if args.delay_seconds > 0:
+                print(f"[{_ts()}] ⏳ Waiting {args.delay_seconds}s ({args.delay_seconds / 60:.1f} mins) before next chapter...")
+                time.sleep(args.delay_seconds)
+    except KeyboardInterrupt:
+        print(f"[{_ts()}] 🛑 Local Translation Worker interrupted. Shutting down...")
+    finally:
+        if use_lease and lease_held:
+            try:
+                released = release_translator_lease(
+                    worker_id=worker_id,
+                    gas_url=args.gas_url,
+                    passcode=args.gas_passcode,
+                )
+                print(f"[{_ts()}] 🔓 Released translator lease (worker_id='{worker_id}', released={released})")
+            except Exception as exc:
+                print(f"[{_ts()}] ⚠️ Failed to release translator lease on exit: {exc}")
 
 
 if __name__ == "__main__":
