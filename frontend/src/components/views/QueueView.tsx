@@ -374,7 +374,10 @@ export function QueueView({
 
         if (stepFilter === "all") {
           const hasInProgress = allStepKeys.some(
-            (k) => normalizeStatus(q[k + "status"]) === "กำลังทำ"
+            (k) => {
+              const st = normalizeStatus(q[k + "status"])
+              return st === "กำลังทำ" || st === "กำลังดึง" || st === "รอแปล"
+            }
           )
           if (statusFilter === "เสร็จแล้ว") {
             if (!isFinished) return false
@@ -408,7 +411,7 @@ export function QueueView({
       // Assignee filter
       if (assigneeFilter !== "all") {
         const isPratchaya = String(q.translatorname || (manga && manga.lockedtranslator) || "").toLowerCase().includes("pratchaya")
-        const isExtractActive = String(q.extractstatus || "").trim() === "กำลังทำ" || String(q.extractstatus || "").trim() === "รอเริ่ม"
+        const isExtractActive = ["กำลังทำ", "กำลังดึง", "รอแปล", "รอเริ่ม"].includes(String(q.extractstatus || "").trim())
 
         const resolvedUploader = (q.uploadername || "").trim()
         const resolvedExtractor = (isPratchaya && !isExtractActive ? "Pratchaya" : (q.extractorname || "Kikkuk")).trim()
@@ -662,9 +665,19 @@ export function QueueView({
   const renderStatusBadge = (item: any, step: string, statusVal: string) => {
     const status = statusVal || "รอเริ่ม"
     const isSkipped = status === "Skipped" || String(status).toLowerCase() === "skip" || status === "ข้าม"
+    const isExtracting = status === "กำลังดึง"
+    const isWaitingTranslate = status === "รอแปล"
     let variant: "default" | "success" | "warning" | "secondary" = "secondary"
     if (status === "เสร็จแล้ว") variant = "success"
     else if (status === "กำลังทำ") variant = "warning"
+
+    const customClass = isSkipped
+      ? "cursor-pointer whitespace-nowrap bg-slate-800/80 text-slate-400 border border-slate-700 hover:border-slate-500 hover:text-slate-200 transition-all font-mono text-[11px] uppercase tracking-wider"
+      : isExtracting
+        ? "cursor-pointer whitespace-nowrap bg-cyan-500/15 text-cyan-300 border border-cyan-500/40 hover:scale-105 transition-transform"
+        : isWaitingTranslate
+          ? "cursor-pointer whitespace-nowrap bg-violet-500/15 text-violet-300 border border-violet-500/40 hover:scale-105 transition-transform"
+          : "cursor-pointer whitespace-nowrap hover:scale-105 transition-transform"
 
     return (
       <Badge
@@ -675,11 +688,7 @@ export function QueueView({
           setActiveStepKey(step)
           setStepModalOpen(true)
         }}
-        className={
-          isSkipped
-            ? "cursor-pointer whitespace-nowrap bg-slate-800/80 text-slate-400 border border-slate-700 hover:border-slate-500 hover:text-slate-200 transition-all font-mono text-[11px] uppercase tracking-wider"
-            : "cursor-pointer whitespace-nowrap hover:scale-105 transition-transform"
-        }
+        className={customClass}
       >
         {isSkipped ? "skip" : status}
       </Badge>
@@ -1474,7 +1483,7 @@ export function QueueView({
                     <TableCell className="px-2.5 py-3 whitespace-nowrap">
                       {(() => {
                         const isPratchaya = String(q.translatorname || (manga && manga.lockedtranslator) || "").toLowerCase().includes("pratchaya");
-                        const isExtractActive = String(q.extractstatus || "").trim() === "กำลังทำ" || String(q.extractstatus || "").trim() === "รอเริ่ม";
+                        const isExtractActive = ["กำลังทำ", "กำลังดึง", "รอแปล", "รอเริ่ม"].includes(String(q.extractstatus || "").trim());
                         const effectiveExtractStatus = (isPratchaya && !isExtractActive) ? "skip" : q.extractstatus;
                         const extractSubLabel = isPratchaya && !isExtractActive ? "Pratchaya แปล" : (q.extractorname || "Kikkuk");
                         return (

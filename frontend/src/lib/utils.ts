@@ -348,6 +348,8 @@ export function isQueueStepDone(q: any, step: string, manga?: any): boolean {
   const strStatus = String(rawStatus || "").trim()
   const isActivelyPending =
     strStatus === "กำลังทำ" ||
+    strStatus === "กำลังดึง" ||
+    strStatus === "รอแปล" ||
     strStatus === "รอเริ่ม" ||
     strStatus.toLowerCase() === "in progress" ||
     strStatus.toLowerCase() === "pending"

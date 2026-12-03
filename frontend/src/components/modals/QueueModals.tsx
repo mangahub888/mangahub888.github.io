@@ -646,9 +646,10 @@ export function UpdateQueueModal({
                   onChange={(e) => setExtractStatus(e.target.value)}
                 >
                   <option value="รอเริ่ม">รอเริ่ม</option>
+                  <option value="กำลังดึง">กำลังดึง</option>
+                  <option value="รอแปล">รอแปล</option>
                   <option value="กำลังทำ">กำลังทำ</option>
                   <option value="เสร็จแล้ว">เสร็จแล้ว</option>
-                  <option value="skip">ข้าม</option>
                   <option value="skip">ข้าม (skip)</option>
                 </select>
               </div>
@@ -1007,6 +1008,12 @@ export function StepUpdateModal({
               onChange={(e) => setStatus(e.target.value)}
             >
               <option value="รอเริ่ม">⏸️ รอเริ่ม</option>
+              {step === "extract" && (
+                <React.Fragment>
+                  <option value="กำลังดึง">🔍 กำลังดึง</option>
+                  <option value="รอแปล">🌐 รอแปล</option>
+                </React.Fragment>
+              )}
               <option value="กำลังทำ">⚙️ กำลังทำ</option>
               <option value="เสร็จแล้ว">✅ เสร็จแล้ว</option>
               {(step === "extract" || step === "ocr") && (

@@ -13,7 +13,7 @@
 ## Task Slices & Micro-Commit Checklist
 
 - [x] Slice 1: Cloud OCR sets `extractstatus = "รอแปล"` when `doc_url` is present & remove Cloud Translate from `.github/workflows/gdrive_ocr.yml` (Verify -> `/scrutinize` -> `ship` -> commit)
-- [ ] Slice 2: Frontend UI 4-status support (`รอเริ่ม`, `กำลังดึง`, `รอแปล`, `เสร็จแล้ว`) in `frontend/src/` (Verify -> `/scrutinize` -> `ship` -> commit)
+- [x] Slice 2: Frontend UI 4-status support (`รอเริ่ม`, `กำลังดึง`, `รอแปล`, `เสร็จแล้ว`) in `frontend/src/` (Verify -> `/scrutinize` -> `ship` -> commit)
 - [ ] Slice 3: Add `tools/translator/local_worker.py` + `tools/translator/install_worker_startup.ps1` with unit tests (Verify -> `/scrutinize` -> `ship` -> commit)
 
 ## Acceptance Criteria
