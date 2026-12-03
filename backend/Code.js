@@ -650,6 +650,12 @@ function doPost(e) {
       case 'CHECK_KUAIKAN_WALLET':
         result = checkKuaikanWalletStatus();
         break;
+      case 'SETUP_KUAIKAN_WALLET_6H_TRIGGER':
+        result = { message: createKuaikanWallet6HourTrigger() };
+        break;
+      case 'DELETE_KUAIKAN_WALLET_6H_TRIGGER':
+        result = { message: deleteKuaikanWallet6HourTrigger() };
+        break;
       case 'SET_KUAIKAN_COIN_ALERT':
         result = setKuaikanCoinAlert(payload);
         break;
@@ -9068,6 +9074,27 @@ function triggerGitHubReadRealmTrackerPipeline(triggerSource) {
     console.error('triggerGitHubReadRealmTrackerPipeline error:', err);
     return { success: false, error: err.toString() };
   }
+}
+
+function createKuaikanWallet6HourTrigger() {
+  deleteKuaikanWallet6HourTrigger();
+  const trigger = ScriptApp.newTrigger('checkKuaikanWalletStatus')
+    .timeBased()
+    .everyHours(6)
+    .create();
+  return '✓ สร้าง Trigger ซิงก์ยอดเหรียญและ VIP KuaiKan ทุกๆ 6 ชั่วโมงเรียบร้อยแล้ว (TriggerID: ' + trigger.getUniqueId() + ')';
+}
+
+function deleteKuaikanWallet6HourTrigger() {
+  const triggers = ScriptApp.getProjectTriggers();
+  let deleted = 0;
+  triggers.forEach(t => {
+    if (t.getHandlerFunction() === 'checkKuaikanWalletStatus') {
+      ScriptApp.deleteTrigger(t);
+      deleted++;
+    }
+  });
+  return '✓ ลบ Trigger ซิงก์ยอดเหรียญ/VIP KuaiKan แล้ว ' + deleted + ' รายการ';
 }
 
 function createReadRealm6HourTrigger() {
