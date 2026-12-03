@@ -1,0 +1,23 @@
+# Summary: Auto-OCR 4-Status Flow & Local Antigravity Translation Worker (2026-12-03)
+
+> Ticket: [0017-auto-ocr-and-local-translation-worker.md](../tickets/0017-auto-ocr-and-local-translation-worker.md)
+
+## 1. Problem Encountered
+- `.github/workflows/gdrive_ocr.yml` previously chained into Cloud translation requiring `GEMINI_API_KEY`, whereas the team's primary translator uses `--provider antigravity` (`agy` CLI), which requires local interactive OAuth login and cannot run unattended on GitHub-hosted runners.
+- The `extractstatus` (คอลัมน์ดึงคำ) column only had 3 statuses (`รอเริ่ม`, `กำลังทำ`, `เสร็จแล้ว`) with no intermediate `รอแปล` handoff state between Cloud OCR and Local Translation.
+
+## 2. Solution / How It Was Fixed
+1. **Slice 1 — Cloud OCR Handoff (`97bb404`):**
+   - Added `update_gas_extract_status()` in `tools/gdrive_ocr_job.py` calling GAS `UPDATE_QUEUE_STEP` (`step="extract"`, `status="รอแปล"`) right after `COMPLETE_MANGA_OCR` whenever `doc_url` is present.
+   - Removed `--defer-gas-notify`, `Auto-Translate OCR .TXT`, and `GEMINI_API_KEY` from `.github/workflows/gdrive_ocr.yml`.
+2. **Slice 2 — Frontend 4-Status UI (`b392f3b`):**
+   - Updated `frontend/src/lib/utils.ts` (`isActivelyPending`), `QueueView.tsx` (`renderStatusBadge`, `isExtractActive`, `hasInProgress`), and `QueueModals.tsx` dropdowns to support `กำลังดึง` (cyan) and `รอแปล` (violet).
+3. **Slice 3 — Local Boot Worker & Startup Installer:**
+   - Added `tools/translator/local_worker.py` to poll GAS `GET_DASHBOARD_DATA` for `extractstatus == "รอแปล"`, run `python -u -m tools.translator.cli --provider antigravity --mode auto --session-slug manga-<id>`, mark `extractstatus = "เสร็จแล้ว"` on success, and sleep `600s` between chapters (with `--once`, `--dry-run`, and optional `--lock-status` for multi-machine setups).
+   - Added `tools/translator/install_worker_startup.ps1` to register/unregister `MangaHub-LocalTranslationWorker` in Windows Task Scheduler (`AtLogon`).
+
+## 3. Data / Evidence Used to Solve It
+- Verified `backend/Code.js` already exposes `UPDATE_QUEUE_STEP` (`step: "extract"`, `status`) so no GAS redeploy was needed.
+- Verified Slice 1 & Slice 3 with Python `unittest.mock` tests (GAS payload assertions, lock/revert flow, YAML validation).
+- Verified Slice 2 with `npm --prefix frontend run build` (`tsc -b && vite build`, 0 errors).
+- Verified `install_worker_startup.ps1` with PowerShell AST parser (`PS1 SYNTAX OK`).

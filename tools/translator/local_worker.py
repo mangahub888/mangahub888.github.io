@@ -1,0 +1,283 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Local Boot Translation Worker for MangaHub Auto-OCR -> Antigravity Pipeline.
+
+Polls GAS (GET_DASHBOARD_DATA) for WorkQueue items where extractstatus == "รอแปล"
+with a valid Google Drive folder_id and Google Docs doc_url, translates them
+sequentially using `tools.translator.cli --provider antigravity --mode auto`,
+updates GAS extractstatus -> "เสร็จแล้ว" on success, and waits 10 minutes (600s)
+between chapters.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+import time
+import urllib.request
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+DEFAULT_GAS_URL = (
+    "https://script.google.com/macros/s/"
+    "AKfycbzG1H1eBoTsF7Omfso8v23N6HidWXU4kS-yyf0xDunb2BoZgPiUYPIOO2vMLSvYWwHsnw/exec"
+)
+DEFAULT_PASSCODE = "10211032"
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+
+if sys.stdout is not None:
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
+
+def _ts() -> str:
+    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def extract_drive_folder_id(worklink: str) -> str:
+    """Extracts a Google Drive folder ID from a WorkQueue worklink string."""
+    text = str(worklink or "")
+    m = re.search(r"drive\.google\.com/drive/(?:u/\d+/)?folders/([A-Za-z0-9_-]{10,})", text)
+    if m:
+        return m.group(1)
+    m = re.search(r"drive\.google\.com/open\?id=([A-Za-z0-9_-]{10,})", text)
+    if m:
+        return m.group(1)
+    return ""
+
+
+def extract_doc_url(manga: Optional[Dict[str, Any]], queue_item: Optional[Dict[str, Any]] = None) -> str:
+    """Resolves Google Docs reference URL from manga settings or queue item."""
+    candidates: List[str] = []
+    for obj in (manga or {}, queue_item or {}):
+        for key in ("docurl", "doc_url", "googledoc", "google_doc", "refdoc", "workdoc"):
+            val = str(obj.get(key) or "").strip()
+            if val:
+                candidates.append(val)
+    for c in candidates:
+        if "docs.google.com/document" in c:
+            return c
+    return candidates[0] if candidates else ""
+
+
+def post_gas(action: str, payload: Dict[str, Any], gas_url: str = DEFAULT_GAS_URL, passcode: str = DEFAULT_PASSCODE) -> Dict[str, Any]:
+    body = {
+        "action": action,
+        "passcode": passcode,
+        "payload": payload,
+    }
+    req = urllib.request.Request(
+        gas_url,
+        data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=45) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def fetch_pending_translate_items(
+    gas_url: str = DEFAULT_GAS_URL,
+    passcode: str = DEFAULT_PASSCODE,
+    target_status: str = "รอแปล",
+) -> List[Dict[str, Any]]:
+    """Polls GAS GET_DASHBOARD_DATA and returns queue items ready for local translation."""
+    res = post_gas("GET_DASHBOARD_DATA", {}, gas_url=gas_url, passcode=passcode)
+    data = res.get("data", res) if isinstance(res, dict) else {}
+    queue_list = data.get("queue") or data.get("queueList") or data.get("workQueue") or []
+    manga_list = data.get("manga") or data.get("mangaList") or []
+
+    manga_by_id = {
+        str(m.get("mangaid") or m.get("id") or "").strip(): m
+        for m in manga_list
+        if isinstance(m, dict)
+    }
+
+    ready: List[Dict[str, Any]] = []
+    for item in queue_list:
+        if not isinstance(item, dict):
+            continue
+        extract_st = str(item.get("extractstatus") or "").strip()
+        if extract_st != target_status:
+            continue
+
+        folder_id = extract_drive_folder_id(str(item.get("worklink") or ""))
+        manga_id = str(item.get("mangaid") or "").strip()
+        manga = manga_by_id.get(manga_id)
+        doc_url = extract_doc_url(manga, item)
+
+        if not folder_id or not doc_url:
+            continue
+
+        chapter_raw = str(item.get("chapter") or "").strip()
+        chapter_clean = re.sub(r"[^\d.]", "", chapter_raw) or chapter_raw
+        ready.append({
+            "queue_id": str(item.get("queueid") or item.get("id") or "").strip(),
+            "manga_id": manga_id,
+            "manga_name": (manga.get("manganame") if manga else "") or str(item.get("manganame") or ""),
+            "chapter": chapter_clean,
+            "folder_id": folder_id,
+            "doc_url": doc_url,
+            "session_slug": f"manga-{manga_id or folder_id}",
+        })
+    return ready
+
+
+def update_extract_status(
+    queue_id: str,
+    status: str,
+    gas_url: str = DEFAULT_GAS_URL,
+    passcode: str = DEFAULT_PASSCODE,
+) -> bool:
+    if not queue_id:
+        return False
+    res = post_gas(
+        "UPDATE_QUEUE_STEP",
+        {"queueId": str(queue_id), "step": "extract", "status": status},
+        gas_url=gas_url,
+        passcode=passcode,
+    )
+    return bool(isinstance(res, dict) and res.get("status") == "success")
+
+
+def build_translate_command(
+    item: Dict[str, Any],
+    provider: str = "antigravity",
+    output_dir: str = "./translated_output",
+) -> List[str]:
+    return [
+        sys.executable,
+        "-u",
+        "-m",
+        "tools.translator.cli",
+        "--provider",
+        provider,
+        "--mode",
+        "auto",
+        "--session-slug",
+        item["session_slug"],
+        "--doc-url",
+        item["doc_url"],
+        "--folder-id",
+        item["folder_id"],
+        "--chapter-num",
+        str(item["chapter"]),
+        "--output-dir",
+        output_dir,
+    ]
+
+
+def process_one_item(
+    item: Dict[str, Any],
+    *,
+    provider: str = "antigravity",
+    output_dir: str = "./translated_output",
+    gas_url: str = DEFAULT_GAS_URL,
+    passcode: str = DEFAULT_PASSCODE,
+    lock_status: str = "",
+) -> Tuple[bool, int]:
+    """Translates a single queue item via tools.translator.cli and updates GAS on success."""
+    qid = item["queue_id"]
+    label = f"{item['manga_name'] or item['session_slug']} Ch.{item['chapter']} (Queue {qid})"
+    print(f"[{_ts()}] 🚀 Starting translation: {label}")
+
+    if lock_status:
+        try:
+            update_extract_status(qid, lock_status, gas_url=gas_url, passcode=passcode)
+            print(f"[{_ts()}] 🔒 Locked Queue {qid} -> extractstatus='{lock_status}'")
+        except Exception as exc:
+            print(f"[{_ts()}] ⚠️ Lock warning for Queue {qid}: {exc}")
+
+    cmd = build_translate_command(item, provider=provider, output_dir=output_dir)
+    proc = subprocess.run(cmd, cwd=str(PROJECT_ROOT))
+    if proc.returncode == 0:
+        ok = update_extract_status(qid, "เสร็จแล้ว", gas_url=gas_url, passcode=passcode)
+        if ok:
+            print(f"[{_ts()}] ✅ Completed & updated GAS extractstatus='เสร็จแล้ว' for {label}")
+        else:
+            print(f"[{_ts()}] ⚠️ Translation succeeded but GAS status update returned non-success for {label}")
+        return True, 0
+
+    print(f"[{_ts()}] ❌ Translation failed (exit={proc.returncode}) for {label}")
+    if lock_status:
+        try:
+            update_extract_status(qid, "รอแปล", gas_url=gas_url, passcode=passcode)
+            print(f"[{_ts()}] 🔓 Reverted Queue {qid} -> extractstatus='รอแปล'")
+        except Exception as exc:
+            print(f"[{_ts()}] ⚠️ Revert warning for Queue {qid}: {exc}")
+    return False, proc.returncode
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="MangaHub Local Boot Translation Worker")
+    parser.add_argument("--gas-url", default=DEFAULT_GAS_URL, help="GAS Web App exec URL")
+    parser.add_argument("--gas-passcode", default=DEFAULT_PASSCODE, help="GAS Passcode")
+    parser.add_argument("--provider", default="antigravity", help="Translator provider (default: antigravity)")
+    parser.add_argument("--status", default="รอแปล", help="Target extractstatus to poll (default: รอแปล)")
+    parser.add_argument("--lock-status", default="", help="Optional intermediate lock status for multi-machine setups (e.g. กำลังทำ)")
+    parser.add_argument("--delay-seconds", type=int, default=600, help="Delay in seconds between chapters (default: 600)")
+    parser.add_argument("--poll-interval", type=int, default=120, help="Poll interval in seconds when idle (default: 120)")
+    parser.add_argument("--output-dir", default="./translated_output", help="Local output directory")
+    parser.add_argument("--once", action="store_true", help="Process at most one chapter and exit")
+    parser.add_argument("--dry-run", action="store_true", help="List pending items without translating")
+    args = parser.parse_args()
+
+    print(
+        f"[{_ts()}] 🤖 Local Translation Worker online "
+        f"(provider={args.provider}, target='{args.status}', delay={args.delay_seconds}s, poll={args.poll_interval}s)"
+    )
+
+    while True:
+        try:
+            items = fetch_pending_translate_items(
+                gas_url=args.gas_url,
+                passcode=args.gas_passcode,
+                target_status=args.status,
+            )
+        except Exception as exc:
+            print(f"[{_ts()}] ⚠️ Failed to poll GAS: {exc}")
+            if args.once or args.dry_run:
+                sys.exit(1)
+            time.sleep(max(10, args.poll_interval))
+            continue
+
+        if args.dry_run:
+            print(f"[{_ts()}] 📋 Found {len(items)} item(s) with extractstatus='{args.status}':")
+            for it in items:
+                print(f"  - Queue {it['queue_id']}: {it['manga_name']} Ch.{it['chapter']} (folder={it['folder_id']}, slug={it['session_slug']})")
+            return
+
+        if not items:
+            if args.once:
+                print(f"[{_ts()}] ℹ️ No items with extractstatus='{args.status}'. Exiting (--once).")
+                return
+            print(f"[{_ts()}] 💤 No '{args.status}' items found. Sleeping {args.poll_interval}s...")
+            time.sleep(max(10, args.poll_interval))
+            continue
+
+        first = items[0]
+        process_one_item(
+            first,
+            provider=args.provider,
+            output_dir=args.output_dir,
+            gas_url=args.gas_url,
+            passcode=args.gas_passcode,
+            lock_status=args.lock_status,
+        )
+
+        if args.once:
+            return
+
+        if args.delay_seconds > 0:
+            print(f"[{_ts()}] ⏳ Waiting {args.delay_seconds}s ({args.delay_seconds / 60:.1f} mins) before next chapter...")
+            time.sleep(args.delay_seconds)
+
+
+if __name__ == "__main__":
+    main()
