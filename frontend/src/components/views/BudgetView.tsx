@@ -217,41 +217,51 @@ export function BudgetView({
     return list
   }, [periodTransactions, typeFilter])
 
-  // Stats: แยกภาษีหัก ณ ที่จ่าย 3% และกองกลาง 10% ออกจากรายจ่ายดำเนินงานจริง ไม่นำมาบวกทับถมกัน
+  // Stats: แยกภาษีหัก ณ ที่จ่าย 3% และกองกลาง 10% ออกจากรายจ่ายดำเนินงานจริง ปัดเศษเป็นจำนวนเต็ม และหักทั้ง 10% + 3% ออกจากกำไรสุทธิ
   const stats = React.useMemo(() => {
-    let income = 0
-    let expenses = 0 // เฉพาะค่าใช้จ่ายดำเนินงานจริง (เช่น ค่าตอบแทนทีมงาน, ค่าลิขสิทธิ์)
-    let recordedTax3 = 0 // ยอดภาษีหัก ณ ที่จ่าย 3% ที่บันทึกไว้ (อยู่ในยอดค่าจ้างแล้ว ไม่บวกซ้ำในรายจ่าย)
-    let recordedTax10 = 0 // ยอดหักเข้ากองกลาง 10% ที่บันทึกไว้ (จัดสรรจากกำไร ไม่ใช่รายจ่าย)
+    let rawIncome = 0
+    let rawExpenses = 0 // เฉพาะค่าใช้จ่ายดำเนินงานจริง (เช่น ค่าตอบแทนทีมงาน, ค่าลิขสิทธิ์)
+    let rawRecordedTax3 = 0 // ยอดภาษีหัก ณ ที่จ่าย 3% ที่บันทึกไว้
+    let rawRecordedTax10 = 0 // ยอดหักเข้ากองกลาง 10% ที่บันทึกไว้ (จัดสรรจากกำไร)
 
     periodTransactions.forEach((t) => {
       const amount = parseFloat(t.amount) || 0
       if (t.type === "Income") {
-        income += amount
+        rawIncome += amount
       } else {
         if (isCentralFund10Transaction(t)) {
           // รายการหักเข้ากองกลาง 10% (จัดสรรกำไร)
-          recordedTax10 += amount
+          rawRecordedTax10 += amount
         } else if (isWithholdingTax3Transaction(t)) {
-          // รายการภาษีหัก ณ ที่จ่าย 3% (อยู่ในยอด Gross ของค่าจ้างแล้ว)
-          recordedTax3 += amount
+          // รายการภาษีหัก ณ ที่จ่าย 3%
+          rawRecordedTax3 += amount
         } else {
           // รายจ่ายดำเนินงานจริง
-          expenses += amount
+          rawExpenses += amount
         }
       }
     })
 
+    // ปัดเศษยอดสรุปเป็นจำนวนเต็มให้ตรงกันทุกการ์ด
+    const income = Math.round(rawIncome)
+    const expenses = Math.round(rawExpenses)
+    const recordedTax3 = Math.round(rawRecordedTax3)
+    const recordedTax10 = Math.round(rawRecordedTax10)
+
     // กำไรจากการดำเนินงาน = รายได้รวม - รายจ่ายดำเนินงานจริง
     const operatingProfit = income - expenses
-    // ภาษีหัก ณ ที่จ่าย 3% แนะนำ (คำนวณ 3% จากรายจ่ายดำเนินงานจริง)
-    const suggestedTax3 = Number((expenses * 0.03).toFixed(2))
-    // ภาษีหักเข้ากองกลาง 10% แนะนำ (คำนวณ 10% จากกำไรดำเนินงาน)
-    const suggestedTax10 = Number((Math.max(0, operatingProfit) * 0.1).toFixed(2))
-    // ยอดหักเข้ากองกลาง: ใช้ยอดที่บันทึกจริง ถ้ายังไม่ได้บันทึกใช้ยอดประมาณการ 10% (เมื่อมีกำไร)
-    const allocatedTax10 = recordedTax10 > 0 ? recordedTax10 : (operatingProfit > 0 ? suggestedTax10 : 0)
-    // กำไรสุทธิ = รายได้รวม - รายจ่ายดำเนินงานจริง - กองกลาง 10%
-    const netProfit = operatingProfit - allocatedTax10
+    // ภาษีหัก ณ ที่จ่าย 3% แนะนำ (คำนวณ 3% จากรายจ่ายดำเนินงานจริง ปัดเศษจำนวนเต็ม)
+    const suggestedTax3 = Math.round(expenses * 0.03)
+    // ภาษีหักเข้ากองกลาง 10% แนะนำ (คำนวณ 10% จากกำไรดำเนินงาน ปัดเศษจำนวนเต็ม)
+    const suggestedTax10 = Math.round(Math.max(0, operatingProfit) * 0.1)
+    // ยอดหักเข้ากองกลาง 10%: ใช้ยอดที่บันทึกจริง ถ้ายังไม่ได้บันทึกใช้ยอดประมาณการ 10% (เมื่อมีกำไร)
+    const allocatedTax10 =
+      recordedTax10 > 0 ? recordedTax10 : operatingProfit > 0 ? suggestedTax10 : 0
+    // ยอดภาษี 3%: ใช้ยอดที่บันทึกจริง ถ้ายังไม่ได้บันทึกใช้ยอดประมาณการ 3% (เมื่อมีรายจ่ายดำเนินงาน)
+    const allocatedTax3 =
+      recordedTax3 > 0 ? recordedTax3 : expenses > 0 ? suggestedTax3 : 0
+    // กำไรสุทธิ = กำไรดำเนินงาน - กองกลาง 10% - ภาษีหัก ณ ที่จ่าย 3%
+    const netProfit = operatingProfit - allocatedTax10 - allocatedTax3
 
     return {
       income,
@@ -261,6 +271,7 @@ export function BudgetView({
       recordedTax10,
       suggestedTax3,
       suggestedTax10,
+      allocatedTax3,
       allocatedTax10,
       netProfit,
     }
@@ -327,14 +338,12 @@ export function BudgetView({
     const monthLabel = monthFilter === "all" ? "ทั้งหมด" : (THAI_MONTHS[Number(monthFilter) - 1] || monthFilter)
 
     if (mode === "tax3") {
-      const calculated = (stats.expenses * 0.03).toFixed(2)
-      setTaxAmount(calculated)
-      setTaxNote(`ภาษีหัก ณ ที่จ่าย 3% คำนวณจากยอดรายจ่ายดำเนินงาน ฿${stats.expenses.toLocaleString(undefined, { minimumFractionDigits: 2 })} (รอบเดือน ${monthLabel})`)
+      setTaxAmount(String(stats.suggestedTax3))
+      setTaxNote(`ภาษีหัก ณ ที่จ่าย 3% คำนวณจากยอดรายจ่ายดำเนินงาน ฿${stats.expenses.toLocaleString()} (รอบเดือน ${monthLabel})`)
     } else {
       const profit = Math.max(0, stats.operatingProfit)
-      const calculated = (profit * 0.1).toFixed(2)
-      setTaxAmount(calculated)
-      setTaxNote(`ภาษี 10% (หักเข้ากองกลาง) คำนวณจากกำไรดำเนินงาน ฿${profit.toLocaleString(undefined, { minimumFractionDigits: 2 })} (รอบเดือน ${monthLabel})`)
+      setTaxAmount(String(stats.suggestedTax10))
+      setTaxNote(`ภาษี 10% (หักเข้ากองกลาง) คำนวณจากกำไรดำเนินงาน ฿${profit.toLocaleString()} (รอบเดือน ${monthLabel})`)
     }
     setTaxModalOpen(true)
   }
@@ -343,14 +352,12 @@ export function BudgetView({
     setTaxMode(mode)
     const monthLabel = monthFilter === "all" ? "ทั้งหมด" : (THAI_MONTHS[Number(monthFilter) - 1] || monthFilter)
     if (mode === "tax3") {
-      const calculated = (stats.expenses * 0.03).toFixed(2)
-      setTaxAmount(calculated)
-      setTaxNote(`ภาษีหัก ณ ที่จ่าย 3% คำนวณจากยอดรายจ่ายดำเนินงาน ฿${stats.expenses.toLocaleString(undefined, { minimumFractionDigits: 2 })} (รอบเดือน ${monthLabel})`)
+      setTaxAmount(String(stats.suggestedTax3))
+      setTaxNote(`ภาษีหัก ณ ที่จ่าย 3% คำนวณจากยอดรายจ่ายดำเนินงาน ฿${stats.expenses.toLocaleString()} (รอบเดือน ${monthLabel})`)
     } else {
       const profit = Math.max(0, stats.operatingProfit)
-      const calculated = (profit * 0.1).toFixed(2)
-      setTaxAmount(calculated)
-      setTaxNote(`ภาษี 10% (หักเข้ากองกลาง) คำนวณจากกำไรดำเนินงาน ฿${profit.toLocaleString(undefined, { minimumFractionDigits: 2 })} (รอบเดือน ${monthLabel})`)
+      setTaxAmount(String(stats.suggestedTax10))
+      setTaxNote(`ภาษี 10% (หักเข้ากองกลาง) คำนวณจากกำไรดำเนินงาน ฿${profit.toLocaleString()} (รอบเดือน ${monthLabel})`)
     }
   }
 
@@ -555,7 +562,7 @@ export function BudgetView({
         <div>
           <h2 className="text-2xl font-bold text-white">งบประมาณและบัญชี</h2>
           <p className="text-sm text-slate-400">
-            โครงสร้างบัญชี: รายได้รวม - รายจ่ายดำเนินงานจริง = กำไรก่อนหักกองกลาง | หักกองกลาง 10% = กำไรสุทธิ (ภาษี 3% แยกติดตาม ไม่บวกทับถมในรายจ่าย)
+            โครงสร้างบัญชี: รายได้รวม - รายจ่ายดำเนินงานจริง = กำไรดำเนินงาน | หักกองกลาง 10% และภาษี 3% = กำไรสุทธิ (ปัดเศษจำนวนเต็ม)
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -626,10 +633,7 @@ export function BudgetView({
             <div>
               <p className="text-xs text-slate-400">รายได้รวม</p>
               <p className="text-xl font-bold text-emerald-400 mt-1 font-mono">
-                {stats.income.toLocaleString(undefined, {
-                  minimumFractionDigits: 2,
-                })}{" "}
-                ฿
+                {stats.income.toLocaleString()} ฿
               </p>
             </div>
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-400 shrink-0">
@@ -645,10 +649,7 @@ export function BudgetView({
             <div>
               <p className="text-xs text-slate-400">รายจ่ายรวม (ดำเนินงาน)</p>
               <p className="text-xl font-bold text-rose-400 mt-1 font-mono">
-                {stats.expenses.toLocaleString(undefined, {
-                  minimumFractionDigits: 2,
-                })}{" "}
-                ฿
+                {stats.expenses.toLocaleString()} ฿
               </p>
             </div>
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-500/20 text-rose-400 shrink-0">
@@ -665,14 +666,11 @@ export function BudgetView({
               <div className="flex items-center gap-1.5">
                 <p className="text-xs text-cyan-300 font-semibold">กำไรสุทธิ</p>
                 <Badge variant="outline" className="text-[9px] px-1 py-0 border-cyan-500/40 text-cyan-300">
-                  หลังหักกองกลาง
+                  หลังหัก 10% & 3%
                 </Badge>
               </div>
               <p className={`text-xl font-bold mt-1 font-mono ${stats.netProfit >= 0 ? "text-cyan-300" : "text-rose-400"}`}>
-                {stats.netProfit.toLocaleString(undefined, {
-                  minimumFractionDigits: 2,
-                })}{" "}
-                ฿
+                {stats.netProfit.toLocaleString()} ฿
               </p>
             </div>
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500/20 text-cyan-400 shrink-0">
@@ -680,14 +678,19 @@ export function BudgetView({
             </div>
           </div>
           <div className="text-[11px] text-slate-400 mt-2 flex flex-col gap-0.5">
-            <span>กำไรดำเนินงาน: <strong className="text-slate-200 font-mono">฿{stats.operatingProfit.toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong></span>
-            <span className="text-[10px] text-slate-400">
-              {stats.recordedTax10 > 0 ? (
-                <>หักกองกลางแล้ว: <strong className="text-indigo-300 font-mono">-฿{stats.recordedTax10.toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong></>
-              ) : stats.operatingProfit > 0 ? (
-                <>หักประมาณการกองกลาง 10%: <strong className="text-indigo-300 font-mono">-฿{stats.suggestedTax10.toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong></>
-              ) : null}
-            </span>
+            <span>กำไรดำเนินงาน: <strong className="text-slate-200 font-mono">฿{stats.operatingProfit.toLocaleString()}</strong></span>
+            {stats.allocatedTax10 > 0 && (
+              <span className="text-[10px] text-slate-400">
+                {stats.recordedTax10 > 0 ? "หักกองกลาง 10%:" : "หักประมาณการ 10%:"}{" "}
+                <strong className="text-indigo-300 font-mono">-฿{stats.allocatedTax10.toLocaleString()}</strong>
+              </span>
+            )}
+            {stats.allocatedTax3 > 0 && (
+              <span className="text-[10px] text-slate-400">
+                {stats.recordedTax3 > 0 ? "หักภาษี 3%:" : "หักประมาณการ 3%:"}{" "}
+                <strong className="text-amber-300 font-mono">-฿{stats.allocatedTax3.toLocaleString()}</strong>
+              </span>
+            )}
           </div>
         </Card>
 
@@ -700,10 +703,7 @@ export function BudgetView({
                   ภาษีหัก ณ ที่จ่าย (3%)
                 </p>
                 <p className="text-xl font-bold text-amber-300 mt-1 font-mono">
-                  {stats.recordedTax3.toLocaleString(undefined, {
-                    minimumFractionDigits: 2,
-                  })}{" "}
-                  ฿
+                  {stats.allocatedTax3.toLocaleString()} ฿
                 </p>
               </div>
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/20 text-amber-300 shrink-0">
@@ -711,7 +711,7 @@ export function BudgetView({
               </div>
             </div>
             <p className="text-[10.5px] text-amber-400/80 mt-1">
-              อยู่ในยอดค่าจ้าง (นำส่งสรรพากร)
+              คำนวณ 3% จากรายจ่ายดำเนินงาน (หักจากกำไรสุทธิ)
             </p>
           </div>
           <div className="mt-2.5 pt-2 border-t border-amber-500/20 flex items-center justify-between gap-1">
@@ -720,9 +720,9 @@ export function BudgetView({
                 บันทึกนำส่งแล้ว
               </Badge>
             ) : (
-              <span className="text-[10px] text-amber-300/80 font-mono">
-                แนะนำ 3%: ฿{stats.suggestedTax3.toLocaleString()}
-              </span>
+              <Badge variant="outline" className="border-amber-400/40 text-amber-300 text-[10px]">
+                ประมาณการ 3%
+              </Badge>
             )}
             <Button
               type="button"
@@ -745,10 +745,7 @@ export function BudgetView({
                   ภาษี 10% (กองกลาง)
                 </p>
                 <p className="text-xl font-bold text-indigo-300 mt-1 font-mono">
-                  {(stats.recordedTax10 > 0 ? stats.recordedTax10 : stats.suggestedTax10).toLocaleString(undefined, {
-                    minimumFractionDigits: 2,
-                  })}{" "}
-                  ฿
+                  {stats.allocatedTax10.toLocaleString()} ฿
                 </p>
               </div>
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500/20 text-indigo-300 shrink-0">
@@ -1186,8 +1183,8 @@ export function BudgetView({
                 <span className="font-mono text-slate-200">
                   ฿
                   {taxMode === "tax3"
-                    ? stats.expenses.toLocaleString(undefined, { minimumFractionDigits: 2 })
-                    : Math.max(0, stats.operatingProfit).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    ? stats.expenses.toLocaleString()
+                    : Math.max(0, stats.operatingProfit).toLocaleString()}
                 </span>
               </div>
               <div className="flex items-center justify-between text-slate-400">
@@ -1203,14 +1200,14 @@ export function BudgetView({
                 <span className="font-mono text-emerald-400 text-sm font-bold">
                   ฿
                   {taxMode === "tax3"
-                    ? (stats.expenses * 0.03).toLocaleString(undefined, { minimumFractionDigits: 2 })
-                    : (Math.max(0, stats.operatingProfit) * 0.1).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    ? stats.suggestedTax3.toLocaleString()
+                    : stats.suggestedTax10.toLocaleString()}
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 pt-1 leading-relaxed">
                 {taxMode === "tax3"
-                  ? "💡 ภาษีหัก ณ ที่จ่าย 3% รวมอยู่ในยอดค่าตอบแทนทีมงานแล้ว จึงไม่นำมาบวกทับถมในรายจ่ายรวม (บันทึกเพื่อตรวจสอบการนำส่ง)"
-                  : "💡 กองกลาง 10% เป็นการจัดสรรส่วนแบ่งจากกำไร ไม่ใช่รายจ่ายดำเนินงาน โดยจะถูกนำไปหักออกจากกำไรสุทธิ"}
+                  ? "💡 ภาษีหัก ณ ที่จ่าย 3% คำนวณจากรายจ่ายดำเนินงานจริง (ปัดเศษจำนวนเต็ม) และหักออกจากกำไรสุทธิร่วมกับกองกลาง 10%"
+                  : "💡 กองกลาง 10% เป็นการจัดสรรส่วนแบ่งจากกำไรดำเนินงาน (ปัดเศษจำนวนเต็ม) โดยจะถูกนำไปหักออกจากกำไรสุทธิ"}
               </p>
             </div>
 
