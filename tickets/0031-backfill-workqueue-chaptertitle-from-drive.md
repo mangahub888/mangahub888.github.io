@@ -1,6 +1,6 @@
 # 0031: Backfill `WorkQueue.ChapterTitle` from Google Drive Raw Folder Names
 
-- **Status:** ready-for-agent
+- **Status:** done
 - **Blocked by:** none
 
 ## Goal
@@ -15,7 +15,7 @@ Backfill the `ChapterTitle` column for existing `WorkQueue` rows across all mang
 - Deploy via `clasp push` + `clasp deploy` and run batches until complete.
 
 ## Task Slices & Micro-Commit Checklist
-- [ ] **Slice 1:** Add `backfillWorkQueueChapterTitles` + `doPost` action in `backend/Code.js`, verify, deploy, and run backfill.
+- [x] **Slice 1:** Add `backfillWorkQueueChapterTitles` + `doPost` action in `backend/Code.js`, verify, deploy, and run backfill.
   - Verify -> `/scrutinize` -> ship -> commit
 
 ## Acceptance Criteria
@@ -24,4 +24,5 @@ Backfill the `ChapterTitle` column for existing `WorkQueue` rows across all mang
 3. Running `BACKFILL_WORK_QUEUE_CHAPTER_TITLES` populates `ChapterTitle` from Drive folder names for existing `WorkQueue` rows without overwriting already-populated rows.
 
 ## Resolution / Notes
-_(To be populated upon completion)_
+- Added `backfillWorkQueueChapterTitles(limit)` and `BACKFILL_WORK_QUEUE_CHAPTER_TITLES` in `backend/Code.js`, deployed as GAS `@157`.
+- Executed backfill batches from newest to oldest: **563 rows updated** (batches 1–6: 480/480 with 0 errors, including `第136话 一日男友`, `第135话 初吻，拿下！`, `第374话 叙旧`; older rows with deleted/inaccessible folders skipped cleanly).
