@@ -263,6 +263,14 @@ function doPost(e) {
       return createJsonResponse({ status: 'success', version: dvq.version, updatedAt: dvq.updatedAt, actor: dvq.actor, action: dvq.action, data: dvq });
     }
 
+    // Fast-path single-active translator worker lease (Script Properties + ScriptLock, no sheet reads)
+    if (action === 'CLAIM_TRANSLATOR_LEASE') {
+      return createJsonResponse(claimTranslatorLease_(payload));
+    }
+    if (action === 'RELEASE_TRANSLATOR_LEASE') {
+      return createJsonResponse(releaseTranslatorLease_(payload));
+    }
+
     // Read version BEFORE touching sheets so clients know which version their data matches
     let dataVersion = getDataVersion_();
 
@@ -12092,5 +12100,128 @@ function cleanupOcrWorkLinks() {
     console.error('cleanupOcrWorkLinks error:', err);
     return { success: false, error: err.toString() };
   } finally {
+  }
+}
+
+const TRANSLATOR_WORKER_LEASE_KEY = 'TRANSLATOR_WORKER_LEASE';
+
+/**
+ * Atomically claim or renew the single-active local translator worker lease.
+ * Stored in ScriptProperties under TRANSLATOR_WORKER_LEASE as { workerId, claimedAt, expiresAt, expiresAtMs }.
+ */
+function claimTranslatorLease_(payload) {
+  const req = payload && typeof payload === 'object' ? payload : {};
+  const workerId = String(req.workerId || '').trim();
+  if (!workerId) {
+    return { status: 'error', message: 'Missing workerId' };
+  }
+  const rawTtl = Number(req.ttlSeconds);
+  const ttlSeconds = Number.isFinite(rawTtl) && rawTtl > 0
+    ? Math.max(30, Math.min(86400, Math.floor(rawTtl)))
+    : 900;
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(5000);
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const raw = props.getProperty(TRANSLATOR_WORKER_LEASE_KEY);
+    let current = null;
+    if (raw) {
+      try {
+        current = JSON.parse(raw);
+      } catch (e) {
+        current = null;
+      }
+    }
+
+    const nowMs = Date.now();
+    const currentExpiresMs = current
+      ? (Number(current.expiresAtMs) || Date.parse(String(current.expiresAt || '')) || 0)
+      : 0;
+
+    if (current && current.workerId && currentExpiresMs > nowMs && current.workerId !== workerId) {
+      const expiresInSeconds = Math.max(0, Math.ceil((currentExpiresMs - nowMs) / 1000));
+      const info = {
+        acquired: false,
+        workerId: current.workerId,
+        claimedAt: current.claimedAt || '',
+        expiresAt: current.expiresAt || new Date(currentExpiresMs).toISOString(),
+        expiresInSeconds: expiresInSeconds
+      };
+      return Object.assign({ status: 'success' }, info, { data: info });
+    }
+
+    const claimedAt = (current && current.workerId === workerId && current.claimedAt)
+      ? current.claimedAt
+      : new Date(nowMs).toISOString();
+    const expiresAtMs = nowMs + ttlSeconds * 1000;
+    const expiresAt = new Date(expiresAtMs).toISOString();
+    const nextLease = {
+      workerId: workerId,
+      claimedAt: claimedAt,
+      expiresAt: expiresAt,
+      expiresAtMs: expiresAtMs,
+      updatedAt: new Date(nowMs).toISOString()
+    };
+    props.setProperty(TRANSLATOR_WORKER_LEASE_KEY, JSON.stringify(nextLease));
+
+    const info = {
+      acquired: true,
+      workerId: workerId,
+      claimedAt: claimedAt,
+      expiresAt: expiresAt,
+      expiresInSeconds: ttlSeconds
+    };
+    return Object.assign({ status: 'success' }, info, { data: info });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Atomically release the single-active local translator worker lease if held by workerId (or force=true).
+ */
+function releaseTranslatorLease_(payload) {
+  const req = payload && typeof payload === 'object' ? payload : {};
+  const workerId = String(req.workerId || '').trim();
+  const force = Boolean(req.force);
+  if (!workerId && !force) {
+    return { status: 'error', message: 'Missing workerId' };
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(5000);
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const raw = props.getProperty(TRANSLATOR_WORKER_LEASE_KEY);
+    let current = null;
+    if (raw) {
+      try {
+        current = JSON.parse(raw);
+      } catch (e) {
+        current = null;
+      }
+    }
+
+    if (!current || !current.workerId) {
+      if (raw) props.deleteProperty(TRANSLATOR_WORKER_LEASE_KEY);
+      const info = { released: true, workerId: '' };
+      return Object.assign({ status: 'success' }, info, { data: info });
+    }
+
+    if (current.workerId === workerId || force) {
+      props.deleteProperty(TRANSLATOR_WORKER_LEASE_KEY);
+      const info = { released: true, workerId: current.workerId };
+      return Object.assign({ status: 'success' }, info, { data: info });
+    }
+
+    const info = {
+      released: false,
+      workerId: current.workerId,
+      expiresAt: current.expiresAt || ''
+    };
+    return Object.assign({ status: 'success' }, info, { data: info });
+  } finally {
+    lock.releaseLock();
   }
 }
