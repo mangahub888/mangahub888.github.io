@@ -75,6 +75,33 @@ export function notifyCoinAlertChange(alert: KuaikanCoinAlertInfo | null) {
 /**
  * Hook สำหรับจัดการและติดตามสถานะแจ้งเตือนเหรียญ KuaiKan หมด
  */
+export const KUAIKAN_LOW_COIN_THRESHOLD = 3000
+export const KUAIKAN_LOW_VIP_DAYS_THRESHOLD = 7
+
+function computeVipRemainingDays(vipInfo?: KuaikanVipInfo | null, isVip?: boolean): number | null {
+  const rawExpiredAt = (vipInfo as any)?.raw?.vip_expired_at
+  if (typeof rawExpiredAt === "number" && rawExpiredAt > 0) {
+    return Math.ceil((rawExpiredAt - Date.now()) / (24 * 60 * 60 * 1000))
+  }
+  if (vipInfo?.expireDate) {
+    const parts = String(vipInfo.expireDate).trim().split("/")
+    if (parts.length === 3) {
+      const [dd, mm, yyyy] = parts.map(Number)
+      if (dd && mm && yyyy) {
+        const expMs = new Date(yyyy, mm - 1, dd, 23, 59, 59).getTime()
+        return Math.ceil((expMs - Date.now()) / (24 * 60 * 60 * 1000))
+      }
+    }
+  }
+  if (typeof vipInfo?.remainedDays === "number") {
+    return vipInfo.remainedDays
+  }
+  if (isVip === false) {
+    return 0
+  }
+  return null
+}
+
 export function useKuaikanCoinAlert() {
   const queryClient = useQueryClient()
   const passcode = getSavedPasscode()
@@ -145,6 +172,35 @@ export function useKuaikanCoinAlert() {
         message: "เหรียญ KuaiKan หมด หรือไม่เพียงพอสำหรับการปลดล็อคตอน VIP กรุณาเติมเหรียญ",
         currentBalance: sessionData.coinBalance !== undefined ? sessionData.coinBalance : 0,
         timestamp: sessionData.updatedAt || new Date().toISOString(),
+      }
+    }
+    // Proactive warning when coins < 3000 or VIP remaining days < 7 (unless dismissed)
+    if (sessionData?.loggedIn && !localAlert?.dismissed && !sessionData?.coinAlert?.dismissed) {
+      const bal = typeof sessionData.coinBalance === "number" ? sessionData.coinBalance : null
+      const vipDays = computeVipRemainingDays(sessionData.vipInfo, sessionData.isVip)
+      const isLowCoins = bal !== null && bal < KUAIKAN_LOW_COIN_THRESHOLD
+      const isLowVip = vipDays !== null && vipDays < KUAIKAN_LOW_VIP_DAYS_THRESHOLD
+      if (isLowCoins || isLowVip) {
+        const vipText = vipDays !== null && vipDays <= 0
+          ? "VIP หมดอายุแล้ว"
+          : `VIP เหลือ ${vipDays} วัน (น้อยกว่า ${KUAIKAN_LOW_VIP_DAYS_THRESHOLD} วัน)`
+        const coinText = `เหรียญ KuaiKan เหลือ ${bal?.toLocaleString()} KK币 (ต่ำกว่า ${KUAIKAN_LOW_COIN_THRESHOLD.toLocaleString()})`
+        let msg = ""
+        if (isLowCoins && isLowVip) {
+          msg = `${coinText} และ ${vipText} กรุณาเติมเงินและต่ออายุสมาชิก KuaiKan VIP`
+        } else if (isLowCoins) {
+          msg = `${coinText} กรุณาเติมเหรียญ KuaiKan`
+        } else {
+          msg = `สมาชิก KuaiKan VIP: ${vipText} กรุณาต่ออายุ VIP`
+        }
+        return {
+          hasAlert: true,
+          message: msg,
+          currentBalance: bal ?? 0,
+          requiredCoins: KUAIKAN_LOW_COIN_THRESHOLD,
+          vipRequired: isLowVip,
+          timestamp: sessionData.updatedAt || new Date().toISOString(),
+        }
       }
     }
     return null
