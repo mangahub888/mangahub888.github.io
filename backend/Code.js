@@ -5853,6 +5853,33 @@ function normalizeChapterTitleKey_(title) {
   return String(title || '').trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
+/**
+ * Compare the last 10 recorded WorkQueue chaptertitles against the raw website's chapter list
+ * (oldest -> newest). Returns all chapters strictly after the latest matched title, or null
+ * if no recent chaptertitle matches (allowing fallback to legacy numeric comparison).
+ */
+function findPendingByRecentChapterTitles_(chapterMatches, recentTitleSet, allQueuedTitleSet) {
+  if (!recentTitleSet || recentTitleSet.size === 0 || !Array.isArray(chapterMatches) || chapterMatches.length === 0) {
+    return null;
+  }
+  let lastMatchedIdx = -1;
+  for (let i = 0; i < chapterMatches.length; i++) {
+    const key = normalizeChapterTitleKey_(chapterMatches[i].chapterTitle);
+    if (key && recentTitleSet.has(key)) {
+      lastMatchedIdx = i;
+    }
+  }
+  if (lastMatchedIdx === -1) return null;
+  const pending = [];
+  for (let j = lastMatchedIdx + 1; j < chapterMatches.length; j++) {
+    const chap = chapterMatches[j];
+    const key = normalizeChapterTitleKey_(chap.chapterTitle);
+    if (allQueuedTitleSet && key && allQueuedTitleSet.has(key)) continue;
+    pending.push(chap);
+  }
+  return pending;
+}
+
 function getRawTrackerPendingChapters(targetTrackerId) {
   try {
     const trackerList = getRawTrackerList();
@@ -5860,9 +5887,10 @@ function getRawTrackerPendingChapters(targetTrackerId) {
     const mangaMap = {};
     mangaList.forEach(m => { mangaMap[String(m.mangaid)] = m; });
 
-    // ดึงคิวงานเพื่อป้องกันการดึงตอนที่อยู่ในคิวซ้ำซ้อน (เทียบจาก chaptertitle เป็นหลัก, fallback เลขตอนเฉพาะแถวเก่าที่ยังไม่มี chaptertitle)
+    // ดึงคิวงานเพื่อป้องกันการดึงตอนที่อยู่ในคิวซ้ำซ้อน (เก็บ chaptertitle ทั้งหมด + 10 ตอนล่าสุดต่อเรื่อง)
     const existingQueue = getWorkQueue(false);
     const queuedTitlesByManga = {};
+    const recentTitlesListByManga = {};
     const queuedChaptersByManga = {};
     existingQueue.forEach(q => {
       const mKey = String(q.mangaid);
@@ -5870,6 +5898,8 @@ function getRawTrackerPendingChapters(targetTrackerId) {
       if (tKey) {
         if (!queuedTitlesByManga[mKey]) queuedTitlesByManga[mKey] = new Set();
         queuedTitlesByManga[mKey].add(tKey);
+        if (!recentTitlesListByManga[mKey]) recentTitlesListByManga[mKey] = [];
+        recentTitlesListByManga[mKey].push(tKey);
       } else {
         if (!queuedChaptersByManga[mKey]) queuedChaptersByManga[mKey] = new Set();
         const cStr = String(q.chapter || '').trim();
@@ -5879,6 +5909,10 @@ function getRawTrackerPendingChapters(targetTrackerId) {
           if (match) queuedChaptersByManga[mKey].add(String(parseFloat(match[1])));
         }
       }
+    });
+    const recentTitlesByManga = {};
+    Object.keys(recentTitlesListByManga).forEach(mKey => {
+      recentTitlesByManga[mKey] = new Set(recentTitlesListByManga[mKey].slice(-10));
     });
 
     const pendingTasks = [];
@@ -5896,7 +5930,9 @@ function getRawTrackerPendingChapters(targetTrackerId) {
 
       const currentChap = parseFloat(item.currentChapter || (manga ? manga.lastchapter : 0)) || 0;
       const rawCount = parseFloat(item.lastrawcount || 0) || 0;
-      const hasNew = (rawCount > currentChap) || (item.status && item.status.indexOf('มีตอนใหม่') !== -1);
+      const mKeyForCheck = String(item.mangaid);
+      const hasRecentTitleWindow = Boolean(recentTitlesByManga[mKeyForCheck] && recentTitlesByManga[mKeyForCheck].size > 0);
+      const hasNew = (rawCount > currentChap) || (item.status && item.status.indexOf('มีตอนใหม่') !== -1) || hasRecentTitleWindow;
 
       if (!hasNew) continue;
 
@@ -5933,8 +5969,28 @@ function getRawTrackerPendingChapters(targetTrackerId) {
             }
             const chapterMatches = resolveKuaikanChapterNumbers_(rawChapters, currentChap);
             const maxParsedNum = chapterMatches.length > 0 ? chapterMatches[chapterMatches.length - 1].chapterNum : 0;
+            const kkKey = String(item.mangaid);
+            const titleMatchedPending = findPendingByRecentChapterTitles_(
+              chapterMatches,
+              recentTitlesByManga[kkKey],
+              queuedTitlesByManga[kkKey]
+            );
 
-            if (rawCount > currentChap && maxParsedNum > 0 && maxParsedNum <= currentChap) {
+            if (titleMatchedPending !== null) {
+              titleMatchedPending.forEach(function(chap) {
+                pendingTasks.push({
+                  trackerId: item.trackerid,
+                  mangaId: item.mangaid,
+                  mangaName: item.manganame || (manga ? manga.manganame : ''),
+                  topicId: topicId,
+                  comicId: chap.comicId,
+                  chapterNum: chap.chapterNum,
+                  chapterTitle: chap.chapterTitle,
+                  sourceUrl: item.url,
+                  connector: 'kuaikan'
+                });
+              });
+            } else if (rawCount > currentChap && maxParsedNum > 0 && maxParsedNum <= currentChap) {
               // Fallback when rawCount (total chapters) > title-based numbering (e.g. split/extra chapters)
               const diffCount = Math.min(Math.max(1, Math.round(rawCount - currentChap)), chapterMatches.length);
               const tail = chapterMatches.slice(-diffCount);
@@ -6054,15 +6110,15 @@ function getRawTrackerPendingChapters(targetTrackerId) {
 
               chapterMatches.sort(function(a, b) { return a.chapterNum - b.chapterNum; });
 
-              chapterMatches.forEach(function(chap) {
-                const cStr = String(chap.chapterNum);
-                const mKey = String(item.mangaid);
-                const mTitles = queuedTitlesByManga[mKey];
-                const mQueued = queuedChaptersByManga[mKey];
-                const titleKey = normalizeChapterTitleKey_(chap.chapterTitle);
-                const isAlreadyQueued = (mTitles && titleKey && mTitles.has(titleKey))
-                  || (mQueued && (mQueued.has(cStr) || mQueued.has(String(Math.floor(chap.chapterNum)))));
-                if (chap.chapterNum > currentChap && !isAlreadyQueued) {
+              const tcKey = String(item.mangaid);
+              const tcTitlePending = findPendingByRecentChapterTitles_(
+                chapterMatches,
+                recentTitlesByManga[tcKey],
+                queuedTitlesByManga[tcKey]
+              );
+
+              if (tcTitlePending !== null) {
+                tcTitlePending.forEach(function(chap) {
                   pendingTasks.push({
                     trackerId: item.trackerid,
                     mangaId: item.mangaid,
@@ -6074,8 +6130,31 @@ function getRawTrackerPendingChapters(targetTrackerId) {
                     sourceUrl: item.url,
                     connector: 'tencent'
                   });
-                }
-              });
+                });
+              } else {
+                chapterMatches.forEach(function(chap) {
+                  const cStr = String(chap.chapterNum);
+                  const mKey = String(item.mangaid);
+                  const mTitles = queuedTitlesByManga[mKey];
+                  const mQueued = queuedChaptersByManga[mKey];
+                  const titleKey = normalizeChapterTitleKey_(chap.chapterTitle);
+                  const isAlreadyQueued = (mTitles && titleKey && mTitles.has(titleKey))
+                    || (mQueued && (mQueued.has(cStr) || mQueued.has(String(Math.floor(chap.chapterNum)))));
+                  if (chap.chapterNum > currentChap && !isAlreadyQueued) {
+                    pendingTasks.push({
+                      trackerId: item.trackerid,
+                      mangaId: item.mangaid,
+                      mangaName: item.manganame || (manga ? manga.manganame : ''),
+                      comicId: comicId,
+                      cid: chap.cid,
+                      chapterNum: chap.chapterNum,
+                      chapterTitle: chap.chapterTitle,
+                      sourceUrl: item.url,
+                      connector: 'tencent'
+                    });
+                  }
+                });
+              }
             }
           } catch (tErr) {
             console.error('Error fetching Tencent comic ' + comicId + ':', tErr);
