@@ -80,10 +80,6 @@ jobs:
           FLAGS_enable_pir_api: "0"
           PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK: "True"
         run: |
-          DEFER_FLAG=""
-          if [ -n "${{ github.event.inputs.doc_url }}" ]; then
-            DEFER_FLAG="--defer-gas-notify"
-          fi
           python tools/gdrive_ocr_job.py \
             --folder-id "${{ github.event.inputs.folder_id }}" \
             --manga-name "${{ github.event.inputs.manga_name }}" \
@@ -96,8 +92,7 @@ jobs:
             --reading-direction "${{ github.event.inputs.reading_direction || 'auto' }}" \
             --google-access-token "${{ github.event.inputs.google_access_token }}" \
             --output-dir "./ocr_output" \
-            --upload-to-source \
-            $DEFER_FLAG
+            --upload-to-source
 
       - name: Upload Backup .MTP & .TXT to GitHub Artifacts
         if: success()
@@ -107,34 +102,6 @@ jobs:
           name: manga-ocr-output-${{ github.event.inputs.chapter_num || 'mtp' }}
           path: ocr_output/
           retention-days: 7
-
-      - name: Auto-Translate OCR .TXT (if doc_url provided)
-        if: success() && github.event.inputs.doc_url != ''
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.8-flash' }}
-          GDRIVE_SERVICE_ACCOUNT_KEY: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_KEY }}
-          GOOGLE_ACCESS_TOKEN: ${{ github.event.inputs.google_access_token }}
-        run: |
-          if [ -n "$GOOGLE_ACCESS_TOKEN" ]; then
-            echo "::add-mask::$GOOGLE_ACCESS_TOKEN"
-          fi
-          pip install -q google-genai
-          python -u -m tools.translator.cli \
-            --provider "${{ vars.TRANSLATOR_PROVIDER || 'api' }}" \
-            --mode "auto" \
-            --session-slug "manga-${{ github.event.inputs.manga_id || github.event.inputs.folder_id }}" \
-            --doc-url "${{ github.event.inputs.doc_url }}" \
-            --folder-id "${{ github.event.inputs.folder_id }}" \
-            --chapter-num "${{ github.event.inputs.chapter_num }}" \
-            --output-dir "./translated_output"
-
-      - name: Notify GAS Completion After Translate
-        if: success() && github.event.inputs.doc_url != ''
-        run: |
-          python tools/gdrive_ocr_job.py \
-            --folder-id "${{ github.event.inputs.folder_id }}" \
-            --send-deferred-notify "./ocr_output/gas_notify_payload.json"
 
       - name: Clean Up Runner Workspace & Git Working Tree
         if: always()

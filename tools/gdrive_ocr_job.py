@@ -1055,9 +1055,49 @@ def build_prompt2_tempt_content(manga_name="", chapter_num="", folder_name="", o
     return "\n".join(content_lines) + "\n"
 
 
-def notify_gas_ocr_completed(folder_id, queue_id="", chapter="", manga_name="", mtp_file_id="", txt_file_id="", prompt_file_id="", gas_url=None, passcode="10211032", reading_direction="ltr", **kwargs):
+def update_gas_extract_status(queue_id, status="รอแปล", gas_url=None, passcode="10211032"):
+    """
+    Notifies Google Apps Script (UPDATE_QUEUE_STEP) to update extractstatus (คอลัมน์ดึงคำ),
+    e.g., to 'รอแปล' after Cloud OCR finishes or 'เสร็จแล้ว' after local translation finishes.
+    """
+    if not queue_id:
+        return False
+    import urllib.request
+    import json
+
+    gas_api_url = gas_url or "https://script.google.com/macros/s/AKfycbzG1H1eBoTsF7Omfso8v23N6HidWXU4kS-yyf0xDunb2BoZgPiUYPIOO2vMLSvYWwHsnw/exec"
+    payload = {
+        "action": "UPDATE_QUEUE_STEP",
+        "passcode": passcode,
+        "payload": {
+            "queueId": str(queue_id),
+            "step": "extract",
+            "status": status,
+        }
+    }
+    try:
+        req = urllib.request.Request(
+            gas_api_url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"}
+        )
+        print(f"\n📡 [GAS Update] Setting extractstatus='{status}' for Queue {queue_id}...")
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            res = json.loads(resp.read().decode("utf-8"))
+            if res.get("status") == "success":
+                print(f"   ✓ Successfully updated extractstatus='{status}' for Queue {queue_id}!")
+                return True
+            print(f"   ⚠️ GAS extractstatus response: {res}")
+            return False
+    except Exception as e:
+        print(f"   ⚠️ Failed to update GAS extractstatus: {e}")
+        return False
+
+
+def notify_gas_ocr_completed(folder_id, queue_id="", chapter="", manga_name="", mtp_file_id="", txt_file_id="", prompt_file_id="", gas_url=None, passcode="10211032", reading_direction="ltr", doc_url="", **kwargs):
     """
     Notifies Google Apps Script to mark OCR as 'เสร็จแล้ว' in WorkQueue (without attaching links to worklink).
+    If doc_url is provided, also sets extractstatus='รอแปล' so the local translation worker picks it up.
     """
     import urllib.request
     import json
@@ -1073,6 +1113,7 @@ def notify_gas_ocr_completed(folder_id, queue_id="", chapter="", manga_name="", 
             "mangaName": manga_name
         }
     }
+    resolved_queue_id = queue_id
     try:
         req = urllib.request.Request(
             gas_api_url,
@@ -1084,11 +1125,20 @@ def notify_gas_ocr_completed(folder_id, queue_id="", chapter="", manga_name="", 
             res = json.loads(resp.read().decode("utf-8"))
             if res.get("status") == "success":
                 up = res.get("data", {}).get("updated", {})
+                resolved_queue_id = up.get("queueId") or queue_id
                 print(f"   ✓ Successfully updated WorkQueue in Google Sheet! Chapter {up.get('chapter', chapter)} marked as OCR 'เสร็จแล้ว'!")
             else:
                 print(f"   ⚠️ GAS response: {res}")
     except Exception as e:
         print(f"   ⚠️ Failed to notify GAS OCR completion: {e}")
+
+    if str(doc_url or "").strip() and resolved_queue_id:
+        update_gas_extract_status(
+            queue_id=resolved_queue_id,
+            status="รอแปล",
+            gas_url=gas_url,
+            passcode=passcode,
+        )
 
 
 def main():
@@ -1346,6 +1396,7 @@ def main():
         "gas_url": args.gas_url,
         "passcode": args.gas_passcode,
         "reading_direction": reading_dir,
+        "doc_url": args.doc_url,
     }
     if args.defer_gas_notify:
         deferred_path = out_dir / "gas_notify_payload.json"
