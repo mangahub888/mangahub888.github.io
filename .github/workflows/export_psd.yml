@@ -30,7 +30,7 @@ on:
       font_family:
         description: 'Font Family for Typesetting'
         required: false
-        default: 'TF LANNA Bold'
+        default: 'TF Lanna'
       subfolder_name:
         description: 'PSD Subfolder Name in Drive & Local'
         required: false
@@ -102,7 +102,7 @@ jobs:
             --queue-id "${{ github.event.inputs.queue_id }}" \
             --doc-url "${{ github.event.inputs.doc_url }}" \
             --tab-id "${{ github.event.inputs.tab_id }}" \
-            --font "${{ github.event.inputs.font_family || 'TF LANNA Bold' }}" \
+            --font "${{ github.event.inputs.font_family || 'TF Lanna' }}" \
             --google-access-token "${{ github.event.inputs.google_access_token }}" \
             --output-dir "./psd_work" \
             --upload-to-source \

@@ -1032,7 +1032,7 @@ def run_export_psd_pipeline(args):
     doc_id = extract_doc_id(args.doc_url)
     chapter_num = str(args.chapter_num).strip()
     manga_name = args.manga_name.strip()
-    font_family = args.font or "TF LANNA Bold"
+    font_family = args.font or "TF Lanna"
 
     subfolder_name = getattr(args, "subfolder_name", None) or getattr(args, "psd_subfolder", "PSD") or "PSD"
 
@@ -1904,7 +1904,7 @@ def main():
     parser.add_argument("--queue-id", default="", help="WorkQueue item ID")
     parser.add_argument("--doc-url", default="", help="Google Docs Reference URL")
     parser.add_argument("--tab-id", default="", help="Google Docs Tab ID (optional)")
-    parser.add_argument("--font", default="TF LANNA Bold", help="Font family for typesetting (default: TF LANNA Bold)")
+    parser.add_argument("--font", default="TF Lanna", help="Font family for typesetting (default: TF Lanna)")
     parser.add_argument("--google-access-token", default="", help="Google OAuth Access Token from GAS")
     parser.add_argument("--gas-url", default=None, help="GAS Web App exec URL")
     parser.add_argument("--gas-passcode", default="10211032", help="GAS Passcode")
