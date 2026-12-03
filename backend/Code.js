@@ -656,6 +656,9 @@ function doPost(e) {
       case 'DELETE_KUAIKAN_WALLET_6H_TRIGGER':
         result = { message: deleteKuaikanWallet6HourTrigger() };
         break;
+      case 'BACKFILL_WORK_QUEUE_CHAPTER_TITLES':
+        result = backfillWorkQueueChapterTitles(payload && payload.limit ? Number(payload.limit) : 80);
+        break;
       case 'SET_KUAIKAN_COIN_ALERT':
         result = setKuaikanCoinAlert(payload);
         break;
@@ -9153,6 +9156,64 @@ function triggerGitHubReadRealmTrackerPipeline(triggerSource) {
     console.error('triggerGitHubReadRealmTrackerPipeline error:', err);
     return { success: false, error: err.toString() };
   }
+}
+
+function backfillWorkQueueChapterTitles(limit) {
+  const maxBatch = Math.min(Math.max(Number(limit) || 80, 1), 200);
+  const sheet = getSheet(QUEUE_SHEET_NAME);
+  ensureSheetHeaders(sheet, QUEUE_SHEET_NAME);
+  const data = sheet.getDataRange().getValues();
+  if (data.length <= 1) return { updated: 0, remaining: 0, errors: 0 };
+
+  const headers = data[0].map(h => h.toString().toLowerCase().trim());
+  const titleCol = headers.indexOf('chaptertitle') + 1;
+  const linkCol = headers.indexOf('worklink') + 1;
+  if (titleCol <= 0 || linkCol <= 0) {
+    return { error: 'Missing chaptertitle or worklink column' };
+  }
+
+  let updated = 0;
+  let errors = 0;
+  let remaining = 0;
+  const samples = [];
+  const folderNameCache = {};
+
+  // Scan from newest row (bottom) to oldest so recent 10-chapter windows fill first
+  for (let i = data.length - 1; i >= 1; i--) {
+    const existingTitle = String(data[i][titleCol - 1] || '').trim();
+    if (existingTitle) continue;
+
+    const workLink = String(data[i][linkCol - 1] || '');
+    const rawLineMatch = workLink.match(/\[อัป\s*Raw\][^\n]*?folders\/([a-zA-Z0-9_-]{10,})/i);
+    const anyMatch = rawLineMatch || workLink.match(/drive\.google\.com\/drive\/folders\/([a-zA-Z0-9_-]{10,})/i);
+    if (!anyMatch) continue;
+
+    if (updated + errors >= maxBatch) {
+      remaining++;
+      continue;
+    }
+
+    const folderId = anyMatch[1];
+    try {
+      let folderName = folderNameCache[folderId];
+      if (!folderName) {
+        folderName = String(DriveApp.getFolderById(folderId).getName() || '').trim();
+        folderNameCache[folderId] = folderName;
+      }
+      if (folderName) {
+        sheet.getRange(i + 1, titleCol).setValue(folderName);
+        updated++;
+        if (samples.length < 5) samples.push(folderName);
+      } else {
+        errors++;
+      }
+    } catch (e) {
+      errors++;
+    }
+  }
+
+  invalidateCache('workQueue');
+  return { updated, remaining, errors, samples };
 }
 
 function createKuaikanWallet6HourTrigger() {
