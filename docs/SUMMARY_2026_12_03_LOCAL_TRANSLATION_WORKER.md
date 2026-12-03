@@ -28,3 +28,10 @@
 - **Problem Encountered:** Live GAS `GET_DASHBOARD_DATA` uses the key `translationdocurl` (not `docurl`) on `manga` objects, so `extract_doc_url()` skipped all 14 legacy chapters.
 - **Solution:** Added `translationdocurl` as the primary key in `extract_doc_url()` and added `--legacy-pending` mode (with `processed_ids` deduplication) to `tools/translator/local_worker.py`.
 - **Evidence:** `python -u -m tools.translator.local_worker --legacy-pending --dry-run` matched all 14/14 chapters (`ocr/extract = เสร็จแล้ว`, `translatestatus = รอเริ่ม`).
+
+---
+
+## Follow-up Enhancement (Ticket `0019` — 2026-12-03)
+- **Problem Encountered:** Chapters that already had a translated `.txt` file (`(ชั่วคราว ห้ามใช้ลงคำ).txt` / `ห้ามลงคำ`) in their Drive folder could be re-translated unnecessarily.
+- **Solution:** Added `is_translated_output_filename()` and `find_existing_translated_file()` in `tools/translator/local_worker.py` to check the Drive folder before invoking `tools.translator.cli` and skip already-translated chapters.
+- **Evidence:** Unit tests verified `.txt` pattern matching (excluding `.mtp` and `_ocr.txt`) and confirmed `subprocess.run` is skipped on match.

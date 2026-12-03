@@ -179,6 +179,32 @@ def build_translate_command(
     ]
 
 
+def is_translated_output_filename(filename: str) -> bool:
+    """Returns True if filename matches our translated output pattern, e.g. '<ch> (ชั่วคราว ห้ามใช้ลงคำ).txt'."""
+    name = str(filename or "").strip()
+    if not name.lower().endswith(".txt"):
+        return False
+    return ("ชั่วคราว" in name) and ("ห้าม" in name)
+
+
+def find_existing_translated_file(folder_id: str) -> str:
+    """Checks the source Google Drive folder for an already-translated .txt file. Returns filename or ''."""
+    if not folder_id:
+        return ""
+    try:
+        from tools.translator.gdocs_client import GoogleWorkspaceClient
+        gws = GoogleWorkspaceClient()
+        query = f"'{folder_id}' in parents and trashed = false"
+        res = gws.drive.files().list(q=query, pageSize=200, fields="files(id, name)").execute()
+        for f in res.get("files", []):
+            fname = str(f.get("name") or "")
+            if is_translated_output_filename(fname):
+                return fname
+    except Exception:
+        return ""
+    return ""
+
+
 def process_one_item(
     item: Dict[str, Any],
     *,
@@ -191,6 +217,14 @@ def process_one_item(
     """Translates a single queue item via tools.translator.cli and updates GAS on success."""
     qid = item["queue_id"]
     label = f"{item['manga_name'] or item['session_slug']} Ch.{item['chapter']} (Queue {qid})"
+
+    existing_file = find_existing_translated_file(item["folder_id"])
+    if existing_file:
+        print(f"[{_ts()}] ⏭️ Skipping {label} — already translated file found in Drive: '{existing_file}'")
+        if not item.get("_skip_gas_update"):
+            update_extract_status(qid, "เสร็จแล้ว", gas_url=gas_url, passcode=passcode)
+        return True, 0
+
     print(f"[{_ts()}] 🚀 Starting translation: {label}")
 
     if lock_status:
