@@ -174,8 +174,8 @@ export function useKuaikanCoinAlert() {
         timestamp: sessionData.updatedAt || new Date().toISOString(),
       }
     }
-    // Proactive warning when coins < 3000 or VIP remaining days < 7 (unless dismissed)
-    if (sessionData?.loggedIn && !localAlert?.dismissed && !sessionData?.coinAlert?.dismissed) {
+    // Always warn when coins < 3000 or VIP remaining days < 7 (do not let stale dismissed flags hide it)
+    if (sessionData?.loggedIn) {
       const bal = typeof sessionData.coinBalance === "number" ? sessionData.coinBalance : null
       const vipDays = computeVipRemainingDays(sessionData.vipInfo, sessionData.isVip)
       const isLowCoins = bal !== null && bal < KUAIKAN_LOW_COIN_THRESHOLD
