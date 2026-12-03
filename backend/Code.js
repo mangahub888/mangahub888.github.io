@@ -4475,10 +4475,14 @@ function resolveSystemChapter(manga, trackerObj, queueMap) {
   };
 }
 
+function isMangaDroppedStatus_(status) {
+  const s = String(status || '').trim().toLowerCase();
+  return s === 'drop' || s === 'dropped' || s === 'เลิกทำแล้ว';
+}
+
 function isMangaDropped_(manga) {
   if (!manga) return false;
-  const s = String(manga.status || manga.Status || '').trim().toLowerCase();
-  return s === 'drop' || s === 'dropped' || s === 'เลิกทำแล้ว';
+  return isMangaDroppedStatus_(manga.status || manga.Status);
 }
 
 function getRawTrackerList() {
@@ -4943,12 +4947,15 @@ function addRawTracker(item) {
     const id = 'TRK' + new Date().getTime();
     const now = new Date();
     
-    // Resolve current chapter
+    // Resolve current chapter & block dropped manga
     let currentChapVal = item.currentchapter !== undefined ? item.currentchapter : (item.currentChapter !== undefined ? item.currentChapter : '');
-    if (!currentChapVal && item.mangaid) {
+    if (item.mangaid) {
       const mList = getMangaList();
       const mMatch = mList.find(m => String(m.mangaid) === String(item.mangaid));
-      if (mMatch && mMatch.lastchapter) currentChapVal = String(mMatch.lastchapter);
+      if (mMatch && isMangaDropped_(mMatch)) {
+        return { error: 'โปรเจคนี้ถูกตั้งสถานะเลิกทำแล้ว (Drop) จึงไม่ติดตามใน Raw Tracker' };
+      }
+      if (!currentChapVal && mMatch && mMatch.lastchapter) currentChapVal = String(mMatch.lastchapter);
     }
     const currentChapNum = parseFloat(currentChapVal) || 0;
 
@@ -5187,6 +5194,9 @@ function syncSingleRawTrackerWithManga(trackerId) {
       if (!manga) {
         return { error: 'ไม่พบมังงะที่เชื่อมโยงกับ Tracker นี้ในตาราง Mangas' };
       }
+      if (isMangaDropped_(manga)) {
+        return { error: 'โปรเจคนี้ถูกตั้งสถานะเลิกทำแล้ว (Drop) จึงไม่ติดตามใน Raw Tracker' };
+      }
 
       const chapRes = resolveSystemChapter(manga, rowObj, queueMap);
       const mChapNum = chapRes.chapterNum;
@@ -5331,8 +5341,10 @@ function importTrackersFromMangaList() {
       const effectiveMangaId = matchedManga ? String(matchedManga.mangaid).trim() : rowMangaId;
       const isDuplicate = (effectiveMangaId && existingMangaIds.has(effectiveMangaId)) ||
                           (rowUrl && existingUrls.has(rowUrl));
+      const matchedForDrop = matchedManga || (rowMangaId ? mangaMap[rowMangaId] : null);
+      const isDropped = Boolean(matchedForDrop && isMangaDropped_(matchedForDrop));
 
-      if (isOrphaned || isDuplicate) {
+      if (isOrphaned || isDuplicate || isDropped) {
         sheet.deleteRow(i + 1);
         deletedCount++;
       } else {
@@ -5405,9 +5417,10 @@ function importTrackersFromMangaList() {
     }
   }
 
-  // 2. เพิ่มมังงะใน Mangas ที่มี originalurl แต่ยังไม่มีใน RawTracker
+  // 2. เพิ่มมังงะใน Mangas ที่มี originalurl แต่ยังไม่มีใน RawTracker (ข้ามโปรเจคที่เลิกทำแล้ว)
   const rowsToAdd = [];
   mangaList.forEach(m => {
+    if (isMangaDropped_(m)) return;
     const mIdStr = String(m.mangaid).trim();
     if (m.originalurl && m.originalurl.trim().startsWith('http') && !existingMangaIds.has(mIdStr)) {
       const id = 'TRK' + new Date().getTime() + '_' + m.mangaid;
