@@ -1,6 +1,6 @@
 # 0035: Exclude Dropped Projects from Raw Tracker
 
-- **Status:** `ready-for-agent`
+- **Status:** `done`
 - **Blocked by:** None
 
 ## Goal
@@ -18,8 +18,8 @@ Ensure that any manga project whose status is **Dropped** (`drop` / `dropped` / 
    - Audit active RawTracker consumers (including `thunderscans_purchaser.py` if present) and exclude dropped manga if any consumer reads `mangas` / `rawTrackers` directly.
 
 ## Task Slices & Micro-Commit Checklist
-- [ ] **Slice 1:** Backend `backend/Code.js` — add `isMangaDroppedStatus_`, filter dropped manga out of Raw Tracker functions, deploy GAS (`clasp push --force` + `clasp deploy`), Verify -> `/scrutinize` -> ship -> commit.
-- [ ] **Slice 2:** Frontend `frontend/src/components/views/RawTrackerView.tsx` (+ any `tools/` consumer if applicable) — exclude dropped manga using `isMangaDropped`, Verify (`npm run build` + `py_compile` if Python edited) -> `/scrutinize` -> ship -> commit.
+- [x] **Slice 1:** Backend `backend/Code.js` — add `isMangaDroppedStatus_`, filter dropped manga out of Raw Tracker functions, deploy GAS (`clasp push --force` + `clasp deploy`), Verify -> `/scrutinize` -> ship -> commit (`1cf0834`, GAS `@159`).
+- [x] **Slice 2:** Frontend `frontend/src/components/views/RawTrackerView.tsx` + `tools/thunderscans_purchaser.py` — exclude dropped manga using `isMangaDropped`, Verify (`npm run build` + `py_compile`) -> `/scrutinize` -> ship -> commit.
 
 ## Acceptance Criteria
 1. `isMangaDroppedStatus_(status)` in `backend/Code.js` matches `drop`, `dropped`, and `เลิกทำแล้ว` (case-insensitive).
@@ -29,4 +29,7 @@ Ensure that any manga project whose status is **Dropped** (`drop` / `dropped` / 
 5. No unrelated modified JSON files in `d:\manga_backend` are staged or committed.
 
 ## Resolution / Notes
-_(Pending)_
+- **Backend (`backend/Code.js`):** Added `isMangaDroppedStatus_(status)` and updated `isMangaDropped_(manga)`, `addRawTracker()`, `syncSingleRawTrackerWithManga()`, and `importTrackersFromMangaList()` (both existing-row cleanup and new-row import). Deployed GAS Web App `@159`.
+- **Frontend (`frontend/src/components/views/RawTrackerView.tsx`):** Filtered dropped projects out of `activeTrackers` and `mangaOptions` using `isMangaDropped`. Verified with `npm run build` (passed).
+- **Tools (`tools/thunderscans_purchaser.py`):** Added defensive dropped-status guard when scanning ThunderScans trackers. Verified with `py_compile` (passed).
+- **Knowledge Doc:** `docs/SUMMARY_2026_12_03_EXCLUDE_DROPPED_FROM_RAW_TRACKER.md`.
