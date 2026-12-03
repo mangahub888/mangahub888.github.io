@@ -21,3 +21,10 @@
 - Verified Slice 1 & Slice 3 with Python `unittest.mock` tests (GAS payload assertions, lock/revert flow, YAML validation).
 - Verified Slice 2 with `npm --prefix frontend run build` (`tsc -b && vite build`, 0 errors).
 - Verified `install_worker_startup.ps1` with PowerShell AST parser (`PS1 SYNTAX OK`).
+
+---
+
+## Follow-up Fix (Ticket `0018` — 2026-12-03)
+- **Problem Encountered:** Live GAS `GET_DASHBOARD_DATA` uses the key `translationdocurl` (not `docurl`) on `manga` objects, so `extract_doc_url()` skipped all 14 legacy chapters.
+- **Solution:** Added `translationdocurl` as the primary key in `extract_doc_url()` and added `--legacy-pending` mode (with `processed_ids` deduplication) to `tools/translator/local_worker.py`.
+- **Evidence:** `python -u -m tools.translator.local_worker --legacy-pending --dry-run` matched all 14/14 chapters (`ocr/extract = เสร็จแล้ว`, `translatestatus = รอเริ่ม`).

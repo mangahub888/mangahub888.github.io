@@ -57,7 +57,7 @@ def extract_doc_url(manga: Optional[Dict[str, Any]], queue_item: Optional[Dict[s
     """Resolves Google Docs reference URL from manga settings or queue item."""
     candidates: List[str] = []
     for obj in (manga or {}, queue_item or {}):
-        for key in ("docurl", "doc_url", "googledoc", "google_doc", "refdoc", "workdoc"):
+        for key in ("translationdocurl", "docurl", "doc_url", "googledoc", "google_doc", "refdoc", "workdoc"):
             val = str(obj.get(key) or "").strip()
             if val:
                 candidates.append(val)
@@ -86,6 +86,7 @@ def fetch_pending_translate_items(
     gas_url: str = DEFAULT_GAS_URL,
     passcode: str = DEFAULT_PASSCODE,
     target_status: str = "รอแปล",
+    legacy_pending: bool = False,
 ) -> List[Dict[str, Any]]:
     """Polls GAS GET_DASHBOARD_DATA and returns queue items ready for local translation."""
     res = post_gas("GET_DASHBOARD_DATA", {}, gas_url=gas_url, passcode=passcode)
@@ -104,7 +105,12 @@ def fetch_pending_translate_items(
         if not isinstance(item, dict):
             continue
         extract_st = str(item.get("extractstatus") or "").strip()
-        if extract_st != target_status:
+        if legacy_pending:
+            ocr_st = str(item.get("ocrstatus") or "").strip()
+            tr_st = str(item.get("translatestatus") or "").strip()
+            if not (tr_st == "รอเริ่ม" and (ocr_st == "เสร็จแล้ว" or extract_st == "เสร็จแล้ว")):
+                continue
+        elif extract_st != target_status:
             continue
 
         folder_id = extract_drive_folder_id(str(item.get("worklink") or ""))
@@ -226,20 +232,26 @@ def main() -> None:
     parser.add_argument("--output-dir", default="./translated_output", help="Local output directory")
     parser.add_argument("--once", action="store_true", help="Process at most one chapter and exit")
     parser.add_argument("--dry-run", action="store_true", help="List pending items without translating")
+    parser.add_argument("--legacy-pending", action="store_true", help="Pick up pre-0017 items where ocr/extract=='เสร็จแล้ว' and translatestatus=='รอเริ่ม'")
     args = parser.parse_args()
 
+    mode_label = "legacy-pending (ocr/extract=เสร็จแล้ว & translate=รอเริ่ม)" if args.legacy_pending else f"target='{args.status}'"
     print(
         f"[{_ts()}] 🤖 Local Translation Worker online "
-        f"(provider={args.provider}, target='{args.status}', delay={args.delay_seconds}s, poll={args.poll_interval}s)"
+        f"(provider={args.provider}, {mode_label}, delay={args.delay_seconds}s, poll={args.poll_interval}s)"
     )
 
+    processed_ids: set[str] = set()
     while True:
         try:
             items = fetch_pending_translate_items(
                 gas_url=args.gas_url,
                 passcode=args.gas_passcode,
                 target_status=args.status,
+                legacy_pending=args.legacy_pending,
             )
+            if processed_ids:
+                items = [it for it in items if it["queue_id"] not in processed_ids]
         except Exception as exc:
             print(f"[{_ts()}] ⚠️ Failed to poll GAS: {exc}")
             if args.once or args.dry_run:
@@ -262,6 +274,7 @@ def main() -> None:
             continue
 
         first = items[0]
+        processed_ids.add(first["queue_id"])
         process_one_item(
             first,
             provider=args.provider,
