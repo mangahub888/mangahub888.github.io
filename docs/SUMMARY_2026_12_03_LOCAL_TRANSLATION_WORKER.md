@@ -35,3 +35,10 @@
 - **Problem Encountered:** Chapters that already had a translated `.txt` file (`(ชั่วคราว ห้ามใช้ลงคำ).txt` / `ห้ามลงคำ`) in their Drive folder could be re-translated unnecessarily.
 - **Solution:** Added `is_translated_output_filename()` and `find_existing_translated_file()` in `tools/translator/local_worker.py` to check the Drive folder before invoking `tools.translator.cli` and skip already-translated chapters.
 - **Evidence:** Unit tests verified `.txt` pattern matching (excluding `.mtp` and `_ocr.txt`) and confirmed `subprocess.run` is skipped on match.
+
+---
+
+## Follow-up Enhancement (Ticket `0020` — 2026-12-03)
+- **Problem Encountered:** Skipping an already-translated chapter still triggered the 600s (`--delay-seconds`) cooldown before checking the next chapter.
+- **Solution:** Returned `skipped` boolean from `process_one_item()` in `tools/translator/local_worker.py` and bypassed `time.sleep(args.delay_seconds)` when `skipped=True`.
+- **Evidence:** Unit test verified `skipped=True` (no delay) vs `skipped=False` (normal 600s delay).

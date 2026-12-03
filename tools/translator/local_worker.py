@@ -213,8 +213,11 @@ def process_one_item(
     gas_url: str = DEFAULT_GAS_URL,
     passcode: str = DEFAULT_PASSCODE,
     lock_status: str = "",
-) -> Tuple[bool, int]:
-    """Translates a single queue item via tools.translator.cli and updates GAS on success."""
+) -> Tuple[bool, int, bool]:
+    """Translates a single queue item via tools.translator.cli and updates GAS on success.
+
+    Returns (ok, returncode, skipped).
+    """
     qid = item["queue_id"]
     label = f"{item['manga_name'] or item['session_slug']} Ch.{item['chapter']} (Queue {qid})"
 
@@ -223,7 +226,7 @@ def process_one_item(
         print(f"[{_ts()}] ⏭️ Skipping {label} — already translated file found in Drive: '{existing_file}'")
         if not item.get("_skip_gas_update"):
             update_extract_status(qid, "เสร็จแล้ว", gas_url=gas_url, passcode=passcode)
-        return True, 0
+        return True, 0, True
 
     print(f"[{_ts()}] 🚀 Starting translation: {label}")
 
@@ -242,7 +245,7 @@ def process_one_item(
             print(f"[{_ts()}] ✅ Completed & updated GAS extractstatus='เสร็จแล้ว' for {label}")
         else:
             print(f"[{_ts()}] ⚠️ Translation succeeded but GAS status update returned non-success for {label}")
-        return True, 0
+        return True, 0, False
 
     print(f"[{_ts()}] ❌ Translation failed (exit={proc.returncode}) for {label}")
     if lock_status:
@@ -251,7 +254,7 @@ def process_one_item(
             print(f"[{_ts()}] 🔓 Reverted Queue {qid} -> extractstatus='รอแปล'")
         except Exception as exc:
             print(f"[{_ts()}] ⚠️ Revert warning for Queue {qid}: {exc}")
-    return False, proc.returncode
+    return False, proc.returncode, False
 
 
 def main() -> None:
@@ -309,7 +312,7 @@ def main() -> None:
 
         first = items[0]
         processed_ids.add(first["queue_id"])
-        process_one_item(
+        _, _, skipped = process_one_item(
             first,
             provider=args.provider,
             output_dir=args.output_dir,
@@ -320,6 +323,9 @@ def main() -> None:
 
         if args.once:
             return
+
+        if skipped:
+            continue
 
         if args.delay_seconds > 0:
             print(f"[{_ts()}] ⏳ Waiting {args.delay_seconds}s ({args.delay_seconds / 60:.1f} mins) before next chapter...")
