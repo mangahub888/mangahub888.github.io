@@ -1,6 +1,6 @@
 # 0039: Catch ADB Boot Polling TimeoutExpired in LDPlayer Auto-Runner
 
-- **Status:** in-progress
+- **Status:** done
 - **Blocked by:** None
 
 ## Goal
@@ -12,7 +12,7 @@ Prevent transient `subprocess.TimeoutExpired` (and `OSError`) exceptions from `a
 - Keep changes minimal and surgical (no unrelated edits).
 
 ## Task Slices & Micro-Commit Checklist
-- [ ] **Slice 1:** Wrap transient ADB boot polling calls in `tools/ldplayer_auto_runner.py` to catch `(subprocess.TimeoutExpired, OSError)` and continue polling until `boot_timeout`.
+- [x] **Slice 1:** Wrap transient ADB boot polling calls in `tools/ldplayer_auto_runner.py` to catch `(subprocess.TimeoutExpired, OSError)` and continue polling until `boot_timeout`. (`6d33f43`)
   - Verify (Eval Gate): `python -m py_compile tools/ldplayer_auto_runner.py` + unit test simulating `subprocess.TimeoutExpired` on `adb connect` confirming polling continues and succeeds on next poll.
   - `/scrutinize` -> ship -> micro-commit.
 
@@ -23,4 +23,6 @@ Prevent transient `subprocess.TimeoutExpired` (and `OSError`) exceptions from `a
 4. Knowledge summary written to `docs/SUMMARY_2026_12_04_LDPLAYER_ADB_BOOT_TIMEOUT_FIX.md` and pushed to `origin main`.
 
 ## Resolution / Notes
-_(Pending completion)_
+- Implemented `_try_adb_connect()` and wrapped `getprop sys.boot_completed` in `launch_ldplayer_with_retry()` (`6d33f43`).
+- Verified with `py_compile` and unit test (`UNIT_TEST_OK: recovered from TimeoutExpired on adb connect (calls=2, serial=127.0.0.1:5555)`).
+- Knowledge summary recorded in `docs/SUMMARY_2026_12_04_LDPLAYER_ADB_BOOT_TIMEOUT_FIX.md`.
