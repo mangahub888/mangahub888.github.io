@@ -1132,7 +1132,7 @@ def notify_gas_ocr_completed(folder_id, queue_id="", chapter="", manga_name="", 
     except Exception as e:
         print(f"   ⚠️ Failed to notify GAS OCR completion: {e}")
 
-    if str(doc_url or "").strip() and resolved_queue_id:
+    if resolved_queue_id:
         update_gas_extract_status(
             queue_id=resolved_queue_id,
             status="รอแปล",

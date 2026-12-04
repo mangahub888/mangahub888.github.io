@@ -163,7 +163,7 @@ def fetch_pending_translate_items(
         manga = manga_by_id.get(manga_id)
         doc_url = extract_doc_url(manga, item)
 
-        if not folder_id or not doc_url:
+        if not folder_id:
             continue
 
         chapter_raw = str(item.get("chapter") or "").strip()
@@ -273,6 +273,10 @@ def process_one_item(
         if not item.get("_skip_gas_update"):
             update_extract_status(qid, "เสร็จแล้ว", gas_url=gas_url, passcode=passcode)
         return True, 0, True
+
+    if not str(item.get("doc_url") or "").strip():
+        print(f"[{_ts()}] ❌ Missing doc_url for {label} — please add Google Docs URL in Manga settings!")
+        return False, 2, False
 
     print(f"[{_ts()}] 🚀 Starting translation: {label}")
 
