@@ -30,17 +30,28 @@ python tools\mgeko_project_ideas_crawler.py --pages 30 --max-chapters 100 --send
 
 set EXIT_CODE=%ERRORLEVEL%
 echo.
-if %EXIT_CODE% EQU 0 (
-    echo [SUCCESS] Weekly project ideas crawled and synced to Google Sheets successfully.
+if %EXIT_CODE% NEQ 0 (
+    echo [ERROR] Weekly project ideas crawler failed with status code: %EXIT_CODE%
     echo.
-    echo [INFO] Rebuilding Frontend Production Bundle...
-    cd frontend
-    call npm run build
-    cd ..
-    echo [SUCCESS] Frontend Build finished successfully.
-) else (
-    echo [NOTICE] Finished with status code: %EXIT_CODE%
+    pause
+    exit /b %EXIT_CODE%
 )
+
+echo [SUCCESS] Weekly project ideas crawled and synced to Google Sheets successfully.
+echo.
+echo [INFO] Rebuilding Frontend Production Bundle...
+cd frontend
+call npm run build
+set BUILD_EXIT=%ERRORLEVEL%
+cd ..
+if %BUILD_EXIT% NEQ 0 (
+    echo [ERROR] Frontend Build failed with status code: %BUILD_EXIT%
+    echo.
+    pause
+    exit /b %BUILD_EXIT%
+)
+echo [SUCCESS] Frontend Build finished successfully.
 
 echo.
 pause
+exit /b 0

@@ -6,13 +6,13 @@ LDPlayer Auto-Download Runner for Tencent Comic (ac.qq.com)
 On-demand daemon / one-shot runner that:
   1. Scans GAS WorkQueue BEFORE launching LDPlayer (zero emulator cost when idle).
   2. Launches LDPlayer with retry & boot_completed polling (--max-launch-retries).
-  3. Prepares Frida server & launches com.qq.ac.android with retry & pidof polling (--max-app-retries).
-  4. Runs tools/tencent_ldplayer_pipeline.py --all-pending in an isolated subprocess per round.
-  5. Guarantees clean LDPlayer shutdown in finally (unless --keep-open is passed).
+  3. Runs tools/tencent_ldplayer_pipeline.py --all-pending in an isolated subprocess per round.
+  4. Guarantees clean LDPlayer shutdown in finally (unless --keep-open is passed).
 """
 
 import argparse
 import ctypes
+import os
 import subprocess
 import sys
 import threading
@@ -37,17 +37,13 @@ if str(REPO_ROOT) not in sys.path:
 
 from tools.tencent_ldplayer_pipeline import (
     ADB_CANDIDATES,
-    APP_ID,
-    DEFAULT_FRIDA_PORT,
     LDCONSOLE_CANDIDATES,
     adb_command,
-    ensure_frida_server,
     find_tool,
     hide_ldplayer_window,
     query_pending_gas_queue,
 )
 
-SPLASH_ACTIVITY = f"{APP_ID}/.splash.SplashActivity"
 RUNNER_LOG_FILE = REPO_ROOT / "test_output" / "ldplayer_auto_runner.log"
 
 CAPTCHA_ACTIVITY_KEYWORDS = (
@@ -163,27 +159,34 @@ def _try_adb_connect(adb_path: str, target_addr: str, timeout: int = 8) -> bool:
         return False
 
 
-def _launch_ldconsole(ldconsole_path: str, index: int, hide: bool) -> None:
-    """Launches LDPlayer instance; uses ShellExecuteW(SW_SHOWNORMAL) when hide=False on Windows."""
-    if not hide and sys.platform == "win32":
-        SW_SHOWNORMAL = 1
-        ret = ctypes.windll.shell32.ShellExecuteW(
-            None,
-            "open",
-            ldconsole_path,
-            f"launch --index {index}",
-            None,
-            SW_SHOWNORMAL,
-        )
-        if ret <= 32:
-            raise RuntimeError(f"ShellExecuteW failed with code {ret}")
-        return
-
-    subprocess.run(
+def _launch_ldconsole(ldconsole_path: str, index: int) -> None:
+    """Launches LDPlayer instance via ldconsole.exe (aligned with tencent_ldplayer_pipeline.py)."""
+    res = subprocess.run(
         [ldconsole_path, "launch", "--index", str(index)],
         capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="ignore",
         timeout=15,
     )
+    if res.returncode != 0:
+        out = (res.stdout or "").strip()
+        err = (res.stderr or "").strip()
+        log(f"⚠️ ldconsole launch exited with code {res.returncode} (stdout={out!r}, stderr={err!r})")
+
+
+def _pick_target_serial(serials: list[str], target_addr: str, adb_port: int) -> str | None:
+    """Selects the ADB serial matching target_addr (or its emulator-<port-1> alias), falling back to serials[0] only when unambiguous."""
+    if not serials:
+        return None
+    if target_addr in serials:
+        return target_addr
+    emu_alias = f"emulator-{adb_port - 1}"
+    if emu_alias in serials:
+        return emu_alias
+    if len(serials) == 1:
+        return serials[0]
+    return None
 
 
 def launch_ldplayer_with_retry(
@@ -198,21 +201,26 @@ def launch_ldplayer_with_retry(
     adb_port = 5555 + (index * 2)
     target_addr = f"127.0.0.1:{adb_port}"
 
-    # Fast path: already running and booted
-    if is_ldplayer_running(ldconsole_path, index):
+    # Fast path: check ADB devices first, matching target_addr for this LDPlayer index
+    serials = get_adb_devices(adb_path)
+    serial = _pick_target_serial(serials, target_addr, adb_port)
+    if not serial:
         _try_adb_connect(adb_path, target_addr)
         serials = get_adb_devices(adb_path)
-        if serials:
-            try:
-                boot = adb_command(adb_path, serials[0], "shell", "getprop sys.boot_completed")
-            except (subprocess.TimeoutExpired, OSError) as e:
-                log(f"⚠️ ADB getprop transient error (fast path): {e}")
-                boot = ""
-            if boot.strip() == "1":
-                log(f"✅ LDPlayer (index={index}) already running & booted: {serials[0]}")
-                if hide:
-                    hide_ldplayer_window()
-                return serials[0]
+        serial = _pick_target_serial(serials, target_addr, adb_port)
+    if serial:
+        try:
+            boot = adb_command(adb_path, serial, "shell", "getprop sys.boot_completed")
+        except (subprocess.TimeoutExpired, OSError) as e:
+            log(f"⚠️ ADB getprop transient error (fast path): {e}")
+            boot = ""
+        if boot.strip() == "1":
+            log(f"✅ LDPlayer (index={index}) already running & booted: {serial}")
+            if hide:
+                hide_ldplayer_window()
+            else:
+                restore_ldplayer_window(beep=False)
+            return serial
 
     if not ldconsole_path or not Path(ldconsole_path).exists():
         raise RuntimeError("ldconsole.exe not found; cannot launch LDPlayer.")
@@ -220,7 +228,7 @@ def launch_ldplayer_with_retry(
     for attempt in range(1, max_retries + 1):
         log(f"🚀 Launching LDPlayer (index={index}, attempt {attempt}/{max_retries})...")
         try:
-            _launch_ldconsole(ldconsole_path, index, hide)
+            _launch_ldconsole(ldconsole_path, index)
         except Exception as e:
             log(f"⚠️ ldconsole launch notice: {e}")
 
@@ -231,8 +239,8 @@ def launch_ldplayer_with_retry(
                 hide_ldplayer_window()
             _try_adb_connect(adb_path, target_addr)
             serials = get_adb_devices(adb_path)
-            if serials:
-                serial = serials[0]
+            serial = _pick_target_serial(serials, target_addr, adb_port)
+            if serial:
                 try:
                     boot = adb_command(adb_path, serial, "shell", "getprop sys.boot_completed")
                 except (subprocess.TimeoutExpired, OSError) as e:
@@ -240,6 +248,10 @@ def launch_ldplayer_with_retry(
                     boot = ""
                 if boot.strip() == "1":
                     log(f"✅ LDPlayer booted and connected: {serial}")
+                    if hide:
+                        hide_ldplayer_window()
+                    else:
+                        restore_ldplayer_window(beep=False)
                     time.sleep(2.0)
                     return serial
 
@@ -250,39 +262,6 @@ def launch_ldplayer_with_retry(
             time.sleep(5.0)
 
     raise RuntimeError(f"Failed to launch and boot LDPlayer after {max_retries} attempts.")
-
-
-def prepare_frida_and_app_with_retry(
-    adb_path: str,
-    serial: str,
-    max_retries: int,
-) -> None:
-    """Ensures Frida server is running and com.qq.ac.android is alive via pidof polling."""
-    for attempt in range(1, max_retries + 1):
-        log(f"🔧 Preparing Frida & launching {APP_ID} (attempt {attempt}/{max_retries})...")
-        try:
-            ensure_frida_server(adb_path, serial, DEFAULT_FRIDA_PORT)
-            adb_command(adb_path, serial, "shell", "am", "start", "-n", SPLASH_ACTIVITY)
-
-            # Poll pidof up to 15s to confirm app process is alive
-            deadline = time.time() + 15.0
-            while time.time() < deadline:
-                pid = adb_command(adb_path, serial, "shell", "pidof", APP_ID).strip()
-                if pid:
-                    log(f"✅ {APP_ID} is alive (PID={pid}).")
-                    return
-                time.sleep(1.0)
-
-            log(f"⚠️ {APP_ID} process not detected within 15s (attempt {attempt}/{max_retries}).")
-        except Exception as e:
-            log(f"⚠️ Frida/App launch error (attempt {attempt}/{max_retries}): {e}")
-
-        adb_command(adb_path, serial, "shell", "am", "force-stop", APP_ID)
-        if attempt < max_retries:
-            log("⏳ Waiting 3s before retrying app launch...")
-            time.sleep(3.0)
-
-    raise RuntimeError(f"Failed to prepare Frida and launch {APP_ID} after {max_retries} attempts.")
 
 
 def _is_dnplayer_hwnd(hwnd: int) -> bool:
@@ -310,8 +289,8 @@ def _is_dnplayer_hwnd(hwnd: int) -> bool:
     return False
 
 
-def restore_ldplayer_window() -> bool:
-    """Restores and brings the LDPlayer window to the foreground on Windows, with an audible alert."""
+def restore_ldplayer_window(beep: bool = True) -> bool:
+    """Restores and brings the LDPlayer window to the foreground on Windows, with an optional audible alert."""
     restored = False
     try:
         user32 = ctypes.windll.user32
@@ -341,7 +320,7 @@ def restore_ldplayer_window() -> bool:
     except Exception as e:
         log(f"⚠️ Window restore notice: {e}")
 
-    if winsound is not None:
+    if beep and winsound is not None:
         try:
             winsound.MessageBeep(winsound.MB_ICONEXCLAMATION)
         except Exception:
@@ -459,9 +438,14 @@ def run_pipeline_round(args: argparse.Namespace, adb_path: str, serial: str) -> 
     watcher_thread = threading.Thread(target=_watcher, name="captcha-watcher", daemon=True)
     watcher_thread.start()
 
+    proc_env = os.environ.copy()
+    proc_env["PYTHONUTF8"] = "1"
+    proc_env["PYTHONIOENCODING"] = "utf-8"
+
     proc = subprocess.Popen(
         cmd,
         cwd=str(REPO_ROOT),
+        env=proc_env,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -534,20 +518,6 @@ def execute_round(args: argparse.Namespace, adb_path: str, ldconsole_path: str) 
             boot_timeout=args.boot_timeout,
             hide=args.hide,
         )
-        prepare_frida_and_app_with_retry(
-            adb_path=adb_path,
-            serial=serial,
-            max_retries=args.max_app_retries,
-        )
-        captcha_hit = detect_captcha_screen(adb_path, serial)
-        if captcha_hit:
-            wait_for_captcha_clear(
-                adb_path=adb_path,
-                serial=serial,
-                timeout_s=args.captcha_timeout,
-                hide=args.hide,
-                reason=f"post-launch dumpsys focus: {captcha_hit}",
-            )
         run_pipeline_round(args, adb_path, serial)
     except Exception as e:
         log(f"❌ Round aborted with error: {e}")
@@ -594,12 +564,6 @@ def parse_args() -> argparse.Namespace:
         type=int,
         default=3,
         help="Maximum LDPlayer launch/boot retry attempts (default: 3).",
-    )
-    parser.add_argument(
-        "--max-app-retries",
-        type=int,
-        default=3,
-        help="Maximum Frida & app launch retry attempts (default: 3).",
     )
     parser.add_argument(
         "--boot-timeout",
