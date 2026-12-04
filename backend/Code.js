@@ -1820,7 +1820,7 @@ function addQueue(queueData) {
       if (header === 'chapter') return queueData.chapter;
       
       if (header === 'uploadstatus') return queueData.uploadstatus || 'รอเริ่ม';
-      const isPratchayaOnAdd = String(queueData.translatorname || (manga && manga.lockedtranslator) || '').toLowerCase().includes('pratchaya');
+      const isPratchayaOnAdd = String((manga && manga.lockedtranslator) || queueData.translatorname || '').toLowerCase().includes('pratchaya');
 
       if (header === 'ocrstatus') {
         if (isPratchayaOnAdd) return 'skip';
@@ -1844,11 +1844,11 @@ function addQueue(queueData) {
       if (header === 'uploadername') return queueData.uploadername || '';
       if (header === 'extractorname') return queueData.extractorname || 'Kikkuk';
       if (header === 'translatorname') {
-        if (queueData.translatorname && String(queueData.translatorname).trim() !== '') {
-          return queueData.translatorname;
-        }
         if (manga && manga.lockedtranslator && String(manga.lockedtranslator).trim() !== '') {
           return manga.lockedtranslator;
+        }
+        if (queueData.translatorname && String(queueData.translatorname).trim() !== '') {
+          return queueData.translatorname;
         }
         return 'เร';
       }
