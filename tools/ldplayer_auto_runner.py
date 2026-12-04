@@ -149,6 +149,20 @@ def shutdown_ldplayer(ldconsole_path: str, index: int, timeout_s: int = 15) -> N
         log(f"⚠️ ldconsole quitall error: {e}")
 
 
+def _try_adb_connect(adb_path: str, target_addr: str, timeout: int = 8) -> bool:
+    """Attempts `adb connect` without letting transient timeouts/OS errors abort boot polling."""
+    try:
+        subprocess.run(
+            [adb_path, "connect", target_addr],
+            capture_output=True,
+            timeout=timeout,
+        )
+        return True
+    except (subprocess.TimeoutExpired, OSError) as e:
+        log(f"⚠️ adb connect {target_addr} transient error: {e}")
+        return False
+
+
 def launch_ldplayer_with_retry(
     adb_path: str,
     ldconsole_path: str,
@@ -163,10 +177,14 @@ def launch_ldplayer_with_retry(
 
     # Fast path: already running and booted
     if is_ldplayer_running(ldconsole_path, index):
-        subprocess.run([adb_path, "connect", target_addr], capture_output=True, timeout=8)
+        _try_adb_connect(adb_path, target_addr)
         serials = get_adb_devices(adb_path)
         if serials:
-            boot = adb_command(adb_path, serials[0], "shell", "getprop sys.boot_completed")
+            try:
+                boot = adb_command(adb_path, serials[0], "shell", "getprop sys.boot_completed")
+            except (subprocess.TimeoutExpired, OSError) as e:
+                log(f"⚠️ ADB getprop transient error (fast path): {e}")
+                boot = ""
             if boot.strip() == "1":
                 log(f"✅ LDPlayer (index={index}) already running & booted: {serials[0]}")
                 if hide:
@@ -192,11 +210,15 @@ def launch_ldplayer_with_retry(
             time.sleep(3.0)
             if hide:
                 hide_ldplayer_window()
-            subprocess.run([adb_path, "connect", target_addr], capture_output=True, timeout=8)
+            _try_adb_connect(adb_path, target_addr)
             serials = get_adb_devices(adb_path)
             if serials:
                 serial = serials[0]
-                boot = adb_command(adb_path, serial, "shell", "getprop sys.boot_completed")
+                try:
+                    boot = adb_command(adb_path, serial, "shell", "getprop sys.boot_completed")
+                except (subprocess.TimeoutExpired, OSError) as e:
+                    log(f"⚠️ ADB getprop transient error: {e}")
+                    boot = ""
                 if boot.strip() == "1":
                     log(f"✅ LDPlayer booted and connected: {serial}")
                     time.sleep(2.0)
