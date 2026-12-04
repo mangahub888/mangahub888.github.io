@@ -11861,7 +11861,7 @@ function syncOcrStatusFromDrive() {
       const ocr = String(data[i][ocrIdx] || '').trim().toLowerCase();
       const workLink = String(data[i][workLinkCol - 1] || '');
 
-      if (up === 'เสร็จแล้ว' && ocr !== 'เสร็จแล้ว' && ocr !== 'skip') {
+      if (up === 'เสร็จแล้ว' && ocr !== 'เสร็จแล้ว' && ocr !== 'skip' && ocr !== 'รอแปล' && ocr !== 'กำลังแปล') {
         const match = workLink.match(/folders\/([a-zA-Z0-9_-]+)/);
         if (!match) continue;
         const folderId = match[1];
