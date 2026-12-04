@@ -12,11 +12,18 @@ On-demand daemon / one-shot runner that:
 """
 
 import argparse
+import ctypes
 import subprocess
 import sys
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
+
+try:
+    import winsound
+except ImportError:
+    winsound = None
 
 # Force UTF-8 on Windows terminal
 if hasattr(sys.stdout, "reconfigure"):
@@ -42,6 +49,26 @@ from tools.tencent_ldplayer_pipeline import (
 
 SPLASH_ACTIVITY = f"{APP_ID}/.splash.SplashActivity"
 RUNNER_LOG_FILE = REPO_ROOT / "test_output" / "ldplayer_auto_runner.log"
+
+CAPTCHA_ACTIVITY_KEYWORDS = (
+    "captcha",
+    "tcaptcha",
+    "verify",
+    "security",
+    "slider",
+    "geetest",
+    "safecheck",
+)
+CAPTCHA_STDOUT_KEYWORDS = (
+    "captcha",
+    "verify",
+    "verifycodepage",
+    "tcaptcha",
+    "验证",
+    "安全验证",
+    "滑动",
+    "请控制拼图块",
+)
 
 
 def log(msg: str) -> None:
@@ -217,8 +244,137 @@ def prepare_frida_and_app_with_retry(
     raise RuntimeError(f"Failed to prepare Frida and launch {APP_ID} after {max_retries} attempts.")
 
 
-def run_pipeline_round(args: argparse.Namespace) -> int:
-    """Runs tencent_ldplayer_pipeline.py --all-pending in an isolated subprocess."""
+def _is_dnplayer_hwnd(hwnd: int) -> bool:
+    """Returns True if the window belongs to dnplayer.exe."""
+    try:
+        user32 = ctypes.windll.user32
+        kernel32 = ctypes.windll.kernel32
+        pid = ctypes.c_ulong(0)
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if not pid.value:
+            return False
+        PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+        h_proc = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid.value)
+        if not h_proc:
+            return False
+        try:
+            buf = ctypes.create_unicode_buffer(512)
+            size = ctypes.c_ulong(512)
+            if kernel32.QueryFullProcessImageNameW(h_proc, 0, buf, ctypes.byref(size)):
+                return Path(buf.value).name.lower() == "dnplayer.exe"
+        finally:
+            kernel32.CloseHandle(h_proc)
+    except Exception:
+        pass
+    return False
+
+
+def restore_ldplayer_window() -> bool:
+    """Restores and brings the LDPlayer window to the foreground on Windows, with an audible alert."""
+    restored = False
+    try:
+        user32 = ctypes.windll.user32
+        SW_RESTORE = 9
+
+        def enum_cb(hwnd, _lparam):
+            nonlocal restored
+            if not user32.IsWindowVisible(hwnd):
+                return True
+            length = user32.GetWindowTextLengthW(hwnd)
+            title = ""
+            if length > 0:
+                buff = ctypes.create_unicode_buffer(length + 1)
+                user32.GetWindowTextW(hwnd, buff, length + 1)
+                title = buff.value.lower()
+            if "ldplayer" in title or "dnplayer" in title or _is_dnplayer_hwnd(hwnd):
+                user32.ShowWindow(hwnd, SW_RESTORE)
+                user32.BringWindowToTop(hwnd)
+                user32.SetForegroundWindow(hwnd)
+                restored = True
+            return True
+
+        CB = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+        user32.EnumWindows(CB(enum_cb), 0)
+    except Exception as e:
+        log(f"⚠️ Window restore notice: {e}")
+
+    if winsound is not None:
+        try:
+            winsound.MessageBeep(winsound.MB_ICONEXCLAMATION)
+        except Exception:
+            pass
+
+    return restored
+
+
+def detect_captcha_in_dumpsys(dumpsys_output: str) -> str | None:
+    """Inspects `dumpsys window` output for CAPTCHA/verification activities in mCurrentFocus/mFocusedApp."""
+    if not dumpsys_output:
+        return None
+    for line in dumpsys_output.splitlines():
+        if "mCurrentFocus" in line or "mFocusedApp" in line:
+            lower = line.lower()
+            for kw in CAPTCHA_ACTIVITY_KEYWORDS:
+                if kw in lower:
+                    return line.strip()
+    return None
+
+
+def detect_captcha_screen(adb_path: str, serial: str) -> str | None:
+    """Checks current Android window focus via ADB for a CAPTCHA / verification screen."""
+    try:
+        out = adb_command(adb_path, serial, "shell", "dumpsys window")
+        return detect_captcha_in_dumpsys(out)
+    except Exception:
+        return None
+
+
+def detect_captcha_in_stdout_line(line: str) -> str | None:
+    """Checks a pipeline stdout line for CAPTCHA / verification cues."""
+    if not line:
+        return None
+    lower = line.lower()
+    for kw in CAPTCHA_STDOUT_KEYWORDS:
+        if kw in lower:
+            return kw
+    return None
+
+
+def alert_captcha_popup(reason: str = "") -> bool:
+    """Pops up LDPlayer window and prints a prominent Thai/English CAPTCHA banner."""
+    restored = restore_ldplayer_window()
+    log("=" * 68)
+    log("⚠️ ตรวจพบ CAPTCHA! เด้งหน้าต่าง LDPlayer ขึ้นมาให้แล้ว กรุณากดยืนยันในหน้าต่าง LDPlayer...")
+    log(f"⚠️ CAPTCHA detected! LDPlayer window restored={restored}. Waiting for user verification...")
+    if reason:
+        log(f"   Trigger: {reason}")
+    log("=" * 68)
+    return restored
+
+
+def wait_for_captcha_clear(
+    adb_path: str,
+    serial: str,
+    timeout_s: int = 180,
+    hide: bool = False,
+    reason: str = "",
+) -> bool:
+    """Pops up LDPlayer and waits until CAPTCHA screen clears or timeout_s elapses."""
+    alert_captcha_popup(reason)
+    deadline = time.time() + max(1, timeout_s)
+    while time.time() < deadline:
+        time.sleep(2.0)
+        if not detect_captcha_screen(adb_path, serial):
+            log("✅ CAPTCHA cleared! Resuming download...")
+            if hide:
+                hide_ldplayer_window()
+            return True
+    log(f"⚠️ CAPTCHA wait timed out after {timeout_s}s.")
+    return False
+
+
+def run_pipeline_round(args: argparse.Namespace, adb_path: str, serial: str) -> int:
+    """Runs tencent_ldplayer_pipeline.py --all-pending in an isolated subprocess with CAPTCHA watcher."""
     cmd = [
         sys.executable,
         "-u",
@@ -233,9 +389,68 @@ def run_pipeline_round(args: argparse.Namespace) -> int:
         cmd.append("--no-auto-buy")
 
     log(f"▶️ Running pipeline subprocess: {' '.join(cmd)}")
-    res = subprocess.run(cmd, cwd=str(REPO_ROOT))
-    log(f"🏁 Pipeline subprocess exited with code {res.returncode}.")
-    return res.returncode
+    stop_event = threading.Event()
+    captcha_active = threading.Event()
+    captcha_lock = threading.Lock()
+
+    def _trigger_captcha(reason: str) -> None:
+        with captcha_lock:
+            if not captcha_active.is_set():
+                captcha_active.set()
+                alert_captcha_popup(reason)
+
+    def _watcher() -> None:
+        while not stop_event.is_set():
+            hit = detect_captcha_screen(adb_path, serial)
+            if hit:
+                _trigger_captcha(f"dumpsys focus: {hit}")
+            elif captcha_active.is_set():
+                with captcha_lock:
+                    if captcha_active.is_set():
+                        captcha_active.clear()
+                        log("✅ CAPTCHA cleared! Resuming download...")
+                        if args.hide:
+                            hide_ldplayer_window()
+            stop_event.wait(2.5)
+
+    watcher_thread = threading.Thread(target=_watcher, name="captcha-watcher", daemon=True)
+    watcher_thread.start()
+
+    proc = subprocess.Popen(
+        cmd,
+        cwd=str(REPO_ROOT),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="ignore",
+        bufsize=1,
+    )
+    try:
+        if proc.stdout is not None:
+            for line in proc.stdout:
+                print(line, end="", flush=True)
+                kw = detect_captcha_in_stdout_line(line)
+                if kw:
+                    _trigger_captcha(f"pipeline stdout matched '{kw}'")
+        returncode = proc.wait()
+    finally:
+        stop_event.set()
+        watcher_thread.join(timeout=3.0)
+
+    # If CAPTCHA is still on screen when subprocess exits, wait for user before closing LDPlayer
+    remaining_captcha = detect_captcha_screen(adb_path, serial)
+    if remaining_captcha:
+        wait_for_captcha_clear(
+            adb_path=adb_path,
+            serial=serial,
+            timeout_s=args.captcha_timeout,
+            hide=args.hide,
+            reason=f"CAPTCHA still active after pipeline round: {remaining_captcha}",
+        )
+
+    log(f"🏁 Pipeline subprocess exited with code {returncode}.")
+    return returncode
 
 
 def execute_round(args: argparse.Namespace, adb_path: str, ldconsole_path: str) -> None:
@@ -281,7 +496,16 @@ def execute_round(args: argparse.Namespace, adb_path: str, ldconsole_path: str) 
             serial=serial,
             max_retries=args.max_app_retries,
         )
-        run_pipeline_round(args)
+        captcha_hit = detect_captcha_screen(adb_path, serial)
+        if captcha_hit:
+            wait_for_captcha_clear(
+                adb_path=adb_path,
+                serial=serial,
+                timeout_s=args.captcha_timeout,
+                hide=args.hide,
+                reason=f"post-launch dumpsys focus: {captcha_hit}",
+            )
+        run_pipeline_round(args, adb_path, serial)
     except Exception as e:
         log(f"❌ Round aborted with error: {e}")
     finally:
@@ -355,6 +579,12 @@ def parse_args() -> argparse.Namespace:
         "--no-auto-buy",
         action="store_true",
         help="Forward --no-auto-buy to tencent_ldplayer_pipeline.py.",
+    )
+    parser.add_argument(
+        "--captcha-timeout",
+        type=int,
+        default=180,
+        help="Seconds to wait for user to solve CAPTCHA before continuing (default: 180).",
     )
     return parser.parse_args()
 
