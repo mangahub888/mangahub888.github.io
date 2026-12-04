@@ -163,6 +163,29 @@ def _try_adb_connect(adb_path: str, target_addr: str, timeout: int = 8) -> bool:
         return False
 
 
+def _launch_ldconsole(ldconsole_path: str, index: int, hide: bool) -> None:
+    """Launches LDPlayer instance; uses ShellExecuteW(SW_SHOWNORMAL) when hide=False on Windows."""
+    if not hide and sys.platform == "win32":
+        SW_SHOWNORMAL = 1
+        ret = ctypes.windll.shell32.ShellExecuteW(
+            None,
+            "open",
+            ldconsole_path,
+            f"launch --index {index}",
+            None,
+            SW_SHOWNORMAL,
+        )
+        if ret <= 32:
+            raise RuntimeError(f"ShellExecuteW failed with code {ret}")
+        return
+
+    subprocess.run(
+        [ldconsole_path, "launch", "--index", str(index)],
+        capture_output=True,
+        timeout=15,
+    )
+
+
 def launch_ldplayer_with_retry(
     adb_path: str,
     ldconsole_path: str,
@@ -197,11 +220,7 @@ def launch_ldplayer_with_retry(
     for attempt in range(1, max_retries + 1):
         log(f"🚀 Launching LDPlayer (index={index}, attempt {attempt}/{max_retries})...")
         try:
-            subprocess.run(
-                [ldconsole_path, "launch", "--index", str(index)],
-                capture_output=True,
-                timeout=15,
-            )
+            _launch_ldconsole(ldconsole_path, index, hide)
         except Exception as e:
             log(f"⚠️ ldconsole launch notice: {e}")
 
@@ -300,15 +319,17 @@ def restore_ldplayer_window() -> bool:
 
         def enum_cb(hwnd, _lparam):
             nonlocal restored
-            if not user32.IsWindowVisible(hwnd):
-                return True
             length = user32.GetWindowTextLengthW(hwnd)
             title = ""
             if length > 0:
                 buff = ctypes.create_unicode_buffer(length + 1)
                 user32.GetWindowTextW(hwnd, buff, length + 1)
                 title = buff.value.lower()
-            if "ldplayer" in title or "dnplayer" in title or _is_dnplayer_hwnd(hwnd):
+            is_visible = bool(user32.IsWindowVisible(hwnd))
+            # Skip invisible helper/IME windows with no title
+            if not is_visible and length == 0:
+                return True
+            if "ldplayer" in title or "dnplayer" in title or (is_visible and _is_dnplayer_hwnd(hwnd)):
                 user32.ShowWindow(hwnd, SW_RESTORE)
                 user32.BringWindowToTop(hwnd)
                 user32.SetForegroundWindow(hwnd)
