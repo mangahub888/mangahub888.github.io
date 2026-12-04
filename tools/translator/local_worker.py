@@ -161,6 +161,9 @@ def fetch_pending_translate_items(
         folder_id = extract_drive_folder_id(str(item.get("worklink") or ""))
         manga_id = str(item.get("mangaid") or "").strip()
         manga = manga_by_id.get(manga_id)
+        tr_name = str(item.get("translatorname") or (manga.get("lockedtranslator") if manga else "") or "").lower()
+        if "pratchaya" in tr_name:
+            continue
         doc_url = extract_doc_url(manga, item)
 
         if not folder_id:
