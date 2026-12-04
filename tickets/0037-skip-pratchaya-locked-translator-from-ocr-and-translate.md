@@ -1,6 +1,6 @@
 # 0037: Skip Pratchaya Locked Translator from OCR and Auto-Translate Loops
 
-- **Status:** `ready-for-agent`
+- **Status:** `done`
 - **Blocked by:** None
 
 ## Goal
@@ -19,4 +19,6 @@ Ensure all manga whose `lockedtranslator` (or queue `translatorname`) is `Pratch
 2. `local_worker.py` skips any queue item with `translatorname` or `manga.lockedtranslator` containing `pratchaya`.
 
 ## Resolution / Notes
-*(To be populated upon completion)*
+- **Slice 1 (`6f814b3`):** Updated both GAS OCR trigger loops in `backend/Code.js` to check `manga.lockedtranslator` for `pratchaya`; deployed GAS `@161`.
+- **Slice 2:** Added `pratchaya` guard in `tools/translator/local_worker.py` and restarted `MangaHub-LocalTranslationWorker`.
+- **Knowledge Summary:** `docs/SUMMARY_2026_12_04_SKIP_PRATCHAYA_OCR_AND_TRANSLATE.md`
