@@ -1,6 +1,6 @@
 # 0038: Harden Local Translation Worker with Crash Guard, Retry, and File Logging
 
-- **Status:** `ready-for-agent`
+- **Status:** `done`
 - **Blocked by:** None
 
 ## Goal
@@ -22,4 +22,5 @@ Prevent `tools/translator/local_worker.py` from terminating on transient errors 
 4. `MangaHub-LocalTranslationWorker` is restarted and `Running`.
 
 ## Resolution / Notes
-*(To be populated upon completion)*
+- **Slice 1:** Added `_TeeStream` file logging (`logs/local_worker.log`), 3-attempt retry in `update_extract_status()`, and `try/except` crash guard around `process_one_item()` in `tools/translator/local_worker.py`. Restarted `MangaHub-LocalTranslationWorker`.
+- **Knowledge Summary:** `docs/SUMMARY_2026_12_04_HARDEN_LOCAL_WORKER_RETRY_LOGGING.md`
