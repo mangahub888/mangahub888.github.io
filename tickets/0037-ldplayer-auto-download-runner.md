@@ -1,6 +1,6 @@
 # 0037: LDPlayer Auto-Download Runner
 
-- **Status:** `in-progress`
+- **Status:** `done`
 - **Blocked by:** None
 
 ## Goal
@@ -13,7 +13,7 @@ Automate on-demand Tencent Comic (`ac.qq.com`) raw downloads via LDPlayer with z
 ## Task Slices & Micro-Commit Checklist
 - [x] **Slice 1:** `tools/ldplayer_auto_runner.py` — Verify (`py_compile`, `--help`, `--dry-run --once`) -> `/scrutinize` -> ship -> commit
 - [x] **Slice 2:** `tools/install_ldplayer_runner_startup.ps1` — Verify PowerShell syntax -> `/scrutinize` -> ship -> commit
-- [ ] **Step 6:** Write `docs/SUMMARY_2026_12_04_LDPLAYER_AUTO_RUNNER.md`, mark Ticket `0037` done, commit, and push `origin main`.
+- [x] **Step 6:** Write `docs/SUMMARY_2026_12_04_LDPLAYER_AUTO_RUNNER.md`, mark Ticket `0037` done, commit, and push `origin main`.
 
 ## Acceptance Criteria
 1. `python -m py_compile tools/ldplayer_auto_runner.py` passes with exit code 0.
@@ -22,4 +22,6 @@ Automate on-demand Tencent Comic (`ac.qq.com`) raw downloads via LDPlayer with z
 4. `tools/install_ldplayer_runner_startup.ps1` parses cleanly with PowerShell parser without errors and supports `-Interval`, `-Hide`, `-Uninstall`.
 
 ## Resolution / Notes
-_(To be populated upon completion)_
+- **Slice 1 (`db1f9fa`):** Implemented `tools/ldplayer_auto_runner.py` with pre-flight GAS WorkQueue scan, LDPlayer launch/boot retry, Frida + `com.qq.ac.android` `pidof` retry, isolated pipeline subprocess, and guaranteed `finally` shutdown. Verified with `py_compile`, `--help`, and live `--dry-run --once` (detected 5 pending Tencent chapters without booting LDPlayer). Fixed key mapping (`manganame`/`comicid`) caught during `/scrutinize`.
+- **Slice 2 (`14244e7`):** Implemented `tools/install_ldplayer_runner_startup.ps1` (`MangaHub-LDPlayerAutoRunner`, `AtLogon`, `-Interval`, `-Hide`, `-Uninstall`). Verified with PowerShell AST parser (`0 errors`).
+- **Step 6:** Documented in `docs/SUMMARY_2026_12_04_LDPLAYER_AUTO_RUNNER.md` and pushed to `origin main`.
