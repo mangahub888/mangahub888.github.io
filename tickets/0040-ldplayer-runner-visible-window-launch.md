@@ -1,6 +1,6 @@
 # 0040: Fix Invisible LDPlayer Window Launch (`MainWindowHandle == 0`)
 
-- **Status:** in-progress
+- **Status:** done
 - **Blocked by:** None
 
 ## Goal
@@ -13,7 +13,7 @@ Ensure that when `tools/ldplayer_auto_runner.py` launches LDPlayer with `hide=Fa
 - Update `restore_ldplayer_window()` so it can restore hidden (`SW_HIDE`) LDPlayer windows that have a non-empty window title (not just currently visible windows).
 
 ## Task Slices & Micro-Commit Checklist
-- [ ] **Slice 1:** Add `_launch_ldconsole()` visible launch path and improve `restore_ldplayer_window()` in `tools/ldplayer_auto_runner.py`.
+- [x] **Slice 1:** Add `_launch_ldconsole()` visible launch path and improve `restore_ldplayer_window()` in `tools/ldplayer_auto_runner.py`. (`e7516e1`)
   - Verify (Eval Gate): `python -m py_compile tools/ldplayer_auto_runner.py` + live launch test confirming `dnplayer.exe` has `MainWindowHandle != 0` and non-empty `MainWindowTitle`, followed by clean `quit --index 0`.
   - `/scrutinize` -> ship -> micro-commit.
 
@@ -24,4 +24,6 @@ Ensure that when `tools/ldplayer_auto_runner.py` launches LDPlayer with `hide=Fa
 4. Knowledge summary written to `docs/SUMMARY_2026_12_04_LDPLAYER_VISIBLE_WINDOW_LAUNCH.md` and pushed to `origin main`.
 
 ## Resolution / Notes
-_(Pending completion)_
+- Added `_launch_ldconsole()` using `ShellExecuteW(..., SW_SHOWNORMAL=1)` when `hide=False` on Windows and updated `restore_ldplayer_window()` to unhide titled LDPlayer windows (`e7516e1`).
+- Verified with `py_compile` and live launch (`dnplayer.exe` PID `33296`, `MainWindowHandle=3805388`), followed by clean shutdown (`dnplayer_count=0`).
+- Knowledge summary recorded in `docs/SUMMARY_2026_12_04_LDPLAYER_VISIBLE_WINDOW_LAUNCH.md`.
