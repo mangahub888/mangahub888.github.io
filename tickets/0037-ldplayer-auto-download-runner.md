@@ -12,7 +12,7 @@ Automate on-demand Tencent Comic (`ac.qq.com`) raw downloads via LDPlayer with z
 
 ## Task Slices & Micro-Commit Checklist
 - [x] **Slice 1:** `tools/ldplayer_auto_runner.py` — Verify (`py_compile`, `--help`, `--dry-run --once`) -> `/scrutinize` -> ship -> commit
-- [ ] **Slice 2:** `tools/install_ldplayer_runner_startup.ps1` — Verify PowerShell syntax -> `/scrutinize` -> ship -> commit
+- [x] **Slice 2:** `tools/install_ldplayer_runner_startup.ps1` — Verify PowerShell syntax -> `/scrutinize` -> ship -> commit
 - [ ] **Step 6:** Write `docs/SUMMARY_2026_12_04_LDPLAYER_AUTO_RUNNER.md`, mark Ticket `0037` done, commit, and push `origin main`.
 
 ## Acceptance Criteria
