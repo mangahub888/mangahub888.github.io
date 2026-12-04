@@ -19,6 +19,7 @@ import socket
 import subprocess
 import sys
 import time
+import traceback
 import urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -30,6 +31,50 @@ DEFAULT_GAS_URL = (
 )
 DEFAULT_PASSCODE = "10211032"
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+DEFAULT_LOG_FILE = PROJECT_ROOT / "logs" / "local_worker.log"
+
+
+class _TeeStream:
+    """Mirrors writes to both the original stream and a UTF-8 log file."""
+
+    def __init__(self, primary: Any, log_handle: Any) -> None:
+        self._primary = primary
+        self._log = log_handle
+
+    def write(self, data: str) -> int:
+        if self._primary is not None:
+            try:
+                self._primary.write(data)
+            except Exception:
+                pass
+        try:
+            self._log.write(data)
+            self._log.flush()
+        except Exception:
+            pass
+        return len(data)
+
+    def flush(self) -> None:
+        if self._primary is not None:
+            try:
+                self._primary.flush()
+            except Exception:
+                pass
+        try:
+            self._log.flush()
+        except Exception:
+            pass
+
+
+def _setup_file_logging(log_path: str) -> Optional[Any]:
+    if not str(log_path or "").strip():
+        return None
+    p = Path(log_path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    fh = open(p, "a", encoding="utf-8", errors="replace")
+    sys.stdout = _TeeStream(sys.stdout, fh)  # type: ignore[assignment]
+    sys.stderr = _TeeStream(sys.stderr, fh)  # type: ignore[assignment]
+    return fh
 
 if sys.stdout is not None:
     try:
@@ -189,16 +234,28 @@ def update_extract_status(
     gas_url: str = DEFAULT_GAS_URL,
     passcode: str = DEFAULT_PASSCODE,
     step: str = "ocr",
+    retries: int = 3,
+    retry_delay: float = 5.0,
 ) -> bool:
     if not queue_id:
         return False
-    res = post_gas(
-        "UPDATE_QUEUE_STEP",
-        {"queueId": str(queue_id), "step": step, "status": status},
-        gas_url=gas_url,
-        passcode=passcode,
-    )
-    return bool(isinstance(res, dict) and res.get("status") == "success")
+    attempts = max(1, int(retries))
+    for attempt in range(1, attempts + 1):
+        try:
+            res = post_gas(
+                "UPDATE_QUEUE_STEP",
+                {"queueId": str(queue_id), "step": step, "status": status},
+                gas_url=gas_url,
+                passcode=passcode,
+            )
+            if isinstance(res, dict) and res.get("status") == "success":
+                return True
+            print(f"[{_ts()}] ⚠️ GAS UPDATE_QUEUE_STEP attempt {attempt}/{attempts} non-success for Queue {queue_id}: {res}")
+        except Exception as exc:
+            print(f"[{_ts()}] ⚠️ GAS UPDATE_QUEUE_STEP attempt {attempt}/{attempts} error for Queue {queue_id}: {exc}")
+        if attempt < attempts:
+            time.sleep(retry_delay * attempt)
+    return False
 
 
 def build_translate_command(
@@ -315,6 +372,7 @@ def main() -> None:
     parser.add_argument("--gas-url", default=DEFAULT_GAS_URL, help="GAS Web App exec URL")
     parser.add_argument("--gas-passcode", default=DEFAULT_PASSCODE, help="GAS Passcode")
     parser.add_argument("--provider", default="antigravity", help="Translator provider (default: antigravity)")
+    parser.add_argument("--log-file", default=str(DEFAULT_LOG_FILE), help="Path to worker log file (empty to disable)")
     parser.add_argument("--status", default="รอแปล", help="Target extractstatus to poll (default: รอแปล)")
     parser.add_argument("--lock-status", default="", help="Optional intermediate lock status for multi-machine setups (e.g. กำลังทำ)")
     parser.add_argument("--delay-seconds", type=int, default=600, help="Delay in seconds between chapters (default: 600)")
@@ -327,6 +385,7 @@ def main() -> None:
     parser.add_argument("--lease-ttl", type=int, default=0, help="Lease TTL in seconds (default: max(900, delay_seconds + 300))")
     parser.add_argument("--no-lease", action="store_true", help="Disable single-active translator worker lease election")
     args = parser.parse_args()
+    _setup_file_logging(args.log_file)
 
     worker_id = str(args.worker_id or socket.gethostname()).strip() or "local-worker"
     lease_ttl = args.lease_ttl if args.lease_ttl > 0 else max(900, args.delay_seconds + 300)
@@ -430,14 +489,23 @@ def main() -> None:
 
             first = items[0]
             processed_ids.add(first["queue_id"])
-            _, _, skipped = process_one_item(
-                first,
-                provider=args.provider,
-                output_dir=args.output_dir,
-                gas_url=args.gas_url,
-                passcode=args.gas_passcode,
-                lock_status=args.lock_status,
-            )
+            try:
+                _, _, skipped = process_one_item(
+                    first,
+                    provider=args.provider,
+                    output_dir=args.output_dir,
+                    gas_url=args.gas_url,
+                    passcode=args.gas_passcode,
+                    lock_status=args.lock_status,
+                )
+            except Exception as exc:
+                processed_ids.discard(first["queue_id"])
+                print(f"[{_ts()}] ❌ Unhandled error while processing Queue {first['queue_id']}: {exc}")
+                print(traceback.format_exc())
+                if args.once:
+                    sys.exit(1)
+                time.sleep(max(10, args.poll_interval))
+                continue
 
             if args.once:
                 return
