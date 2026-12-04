@@ -10152,7 +10152,8 @@ function scheduledMangaOcr6HourJob() {
       const upDone = String(q.uploadstatus || '').trim() === 'เสร็จแล้ว';
       const exWaiting = String(q.extractstatus || '').trim() === 'รอเริ่ม';
       const hasLink = q.worklink && String(q.worklink).includes('drive.google.com/drive/folders/');
-      const isPratchaya = String(q.translatorname || '').toLowerCase().includes('pratchaya');
+      const manga = mangaList.find(m => String(m.mangaid) === String(q.mangaid));
+      const isPratchaya = String(q.translatorname || (manga && manga.lockedtranslator) || '').toLowerCase().includes('pratchaya');
       const isOcrSkip = String(q.ocrstatus || '').toLowerCase() === 'skip';
       const isOcrDone = String(q.ocrstatus || '').trim() === 'เสร็จแล้ว';
       return upDone && exWaiting && hasLink && !isPratchaya && !isOcrSkip && !isOcrDone;
@@ -11756,7 +11757,8 @@ function triggerNextPendingMangaOcr() {
       const upDone = String(q.uploadstatus || '').trim() === 'เสร็จแล้ว';
       const exWaiting = String(q.extractstatus || '').trim() === 'รอเริ่ม';
       const hasLink = q.worklink && String(q.worklink).includes('drive.google.com/drive/folders/');
-      const isPratchaya = String(q.translatorname || '').toLowerCase().includes('pratchaya');
+      const manga = mangaList.find(m => String(m.mangaid) === String(q.mangaid));
+      const isPratchaya = String(q.translatorname || (manga && manga.lockedtranslator) || '').toLowerCase().includes('pratchaya');
       const ocrSt = String(q.ocrstatus || '').trim();
       const isOcrSkip = ocrSt.toLowerCase() === 'skip' || ocrSt === 'ข้าม';
       const isOcrDone = ocrSt === 'เสร็จแล้ว';
