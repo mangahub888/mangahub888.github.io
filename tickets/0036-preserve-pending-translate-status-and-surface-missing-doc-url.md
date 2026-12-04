@@ -1,6 +1,6 @@
 # 0036: Preserve Pending Translate Status and Surface Missing doc_url
 
-- **Status:** `ready-for-agent`
+- **Status:** `done`
 - **Blocked by:** None
 
 ## Goal
@@ -24,4 +24,7 @@ Ensure OCR-completed chapters stay in `รอแปล` until actually translate
 4. All untranslated queue items after Ch.12 are reset to `'รอแปล'` and visible to `local_worker --dry-run --once` and the live `MangaHub-LocalTranslationWorker`.
 
 ## Resolution / Notes
-*(To be populated upon completion)*
+- **Slice 1 (`aefe60c`):** Updated `syncOcrStatusFromDrive()` in `backend/Code.js` to skip `'รอแปล'` and `'กำลังแปล'`; deployed GAS `@160`.
+- **Slice 2 (`0616734`):** Updated `tools/gdrive_ocr_job.py` to always set `'รอแปล'` after OCR, and `tools/translator/local_worker.py` to surface an explicit error when `doc_url` is missing.
+- **Slice 3:** Reset 42 untranslated queue items after `queueid=1796302025939` back to `'รอแปล'` (skipped 1 already-translated item) and restarted `MangaHub-LocalTranslationWorker`.
+- **Knowledge Summary:** `docs/SUMMARY_2026_12_04_PRESERVE_PENDING_TRANSLATE_STATUS.md`
