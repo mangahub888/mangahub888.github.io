@@ -6,6 +6,7 @@ through speech bubbles or sharp text strokes.
 
 from __future__ import annotations
 
+from pathlib import Path
 import numpy as np
 from PIL import Image
 
@@ -13,6 +14,98 @@ SMARTSTITCH_SENSITIVITY_DEFAULT = 90
 SMARTSTITCH_IGNORABLE_BORDER_PX = 5
 SMARTSTITCH_SCAN_STEP_DEFAULT = 5
 BUBBLE_CUT_MARGIN = 15
+
+_KOHARU_SESS = None
+_KOHARU_FAILED = False
+_KOHARU_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
+_KOHARU_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
+
+
+def _get_koharu_session():
+    global _KOHARU_SESS, _KOHARU_FAILED
+    if _KOHARU_SESS is not None:
+        return _KOHARU_SESS
+    if _KOHARU_FAILED:
+        return None
+    candidates = [
+        Path("models/koharu-768px/model.onnx"),
+        Path(__file__).resolve().parent.parent / "models" / "koharu-768px" / "model.onnx",
+    ]
+    model_path = next((p for p in candidates if p.exists() and p.stat().st_size > 10_000_000), None)
+    if model_path is None:
+        _KOHARU_FAILED = True
+        return None
+    try:
+        import onnxruntime as ort
+        so = ort.SessionOptions()
+        so.enable_cpu_mem_arena = False
+        so.enable_mem_pattern = False
+        avail = ort.get_available_providers()
+        providers = ["CUDAExecutionProvider", "CPUExecutionProvider"] if "CUDAExecutionProvider" in avail else ["CPUExecutionProvider"]
+        _KOHARU_SESS = ort.InferenceSession(str(model_path), sess_options=so, providers=providers)
+        print(f"   ✓ SmartStitch AI detector ready ({model_path.parent.name}, providers={_KOHARU_SESS.get_providers()})")
+    except Exception as e:
+        _KOHARU_FAILED = True
+        print(f"   ⚠️ SmartStitch AI detector unavailable, using pixel-scan only: {e}")
+        return None
+    return _KOHARU_SESS
+
+
+def detect_bubble_boxes_around_cuts(
+    stitched_img: Image.Image,
+    split_height: int,
+    band_half_height: int = 1800,
+    score_thresh: float = 0.30,
+) -> list[dict]:
+    """Scan +-band_half_height bands around candidate cut lines with koharu-768px ONNX."""
+    sess = _get_koharu_session()
+    if sess is None:
+        return []
+    w, h = stitched_img.size
+    if h <= split_height:
+        return []
+
+    # Build merged Y bands around candidate cut lines k * split_height
+    bands = []
+    cut = int(split_height)
+    while cut < h:
+        y0 = max(0, cut - band_half_height)
+        y1 = min(h, cut + band_half_height)
+        if bands and y0 <= bands[-1][1]:
+            bands[-1] = (bands[-1][0], max(bands[-1][1], y1))
+        else:
+            bands.append((y0, y1))
+        cut += int(split_height)
+
+    inp_name = sess.get_inputs()[0].name
+    step, win = 950, 1152
+    boxes = []
+
+    for b0, b1 in bands:
+        band_h = b1 - b0
+        y_starts = list(range(b0, max(b0 + 1, b1 - win + 1), step))
+        if not y_starts or y_starts[-1] + win < b1:
+            y_starts.append(max(b0, b1 - win))
+        for y0 in y_starts:
+            y1 = min(b1, y0 + win)
+            sl = stitched_img.crop((0, y0, w, y1)).convert("RGB")
+            sw, sh = sl.size
+            if sw < 16 or sh < 16:
+                continue
+            arr = np.asarray(sl.resize((768, 768), Image.Resampling.BILINEAR), dtype=np.float32) / 255.0
+            inp = ((arr - _KOHARU_MEAN) / _KOHARU_STD).transpose(2, 0, 1)[None]
+            dets, logits = sess.run(None, {inp_name: inp})
+            probs = 1.0 / (1.0 + np.exp(-logits[0]))
+            keep = (probs.max(axis=-1) > score_thresh) & (probs.argmax(axis=-1) == 0)
+            for cx, cy, bw, bh in dets[0][keep]:
+                x1_b = max(0, int((cx - bw / 2.0) * sw))
+                y1_b = max(0, int((cy - bh / 2.0) * sh)) + y0
+                x2_b = min(sw, int((cx + bw / 2.0) * sw))
+                y2_b = min(h, int((cy + bh / 2.0) * sh) + y0)
+                if (x2_b - x1_b) >= 8 and (y2_b - y1_b) >= 8:
+                    boxes.append({"box": [x1_b, y1_b, x2_b - x1_b, y2_b - y1_b]})
+
+    return boxes
 
 
 def compute_smartstitch_row_diff(
@@ -126,12 +219,9 @@ def smartstitch_slice_pil(
     sensitivity: int = SMARTSTITCH_SENSITIVITY_DEFAULT,
     ignorable_pixels: int = SMARTSTITCH_IGNORABLE_BORDER_PX,
     scan_step: int = SMARTSTITCH_SCAN_STEP_DEFAULT,
+    use_ai_detector: bool = True,
 ) -> list[Image.Image]:
-    """Slice a vertically stitched PIL Image using SmartStitch safe-cut locations.
-
-    If `split_height` is omitted and `target_slices` is given, computes
-    `split_height = max(1000, round(total_height / target_slices))`.
-    """
+    """Slice a vertically stitched PIL Image using SmartStitch + optional AI bubble detector."""
     w, h = stitched_img.size
     if split_height is None:
         if target_slices and target_slices > 0:
@@ -139,10 +229,12 @@ def smartstitch_slice_pil(
         else:
             split_height = 6000
 
+    bubble_boxes = detect_bubble_boxes_around_cuts(stitched_img, split_height) if use_ai_detector else None
     gray = np.asarray(stitched_img.convert("L"), dtype=np.uint8)
     locs = find_smartstitch_slice_locations(
         gray,
         split_height=split_height,
+        bubble_boxes=bubble_boxes,
         sensitivity=sensitivity,
         ignorable_pixels=ignorable_pixels,
         scan_step=scan_step,
