@@ -21,20 +21,56 @@ _KOHARU_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 _KOHARU_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
 
+DEFAULT_KOHARU_GDRIVE_ID = "1XEQgvhqvJm4wDY1xhDN4lV7Rm60jo2en"
+
+
+def _download_koharu_model(dest_path: Path) -> bool:
+    """Auto-download koharu-768px/model.onnx when missing using env URL or Google Drive ID."""
+    import os
+    import urllib.request
+
+    gdrive_id = os.environ.get("KOHARU_GDRIVE_ID", DEFAULT_KOHARU_GDRIVE_ID).strip()
+    model_url = os.environ.get("KOHARU_MODEL_URL", "").strip()
+    if not gdrive_id and not model_url:
+        return False
+
+    dest_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if gdrive_id:
+            print(f"   📥 Downloading koharu-768px/model.onnx from Google Drive ({gdrive_id})...")
+            try:
+                import gdown
+                gdown.download(id=gdrive_id, output=str(dest_path), quiet=False)
+            except ImportError:
+                url = f"https://drive.google.com/uc?export=download&id={gdrive_id}"
+                urllib.request.urlretrieve(url, str(dest_path))
+        elif model_url:
+            print(f"   📥 Downloading koharu-768px/model.onnx from URL...")
+            urllib.request.urlretrieve(model_url, str(dest_path))
+        return dest_path.exists() and dest_path.stat().st_size > 10_000_000
+    except Exception as e:
+        print(f"   ⚠️ Auto-download koharu-768px failed: {e}")
+        return False
+
+
 def _get_koharu_session():
     global _KOHARU_SESS, _KOHARU_FAILED
     if _KOHARU_SESS is not None:
         return _KOHARU_SESS
     if _KOHARU_FAILED:
         return None
+    repo_model = Path(__file__).resolve().parent.parent / "models" / "koharu-768px" / "model.onnx"
     candidates = [
         Path("models/koharu-768px/model.onnx"),
-        Path(__file__).resolve().parent.parent / "models" / "koharu-768px" / "model.onnx",
+        repo_model,
     ]
     model_path = next((p for p in candidates if p.exists() and p.stat().st_size > 10_000_000), None)
     if model_path is None:
-        _KOHARU_FAILED = True
-        return None
+        if _download_koharu_model(repo_model):
+            model_path = repo_model
+        else:
+            _KOHARU_FAILED = True
+            return None
     try:
         import onnxruntime as ort
         so = ort.SessionOptions()
