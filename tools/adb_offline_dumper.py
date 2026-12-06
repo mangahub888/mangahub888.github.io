@@ -155,16 +155,16 @@ def stitch_and_slice(image_files, output_dir, num_slices=20):
         canvas.paste(img, (0, y_offset))
         y_offset += img.height
     
-    slice_height = total_height / num_slices
+    from smartstitch_utils import smartstitch_slice_pil
+
+    sliced_pages = smartstitch_slice_pil(canvas, target_slices=num_slices)
     output_files = []
-    for i in range(num_slices):
-        y_start = int(i * slice_height)
-        y_end = int((i + 1) * slice_height) if i < num_slices - 1 else total_height
-        slice_img = canvas.crop((0, y_start, total_width, y_end))
+    for i, slice_img in enumerate(sliced_pages):
         out_path = Path(output_dir) / f'{i+1:03d}.jpg'
         slice_img.save(str(out_path), 'JPEG', quality=95)
+        slice_img.close()
         output_files.append(str(out_path))
-        print(f'  Sliced page {i+1}/{num_slices}')
+        print(f'  SmartStitch sliced page {i+1}/{len(sliced_pages)}')
     
     return output_files
 
