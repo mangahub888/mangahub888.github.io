@@ -876,6 +876,80 @@ class StandaloneLama:
         return cleaned
 
 
+_ctd_mask_sess = None
+_ctd_mask_failed = False
+_CTD_INPUT_SIZE = 1024
+
+
+def _get_ctd_mask_session():
+    global _ctd_mask_sess, _ctd_mask_failed
+    if _ctd_mask_sess is not None:
+        return _ctd_mask_sess
+    if _ctd_mask_failed:
+        return None
+    candidates = [
+        Path("models/comictextdetector.pt.onnx"),
+        Path(__file__).resolve().parent.parent / "models" / "comictextdetector.pt.onnx",
+    ]
+    model_path = next((p for p in candidates if p.exists() and p.stat().st_size > 10_000_000), None)
+    if model_path is None:
+        _ctd_mask_failed = True
+        return None
+    try:
+        import onnxruntime as ort
+        so = ort.SessionOptions()
+        so.enable_cpu_mem_arena = False
+        so.enable_mem_pattern = False
+        avail = ort.get_available_providers()
+        providers = ["CUDAExecutionProvider", "CPUExecutionProvider"] if "CUDAExecutionProvider" in avail else ["CPUExecutionProvider"]
+        _ctd_mask_sess = ort.InferenceSession(str(model_path), sess_options=so, providers=providers)
+        print(f"   ✓ CTD text-mask ready ({model_path.name}, providers={_ctd_mask_sess.get_providers()})")
+    except Exception as e:
+        _ctd_mask_failed = True
+        print(f"   ⚠️ CTD text-mask load failed, falling back to CV mask: {e}")
+        return None
+    return _ctd_mask_sess
+
+
+def refine_text_mask_with_ctd(image_bgr, region_mask=None, expand_px=15, mask_thresh=0.3):
+    """Extract a tight pixel-level text mask using comictextdetector.pt.onnx."""
+    if image_bgr is None or image_bgr.size == 0:
+        return None
+    h, w = image_bgr.shape[:2]
+    if h < 12 or w < 12:
+        return None
+    sess = _get_ctd_mask_session()
+    if sess is None:
+        return None
+    try:
+        inp_name = sess.get_inputs()[0].name
+        rgb = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2RGB)
+        scale = min(_CTD_INPUT_SIZE / float(h), _CTD_INPUT_SIZE / float(w))
+        new_w = max(1, min(_CTD_INPUT_SIZE, int(round(w * scale))))
+        new_h = max(1, min(_CTD_INPUT_SIZE, int(round(h * scale))))
+        resized = cv2.resize(rgb, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
+        canvas = np.zeros((_CTD_INPUT_SIZE, _CTD_INPUT_SIZE, 3), dtype=np.uint8)
+        canvas[:new_h, :new_w] = resized
+        inp = canvas.transpose(2, 0, 1).astype(np.float32)[None] / 255.0
+        seg = sess.run(["seg"], {inp_name: inp})[0]
+        mask_valid = seg[0, 0, :new_h, :new_w]
+        mask_prob = cv2.resize(mask_valid, (w, h), interpolation=cv2.INTER_LINEAR)
+        text_mask = (mask_prob > mask_thresh).astype(np.uint8) * 255
+        if cv2.countNonZero(text_mask) == 0:
+            return None
+        if expand_px and expand_px > 0:
+            k_size = max(3, int(expand_px) | 1)
+            k_exp = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k_size, k_size))
+            text_mask = cv2.dilate(text_mask, k_exp, iterations=1)
+        if region_mask is not None:
+            k_clip = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
+            allowed = cv2.dilate((region_mask > 127).astype(np.uint8) * 255, k_clip)
+            text_mask = cv2.bitwise_and(text_mask, allowed)
+        return text_mask if cv2.countNonZero(text_mask) > 0 else None
+    except Exception:
+        return None
+
+
 # ==============================================================================
 # 4. Text Wrapping & Typesetting (Aligned with test_pipeline_chapter36.py)
 # ==============================================================================
@@ -1563,21 +1637,25 @@ def run_export_psd_pipeline(args):
                 else:
                     continue
 
-                # Build CV text stroke mask inside box (expand=30) before big-lama.pt
-                try:
-                    gray_p = cv2.cvtColor(patch_crop, cv2.COLOR_BGR2GRAY)
-                    bg_med = float(np.median(gray_p))
-                    diff_p = np.abs(gray_p.astype(np.float32) - bg_med)
-                    stroke_m = ((diff_p > 28) & (patch_mask > 0)).astype(np.uint8) * 255
-                    if cv2.countNonZero(stroke_m) > 15:
-                        k_txt = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (31, 31))
-                        patch_mask = cv2.dilate(stroke_m, k_txt)
-                    else:
+                # Build CTD text mask (preferred) with legacy CV stroke mask fallback before big-lama.pt
+                ctd_refined = refine_text_mask_with_ctd(patch_crop, region_mask=patch_mask, expand_px=15)
+                if ctd_refined is not None:
+                    patch_mask = ctd_refined
+                else:
+                    try:
+                        gray_p = cv2.cvtColor(patch_crop, cv2.COLOR_BGR2GRAY)
+                        bg_med = float(np.median(gray_p))
+                        diff_p = np.abs(gray_p.astype(np.float32) - bg_med)
+                        stroke_m = ((diff_p > 28) & (patch_mask > 0)).astype(np.uint8) * 255
+                        if cv2.countNonZero(stroke_m) > 15:
+                            k_txt = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (31, 31))
+                            patch_mask = cv2.dilate(stroke_m, k_txt)
+                        else:
+                            kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+                            patch_mask = cv2.dilate(patch_mask, kernel)
+                    except Exception:
                         kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
                         patch_mask = cv2.dilate(patch_mask, kernel)
-                except Exception:
-                    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
-                    patch_mask = cv2.dilate(patch_mask, kernel)
 
                 # Inpaint bubble
                 try:
