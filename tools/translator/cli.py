@@ -22,6 +22,8 @@ from .session import (
     append_chapter_memory,
     pull_session,
     push_and_clean_session,
+    sync_glossary_md,
+    update_synopsis_md,
 )
 
 TEMP_OUTPUT_SUFFIX = "(ชั่วคราว ห้ามใช้ลงคำ).txt"
@@ -159,11 +161,16 @@ def main(argv: list[str] | None = None) -> int:
                 reference_tabs=ref_tabs,
                 rolling_context=ctx,
                 mode=effective_mode,
-            characters_profile=(
-                (session_dir / "characters.md").read_text(encoding="utf-8")
-                if session_dir is not None and (session_dir / "characters.md").exists()
-                else ""
-            ),
+                characters_profile=(
+                    (session_dir / "characters.md").read_text(encoding="utf-8")
+                    if session_dir is not None and (session_dir / "characters.md").exists()
+                    else ""
+                ),
+                synopsis_md=(
+                    (session_dir / "เรื่องย่อ.md").read_text(encoding="utf-8")
+                    if session_dir is not None and (session_dir / "เรื่องย่อ.md").exists()
+                    else ""
+                ),
             )
 
             out_name = build_output_filename(chapter_num)
@@ -195,6 +202,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"🧠 Updated Rolling Context: {state_path}")
             if session_dir is not None:
                 append_chapter_memory(session_dir, chapter_num, ctx.summary)
+                sync_glossary_md(session_dir, glossary)
+                update_synopsis_md(session_dir, chapter_num, ctx.summary)
                 char_path = session_dir / "characters.md"
                 existing_chars = char_path.read_text(encoding="utf-8") if char_path.exists() else ""
                 updated_chars = engine.update_characters_profile(
