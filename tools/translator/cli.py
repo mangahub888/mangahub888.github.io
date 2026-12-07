@@ -171,6 +171,16 @@ def main(argv: list[str] | None = None) -> int:
                     if session_dir is not None and (session_dir / "เรื่องย่อ.md").exists()
                     else ""
                 ),
+                memory_md=(
+                    (session_dir / "memory.md").read_text(encoding="utf-8")
+                    if session_dir is not None and (session_dir / "memory.md").exists()
+                    else ""
+                ),
+                glossary_md=(
+                    (session_dir / "glossary.md").read_text(encoding="utf-8")
+                    if session_dir is not None and (session_dir / "glossary.md").exists()
+                    else ""
+                ),
             )
 
             out_name = build_output_filename(chapter_num)

@@ -210,6 +210,8 @@ class GeminiTranslatorEngine:
         mode: str | None = "modern",
         characters_profile: str = "",
         synopsis_md: str = "",
+        memory_md: str = "",
+        glossary_md: str = "",
     ) -> str:
         """Case ข: Translate a chapter with locked Glossary, Reference style, and Rolling Context."""
         sections: list[str] = []
@@ -236,6 +238,20 @@ class GeminiTranslatorEngine:
             sections.append(
                 "=== โปรไฟล์น้ำเสียงและระดับความสุภาพตัวละครหลัก (characters.md) ===\n"
                 + characters_profile.strip()[:6000]
+            )
+
+        # 1d. Session Glossary Snapshot (glossary.md)
+        if glossary_md and glossary_md.strip():
+            sections.append(
+                "=== คลังคำศัพท์จาก Session (glossary.md — ใช้เสริมความสม่ำเสมอ หากขัดกับแท็บ Glossary ที่ล็อกแล้ว ให้แท็บ Glossary ชนะ) ===\n"
+                + glossary_md.strip()[:6000]
+            )
+
+        # 1e. Session Rolling Memory (memory.md — latest chapters)
+        if memory_md and memory_md.strip():
+            sections.append(
+                "=== ความทรงจำเนื้อเรื่องและสรรพนามล่าสุดจาก Session (memory.md) ===\n"
+                + memory_md.strip()[-6000:]
             )
 
         # 2. Pending Glossary (candidates only)
