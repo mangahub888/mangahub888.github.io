@@ -94,7 +94,27 @@ def find_tool(candidates: list, fallback: str) -> str:
     return fallback
 
 
-def adb_command(adb_path: str, serial: str, *args, check: bool = False, timeout: int = 30) -> str:
+CAPTCHA_UI_KEYWORDS = (
+    "verifycodepage",
+    "安全验证",
+    "请控制拼图块",
+    "滑动拼图",
+    "拖动下方滑块",
+    "tcaptcha",
+    "captcha",
+)
+CAPTCHA_FOCUS_KEYWORDS = (
+    "captcha",
+    "tcaptcha",
+    "verify",
+    "security",
+    "slider",
+    "geetest",
+    "safecheck",
+)
+
+
+def _adb_raw(adb_path: str, serial: str, *args, check: bool = False, timeout: int = 30) -> str:
     cmd = [adb_path] + (["-s", serial] if serial else []) + list(args)
     try:
         res = subprocess.run(
@@ -108,10 +128,69 @@ def adb_command(adb_path: str, serial: str, *args, check: bool = False, timeout:
         if check and res.returncode != 0:
             raise RuntimeError(f"adb {' '.join(args)} failed: {res.stderr.strip() or res.stdout.strip()}")
         return res.stdout.strip()
-    except Exception as e:
+    except Exception:
         if check:
             raise
         return ""
+
+
+def detect_captcha_on_screen(adb_path: str, serial: str, ui_xml: str = "") -> str | None:
+    """Returns a trigger string if a CAPTCHA/verification screen is currently visible, else None."""
+    if ui_xml:
+        lower_xml = ui_xml.lower()
+        for kw in CAPTCHA_UI_KEYWORDS:
+            if kw in lower_xml:
+                return f"ui_xml:{kw}"
+
+    dumpsys = _adb_raw(adb_path, serial, "shell", "dumpsys window", timeout=10)
+    if dumpsys:
+        for line in dumpsys.splitlines():
+            if "mCurrentFocus" in line or "mFocusedApp" in line:
+                lower_line = line.lower()
+                for kw in CAPTCHA_FOCUS_KEYWORDS:
+                    if kw in lower_line:
+                        return f"window:{line.strip()}"
+    return None
+
+
+def wait_until_captcha_cleared(
+    adb_path: str,
+    serial: str,
+    reason: str = "",
+    poll_interval: float = 2.0,
+) -> None:
+    """Pauses all automation without clicking/tapping anything until the CAPTCHA screen disappears."""
+    log("=" * 68)
+    log("⚠️ ตรวจพบหน้า CAPTCHA! หยุดการทำงานชั่วคราว (ไม่คลิก/ไม่กดอะไรทั้งสิ้น)")
+    log("⏳ กำลังตรวจสอบเรื่อยๆ จนกว่าหน้าแคปช่าจะหายไป...")
+    if reason:
+        log(f"   Trigger: {reason}")
+    log("=" * 68)
+    while True:
+        time.sleep(poll_interval)
+        ui_xml = _adb_raw(
+            adb_path,
+            serial,
+            "shell",
+            "uiautomator dump /data/local/tmp/captcha_chk.xml >/dev/null 2>&1 && cat /data/local/tmp/captcha_chk.xml",
+            timeout=15,
+        )
+        hit = detect_captcha_on_screen(adb_path, serial, ui_xml=ui_xml)
+        if not hit:
+            log("✅ หน้า CAPTCHA หายไปแล้ว! กลับมาทำงานต่อ...")
+            time.sleep(1.0)
+            return
+
+
+def adb_command(adb_path: str, serial: str, *args, check: bool = False, timeout: int = 30) -> str:
+    # Guard: never send any input (tap/swipe/keyevent) while a CAPTCHA screen is visible
+    if len(args) >= 2 and args[0] == "shell":
+        shell_cmd = " ".join(str(a) for a in args[1:]).lstrip()
+        if shell_cmd.startswith("input "):
+            hit = detect_captcha_on_screen(adb_path, serial)
+            if hit:
+                wait_until_captcha_cleared(adb_path, serial, reason=hit)
+    return _adb_raw(adb_path, serial, *args, check=check, timeout=timeout)
 
 
 LDCONSOLE_CANDIDATES = [
@@ -594,11 +673,10 @@ def ensure_clear_selection(adb_path: str, serial: str, max_retries: int = 7) -> 
             time.sleep(1.0)
             continue
 
-        # Handle captcha / verify page if it popped up
-        if "VerifyCodePage" in xml or "安全验证" in xml or "请控制拼图块" in xml:
-            log("   ⚠️ VerifyCodePage detected on screen, pressing back...")
-            adb_command(adb_path, serial, "shell", "input keyevent 4")
-            time.sleep(1.0)
+        # Handle captcha / verify page if it popped up: pause without clicking until cleared
+        captcha_hit = detect_captcha_on_screen(adb_path, serial, ui_xml=xml)
+        if captcha_hit:
+            wait_until_captcha_cleared(adb_path, serial, reason=captcha_hit)
             continue
 
         # Wait if chapter list is still loading
@@ -2384,17 +2462,15 @@ def process_and_upload_chapter(
         curr_y += p_im.height
         p_im.close()
 
-    # 3. Virtual Canvas Vertical Slicing into exactly 20 standard equal pages
-    target_pages = 20
+    # 3. Virtual Canvas SmartStitch Vertical Slicing (bubble-safe, ~20 pages)
+    from smartstitch_utils import smartstitch_slice_pil
+
+    stitched_pages = smartstitch_slice_pil(full_canvas, target_slices=20)
+    target_pages = len(stitched_pages)
     pages_payloads = [None] * target_pages
-    slice_height = total_canvas_height / target_pages
 
-    for part_idx in range(target_pages):
+    for part_idx, cropped in enumerate(stitched_pages):
         part_num = part_idx + 1
-        y_start = int(part_idx * slice_height)
-        y_end = int((part_idx + 1) * slice_height) if part_idx < target_pages - 1 else total_canvas_height
-
-        cropped = full_canvas.crop((0, y_start, standard_width, y_end))
         img_buf = io.BytesIO()
         cropped.save(img_buf, format="JPEG", quality=95, optimize=True)
         cropped.close()
@@ -2518,6 +2594,12 @@ def handle_screen_dialogs(adb_path: str, serial: str, auto_buy: bool = True) -> 
             "uiautomator dump /data/local/tmp/ui_temp.xml >/dev/null 2>&1 && cat /data/local/tmp/ui_temp.xml"
         )
         if not ui_check:
+            return False
+
+        # Never click any dialog if a CAPTCHA screen is visible; pause until cleared
+        captcha_hit = detect_captcha_on_screen(adb_path, serial, ui_xml=ui_check)
+        if captcha_hit:
+            wait_until_captcha_cleared(adb_path, serial, reason=captcha_hit)
             return False
 
         # Case 0: Teen Mode Dialog ('青少年守护模式' / '我知道了')

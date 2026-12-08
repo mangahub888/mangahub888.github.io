@@ -36,7 +36,7 @@ GAS_URL = os.environ.get(
 PASSCODE = os.environ.get("PASSCODE", "10211032")
 
 
-def call_gas(action: str, payload: Optional[Dict[str, Any]] = None, retries: int = 3) -> Dict[str, Any]:
+def call_gas(action: str, payload: Optional[Dict[str, Any]] = None, retries: int = 3, timeout: int = 120) -> Dict[str, Any]:
     """Call MangaHub Google Apps Script backend API."""
     body = {
         "passcode": PASSCODE,
@@ -51,7 +51,7 @@ def call_gas(action: str, payload: Optional[Dict[str, Any]] = None, retries: int
                 data=data,
                 headers={"Content-Type": "application/json"}
             )
-            with urllib.request.urlopen(req, timeout=45) as resp:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
                 return json.loads(resp.read().decode('utf-8'))
         except Exception as e:
             if attempt == retries:

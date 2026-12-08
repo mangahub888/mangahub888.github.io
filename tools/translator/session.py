@@ -9,7 +9,7 @@ from typing import Any
 
 DEFAULT_MEMORY_FOLDER_ID = "1OW4EZVzOjWXzXCIP_muL1rgxbqel_iRJ"
 SESSION_ROOT = Path("workspace/_session")
-SESSION_FILES = ("meta.json", "Mode.md", "glossary.md", "characters.md", "memory.md")
+SESSION_FILES = ("meta.json", "Mode.md", "เรื่องย่อ.md", "glossary.md", "characters.md", "memory.md")
 
 
 def ensure_drive_subfolder(drive: Any, parent_id: str, folder_name: str) -> str:
@@ -111,6 +111,53 @@ def append_chapter_memory(session_dir: Path, chapter_num: str, summary: str) -> 
     entry = f"\n\n### ตอนที่ {chapter_num}\n{summary.strip()}\n"
     mem_path.write_text(existing + entry, encoding="utf-8")
     return mem_path
+
+
+def sync_glossary_md(session_dir: Path, glossary: Any) -> Path:
+    """Write/sync locked and pending glossary entries into `glossary.md` in the session directory."""
+    glossary_path = session_dir / "glossary.md"
+    lines = [
+        "# Glossary",
+        "",
+        "| ต้นฉบับ | ไทย | ประเภท | สถานะ | หมายเหตุ |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    entries = list(getattr(glossary, "locked", []) or []) + list(getattr(glossary, "pending", []) or [])
+    for e in entries:
+        src = str(getattr(e, "source", "") or "").replace("|", "/").strip()
+        thai = str(getattr(e, "thai", "") or "").replace("|", "/").strip()
+        cat = str(getattr(e, "category", "") or "ศัพท์เฉพาะ").replace("|", "/").strip()
+        status = str(getattr(e, "status", "") or "รอยืนยัน").replace("|", "/").strip()
+        note = str(getattr(e, "note", "") or "-").replace("|", "/").strip()
+        if src:
+            lines.append(f"| {src} | {thai} | {cat} | {status} | {note} |")
+    glossary_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return glossary_path
+
+
+def update_synopsis_md(session_dir: Path, chapter_num: str, summary: str) -> Path:
+    """Create or update `เรื่องย่อ.md` with chapter progress without overwriting manual synopsis."""
+    import re
+
+    syn_path = session_dir / "เรื่องย่อ.md"
+    if not syn_path.exists():
+        syn_path.write_text(
+            "# เรื่องย่อ & บริบทโลก\n\n"
+            "## โลก / ฉากหลัง & โทนเรื่อง\n"
+            "- (ระบุแนวเรื่อง/โลก/โทนภาษาเพิ่มเติมได้ที่นี่)\n",
+            encoding="utf-8",
+        )
+    existing = syn_path.read_text(encoding="utf-8")
+    heading = f"ความคืบหน้าตอนที่ {chapter_num}"
+    body = (summary or "").strip() or f"แปลตอนที่ {chapter_num} เสร็จสิ้น"
+    pattern = re.compile(rf"(?ms)^##\s+{re.escape(heading)}\s*\n.*?(?=^##\s+|\Z)")
+    new_block = f"## {heading}\n\n{body}\n\n"
+    if pattern.search(existing):
+        updated = pattern.sub(new_block, existing, count=1).rstrip() + "\n"
+    else:
+        updated = f"{existing.rstrip()}\n\n{new_block}".rstrip() + "\n"
+    syn_path.write_text(updated, encoding="utf-8")
+    return syn_path
 
 
 def read_locked_mode(session_dir: Path) -> str | None:

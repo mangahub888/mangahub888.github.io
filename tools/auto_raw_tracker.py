@@ -238,43 +238,45 @@ def process_single_chapter(task):
     standard_width = sample_img.width
     print(f"✓ ความกว้างมาตรฐานคือ {standard_width}px (จากหน้าย่อย #{sample_idx + 1})")
 
-    total_parts = min(TARGET_TOTAL_PAGES, total_images)
-    print(f"3. กำลังเย็บประกอบภาพล่วงหน้าทั้ง {total_parts} หน้า (001.jpg - {total_parts:03d}.jpg)...")
+    from smartstitch_utils import smartstitch_slice_pil
+
+    print(f"3. กำลังเย็บประกอบภาพทั้งตอนและตัดด้วย SmartStitch (เป้าหมาย ~{TARGET_TOTAL_PAGES} หน้า)...")
     t_start_stitch = time.time()
 
+    all_processed = []
+    full_height = 0
+    for b in downloaded_slices:
+        if not b:
+            continue
+        pil_img = Image.open(io.BytesIO(b)).convert("RGB")
+        if pil_img.width != standard_width:
+            scale = standard_width / pil_img.width
+            scaled_h = round(pil_img.height * scale)
+            pil_img = pil_img.resize((standard_width, scaled_h), Image.Resampling.LANCZOS)
+        all_processed.append(pil_img)
+        full_height += pil_img.height
+
+    if not all_processed or full_height <= 0:
+        print("❌ ไม่มีภาพสำหรับเย็บประกอบ ข้าม")
+        return False
+
+    full_canvas = Image.new("RGB", (standard_width, full_height), color=(255, 255, 255))
+    current_y = 0
+    for p_img in all_processed:
+        full_canvas.paste(p_img, (0, current_y))
+        current_y += p_img.height
+        p_img.close()
+
+    stitched_pages = smartstitch_slice_pil(full_canvas, target_slices=min(TARGET_TOTAL_PAGES, total_images))
+    full_canvas.close()
+    total_parts = len(stitched_pages)
     pages_payloads = [None] * total_parts
 
-    for part_idx in range(total_parts):
+    for part_idx, strip_canvas in enumerate(stitched_pages):
         part_num = part_idx + 1
-        start_idx = round(part_idx * total_images / total_parts)
-        end_idx = round((part_idx + 1) * total_images / total_parts)
-        slice_bytes_list = downloaded_slices[start_idx:end_idx]
-
-        processed_images = []
-        total_height = 0
-
-        for b in slice_bytes_list:
-            if not b:
-                continue
-            pil_img = Image.open(io.BytesIO(b)).convert("RGB")
-            if pil_img.width != standard_width:
-                scale = standard_width / pil_img.width
-                scaled_h = round(pil_img.height * scale)
-                pil_img = pil_img.resize((standard_width, scaled_h), Image.Resampling.LANCZOS)
-            processed_images.append(pil_img)
-            total_height += pil_img.height
-
-        if not processed_images:
-            continue
-
-        strip_canvas = Image.new("RGB", (standard_width, total_height), color=(255, 255, 255))
-        current_y = 0
-        for p_img in processed_images:
-            strip_canvas.paste(p_img, (0, current_y))
-            current_y += p_img.height
-
         img_buf = io.BytesIO()
         strip_canvas.save(img_buf, format="JPEG", quality=90, optimize=True)
+        strip_canvas.close()
 
         img_bytes = img_buf.getvalue()
         b64_str = base64.b64encode(img_bytes).decode('utf-8')

@@ -5941,6 +5941,12 @@ function getRawTrackerPendingChapters(targetTrackerId) {
 
     const pendingTasks = [];
 
+    // Pre-collect fetchable candidates so we can fetch Kuaikan & Tencent pages in parallel via UrlFetchApp.fetchAll()
+    // instead of sequential UrlFetchApp.fetch() calls (which caused >45s timeouts in GitHub Actions).
+    const candidates = [];
+    const fetchRequests = [];
+    let kkHeaders = null;
+
     for (let i = 0; i < trackerList.length; i++) {
       const item = trackerList[i];
       if (targetTrackerId && String(item.trackerid) !== String(targetTrackerId)) {
@@ -5969,39 +5975,153 @@ function getRawTrackerPendingChapters(targetTrackerId) {
         if (topicMatch) {
           const topicId = topicMatch[1];
           const topicUrl = 'https://www.kuaikanmanhua.com/web/topic/' + topicId + '/';
-          try {
+          if (!kkHeaders) {
             const kkSession = getKuaikanSessionData();
-            const kkHeaders = {
+            kkHeaders = {
               'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
               'Referer': 'https://www.kuaikanmanhua.com/'
             };
             if (kkSession && kkSession.cookie) {
               kkHeaders['Cookie'] = kkSession.cookie;
             }
-            const resp = UrlFetchApp.fetch(topicUrl, {
-              method: 'get',
-              muteHttpExceptions: true,
-              headers: kkHeaders
-            });
-            const html = resp.getContentText();
-            // Extract comic entries (comicId, title) including unnumbered latest chapters (only -w750.jpg chapter covers, never -w180 user avatars)
-            const rawChapters = [];
-            const comicEntryRegex = /(\d{5,8}),"([^"]*?)","https:\\u002F\\u002F[^"]*?kkmh\.com\\u002Fimage\\u002F[^"]*?-w750\.jpg"/g;
-            let m;
-            while ((m = comicEntryRegex.exec(html)) !== null) {
-              rawChapters.push({ comicId: m[1], title: m[2] });
+          }
+          candidates.push({
+            type: 'kuaikan',
+            item: item,
+            manga: manga,
+            currentChap: currentChap,
+            rawCount: rawCount,
+            topicId: topicId
+          });
+          fetchRequests.push({
+            url: topicUrl,
+            method: 'get',
+            muteHttpExceptions: true,
+            headers: kkHeaders
+          });
+        }
+      } else if (url.indexOf('ac.qq.com') !== -1 || url.indexOf('qq.com') !== -1) {
+        const comicMatch = url.match(/\/id\/(\d+)/i);
+        if (comicMatch) {
+          const comicId = comicMatch[1];
+          const infoUrl = 'https://ac.qq.com/Comic/comicInfo/id/' + comicId;
+          candidates.push({
+            type: 'tencent',
+            item: item,
+            manga: manga,
+            currentChap: currentChap,
+            rawCount: rawCount,
+            comicId: comicId
+          });
+          fetchRequests.push({
+            url: infoUrl,
+            method: 'get',
+            muteHttpExceptions: true,
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
             }
-            const chapterMatches = resolveKuaikanChapterNumbers_(rawChapters, currentChap);
-            const maxParsedNum = chapterMatches.length > 0 ? chapterMatches[chapterMatches.length - 1].chapterNum : 0;
-            const kkKey = String(item.mangaid);
-            const titleMatchedPending = findPendingByRecentChapterTitles_(
-              chapterMatches,
-              recentTitlesByManga[kkKey],
-              queuedTitlesByManga[kkKey]
-            );
+          });
+        }
+      }
+    }
 
-            if (titleMatchedPending !== null) {
-              titleMatchedPending.forEach(function(chap) {
+    let responses = [];
+    if (fetchRequests.length > 0) {
+      try {
+        responses = UrlFetchApp.fetchAll(fetchRequests);
+      } catch (batchErr) {
+        console.error('UrlFetchApp.fetchAll failed, falling back to per-request fetch:', batchErr);
+        responses = fetchRequests.map(function(req) {
+          try {
+            return UrlFetchApp.fetch(req.url, req);
+          } catch (singleErr) {
+            console.error('Fallback fetch failed for ' + req.url + ':', singleErr);
+            return null;
+          }
+        });
+      }
+    }
+
+    for (let i = 0; i < candidates.length; i++) {
+      const cand = candidates[i];
+      const resp = responses[i];
+      if (!resp) continue;
+
+      const item = cand.item;
+      const manga = cand.manga;
+      const currentChap = cand.currentChap;
+      const rawCount = cand.rawCount;
+
+      if (cand.type === 'kuaikan') {
+        const topicId = cand.topicId;
+        try {
+          const html = resp.getContentText();
+          // Extract comic entries (comicId, title) including unnumbered latest chapters (only -w750.jpg chapter covers, never -w180 user avatars)
+          const rawChapters = [];
+          const comicEntryRegex = /(\d{5,8}),"([^"]*?)","https:\\u002F\\u002F[^"]*?kkmh\.com\\u002Fimage\\u002F[^"]*?-w750\.jpg"/g;
+          let m;
+          while ((m = comicEntryRegex.exec(html)) !== null) {
+            rawChapters.push({ comicId: m[1], title: m[2] });
+          }
+          const chapterMatches = resolveKuaikanChapterNumbers_(rawChapters, currentChap);
+          const maxParsedNum = chapterMatches.length > 0 ? chapterMatches[chapterMatches.length - 1].chapterNum : 0;
+          const kkKey = String(item.mangaid);
+          const titleMatchedPending = findPendingByRecentChapterTitles_(
+            chapterMatches,
+            recentTitlesByManga[kkKey],
+            queuedTitlesByManga[kkKey]
+          );
+
+          if (titleMatchedPending !== null) {
+            titleMatchedPending.forEach(function(chap) {
+              pendingTasks.push({
+                trackerId: item.trackerid,
+                mangaId: item.mangaid,
+                mangaName: item.manganame || (manga ? manga.manganame : ''),
+                topicId: topicId,
+                comicId: chap.comicId,
+                chapterNum: chap.chapterNum,
+                chapterTitle: chap.chapterTitle,
+                sourceUrl: item.url,
+                connector: 'kuaikan'
+              });
+            });
+          } else if (rawCount > currentChap && maxParsedNum > 0 && maxParsedNum <= currentChap) {
+            // Fallback when rawCount (total chapters) > title-based numbering (e.g. split/extra chapters)
+            const diffCount = Math.min(Math.max(1, Math.round(rawCount - currentChap)), chapterMatches.length);
+            const tail = chapterMatches.slice(-diffCount);
+            tail.forEach(function(chap, idx) {
+              const mappedNum = currentChap + idx + 1;
+              const mKey = String(item.mangaid);
+              const mTitles = queuedTitlesByManga[mKey];
+              const mQueued = queuedChaptersByManga[mKey];
+              const titleKey = normalizeChapterTitleKey_(chap.chapterTitle);
+              const isAlreadyQueued = (mTitles && titleKey && mTitles.has(titleKey))
+                || (mQueued && (mQueued.has(String(mappedNum)) || mQueued.has(String(chap.chapterNum))));
+              if (!isAlreadyQueued) {
+                pendingTasks.push({
+                  trackerId: item.trackerid,
+                  mangaId: item.mangaid,
+                  mangaName: item.manganame || (manga ? manga.manganame : ''),
+                  topicId: topicId,
+                  comicId: chap.comicId,
+                  chapterNum: mappedNum,
+                  chapterTitle: chap.chapterTitle,
+                  sourceUrl: item.url,
+                  connector: 'kuaikan'
+                });
+              }
+            });
+          } else {
+            chapterMatches.forEach(function(chap) {
+              const cStr = String(chap.chapterNum);
+              const mKey = String(item.mangaid);
+              const mTitles = queuedTitlesByManga[mKey];
+              const mQueued = queuedChaptersByManga[mKey];
+              const titleKey = normalizeChapterTitleKey_(chap.chapterTitle);
+              const isAlreadyQueued = (mTitles && titleKey && mTitles.has(titleKey))
+                || (mQueued && (mQueued.has(cStr) || mQueued.has(String(Math.floor(chap.chapterNum)))));
+              if (chap.chapterNum > currentChap && !isAlreadyQueued) {
                 pendingTasks.push({
                   trackerId: item.trackerid,
                   mangaId: item.mangaid,
@@ -6013,75 +6133,16 @@ function getRawTrackerPendingChapters(targetTrackerId) {
                   sourceUrl: item.url,
                   connector: 'kuaikan'
                 });
-              });
-            } else if (rawCount > currentChap && maxParsedNum > 0 && maxParsedNum <= currentChap) {
-              // Fallback when rawCount (total chapters) > title-based numbering (e.g. split/extra chapters)
-              const diffCount = Math.min(Math.max(1, Math.round(rawCount - currentChap)), chapterMatches.length);
-              const tail = chapterMatches.slice(-diffCount);
-              tail.forEach(function(chap, idx) {
-                const mappedNum = currentChap + idx + 1;
-                const mKey = String(item.mangaid);
-                const mTitles = queuedTitlesByManga[mKey];
-                const mQueued = queuedChaptersByManga[mKey];
-                const titleKey = normalizeChapterTitleKey_(chap.chapterTitle);
-                const isAlreadyQueued = (mTitles && titleKey && mTitles.has(titleKey))
-                  || (mQueued && (mQueued.has(String(mappedNum)) || mQueued.has(String(chap.chapterNum))));
-                if (!isAlreadyQueued) {
-                  pendingTasks.push({
-                    trackerId: item.trackerid,
-                    mangaId: item.mangaid,
-                    mangaName: item.manganame || (manga ? manga.manganame : ''),
-                    topicId: topicId,
-                    comicId: chap.comicId,
-                    chapterNum: mappedNum,
-                    chapterTitle: chap.chapterTitle,
-                    sourceUrl: item.url,
-                    connector: 'kuaikan'
-                  });
-                }
-              });
-            } else {
-              chapterMatches.forEach(function(chap) {
-                const cStr = String(chap.chapterNum);
-                const mKey = String(item.mangaid);
-                const mTitles = queuedTitlesByManga[mKey];
-                const mQueued = queuedChaptersByManga[mKey];
-                const titleKey = normalizeChapterTitleKey_(chap.chapterTitle);
-                const isAlreadyQueued = (mTitles && titleKey && mTitles.has(titleKey))
-                  || (mQueued && (mQueued.has(cStr) || mQueued.has(String(Math.floor(chap.chapterNum)))));
-                if (chap.chapterNum > currentChap && !isAlreadyQueued) {
-                  pendingTasks.push({
-                    trackerId: item.trackerid,
-                    mangaId: item.mangaid,
-                    mangaName: item.manganame || (manga ? manga.manganame : ''),
-                    topicId: topicId,
-                    comicId: chap.comicId,
-                    chapterNum: chap.chapterNum,
-                    chapterTitle: chap.chapterTitle,
-                    sourceUrl: item.url,
-                    connector: 'kuaikan'
-                  });
-                }
-              });
-            }
-          } catch (fetchErr) {
-            console.error('Error fetching KuaiKan topic ' + topicId + ':', fetchErr);
-          }
-        }
-      } else if (url.indexOf('ac.qq.com') !== -1 || url.indexOf('qq.com') !== -1) {
-        const comicMatch = url.match(/\/id\/(\d+)/i);
-        if (comicMatch) {
-          const comicId = comicMatch[1];
-          const infoUrl = 'https://ac.qq.com/Comic/comicInfo/id/' + comicId;
-          try {
-            const resp = UrlFetchApp.fetch(infoUrl, {
-              method: 'get',
-              muteHttpExceptions: true,
-              headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
               }
             });
-            const html = resp.getContentText('UTF-8') || resp.getContentText();
+          }
+        } catch (fetchErr) {
+          console.error('Error parsing KuaiKan topic ' + topicId + ':', fetchErr);
+        }
+      } else if (cand.type === 'tencent') {
+        const comicId = cand.comicId;
+        try {
+          const html = resp.getContentText('UTF-8') || resp.getContentText();
             const pos = html.indexOf('chapter-page-all');
             let block = '';
             if (pos !== -1) {
@@ -6181,9 +6242,8 @@ function getRawTrackerPendingChapters(targetTrackerId) {
               }
             }
           } catch (tErr) {
-            console.error('Error fetching Tencent comic ' + comicId + ':', tErr);
+            console.error('Error parsing Tencent comic ' + comicId + ':', tErr);
           }
-        }
       }
     }
 

@@ -849,11 +849,15 @@ class StandaloneLama:
         new_h = int(np.ceil(h / div) * div)
         new_w = int(np.ceil(w / div) * div)
 
-        pad_bottom = new_h - h
-        pad_right = new_w - w
+        pad_h = new_h - h
+        pad_w = new_w - w
+        pad_top = pad_h // 2
+        pad_bottom = pad_h - pad_top
+        pad_left = pad_w // 2
+        pad_right = pad_w - pad_left
 
-        img_pad = cv2.copyMakeBorder(image_np, 0, pad_bottom, 0, pad_right, cv2.BORDER_REFLECT)
-        mask_pad = cv2.copyMakeBorder(mask_np, 0, pad_bottom, 0, pad_right, cv2.BORDER_CONSTANT, value=0)
+        img_pad = cv2.copyMakeBorder(image_np, pad_top, pad_bottom, pad_left, pad_right, cv2.BORDER_REFLECT)
+        mask_pad = cv2.copyMakeBorder(mask_np, pad_top, pad_bottom, pad_left, pad_right, cv2.BORDER_CONSTANT, value=0)
 
         img_rgb = cv2.cvtColor(img_pad, cv2.COLOR_BGR2RGB)
         img_t = torch.from_numpy(img_rgb).float().permute(2, 0, 1).unsqueeze(0) / 255.0
@@ -870,10 +874,84 @@ class StandaloneLama:
         out_np = np.clip(out_np * 255.0, 0, 255).astype(np.uint8)
         out_bgr = cv2.cvtColor(out_np, cv2.COLOR_RGB2BGR)
 
-        res = out_bgr[:h, :w]
+        res = out_bgr[pad_top:pad_top + h, pad_left:pad_left + w]
         mask_binary = (mask_np > 0)[:, :, None]
         cleaned = np.where(mask_binary, res, image_np)
         return cleaned
+
+
+_ctd_mask_sess = None
+_ctd_mask_failed = False
+_CTD_INPUT_SIZE = 1024
+
+
+def _get_ctd_mask_session():
+    global _ctd_mask_sess, _ctd_mask_failed
+    if _ctd_mask_sess is not None:
+        return _ctd_mask_sess
+    if _ctd_mask_failed:
+        return None
+    candidates = [
+        Path("models/comictextdetector.pt.onnx"),
+        Path(__file__).resolve().parent.parent / "models" / "comictextdetector.pt.onnx",
+    ]
+    model_path = next((p for p in candidates if p.exists() and p.stat().st_size > 10_000_000), None)
+    if model_path is None:
+        _ctd_mask_failed = True
+        return None
+    try:
+        import onnxruntime as ort
+        so = ort.SessionOptions()
+        so.enable_cpu_mem_arena = False
+        so.enable_mem_pattern = False
+        avail = ort.get_available_providers()
+        providers = ["CUDAExecutionProvider", "CPUExecutionProvider"] if "CUDAExecutionProvider" in avail else ["CPUExecutionProvider"]
+        _ctd_mask_sess = ort.InferenceSession(str(model_path), sess_options=so, providers=providers)
+        print(f"   ✓ CTD text-mask ready ({model_path.name}, providers={_ctd_mask_sess.get_providers()})")
+    except Exception as e:
+        _ctd_mask_failed = True
+        print(f"   ⚠️ CTD text-mask load failed, falling back to CV mask: {e}")
+        return None
+    return _ctd_mask_sess
+
+
+def refine_text_mask_with_ctd(image_bgr, region_mask=None, expand_px=15, mask_thresh=0.3):
+    """Extract a tight pixel-level text mask using comictextdetector.pt.onnx."""
+    if image_bgr is None or image_bgr.size == 0:
+        return None
+    h, w = image_bgr.shape[:2]
+    if h < 12 or w < 12:
+        return None
+    sess = _get_ctd_mask_session()
+    if sess is None:
+        return None
+    try:
+        inp_name = sess.get_inputs()[0].name
+        rgb = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2RGB)
+        scale = min(_CTD_INPUT_SIZE / float(h), _CTD_INPUT_SIZE / float(w))
+        new_w = max(1, min(_CTD_INPUT_SIZE, int(round(w * scale))))
+        new_h = max(1, min(_CTD_INPUT_SIZE, int(round(h * scale))))
+        resized = cv2.resize(rgb, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
+        canvas = np.zeros((_CTD_INPUT_SIZE, _CTD_INPUT_SIZE, 3), dtype=np.uint8)
+        canvas[:new_h, :new_w] = resized
+        inp = canvas.transpose(2, 0, 1).astype(np.float32)[None] / 255.0
+        seg = sess.run(["seg"], {inp_name: inp})[0]
+        mask_valid = seg[0, 0, :new_h, :new_w]
+        mask_prob = cv2.resize(mask_valid, (w, h), interpolation=cv2.INTER_LINEAR)
+        text_mask = (mask_prob > mask_thresh).astype(np.uint8) * 255
+        if cv2.countNonZero(text_mask) == 0:
+            return None
+        if expand_px and expand_px > 0:
+            k_size = max(3, int(expand_px) | 1)
+            k_exp = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k_size, k_size))
+            text_mask = cv2.dilate(text_mask, k_exp, iterations=1)
+        if region_mask is not None:
+            k_clip = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
+            allowed = cv2.dilate((region_mask > 127).astype(np.uint8) * 255, k_clip)
+            text_mask = cv2.bitwise_and(text_mask, allowed)
+        return text_mask if cv2.countNonZero(text_mask) > 0 else None
+    except Exception:
+        return None
 
 
 # ==============================================================================
@@ -1563,28 +1641,45 @@ def run_export_psd_pipeline(args):
                 else:
                     continue
 
-                # Build CV text stroke mask inside box (expand=30) before big-lama.pt
-                try:
-                    gray_p = cv2.cvtColor(patch_crop, cv2.COLOR_BGR2GRAY)
-                    bg_med = float(np.median(gray_p))
-                    diff_p = np.abs(gray_p.astype(np.float32) - bg_med)
-                    stroke_m = ((diff_p > 28) & (patch_mask > 0)).astype(np.uint8) * 255
-                    if cv2.countNonZero(stroke_m) > 15:
-                        k_txt = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (31, 31))
-                        patch_mask = cv2.dilate(stroke_m, k_txt)
-                    else:
-                        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
-                        patch_mask = cv2.dilate(patch_mask, kernel)
-                except Exception:
-                    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
-                    patch_mask = cv2.dilate(patch_mask, kernel)
+                # Expand to 128px context window (matching MangaToolPlus_TEST LamaService)
+                ctx_margin = 128
+                ctx_x1 = max(0, min_x - ctx_margin)
+                ctx_y1 = max(0, min_y - ctx_margin)
+                ctx_x2 = min(w, max_x + ctx_margin)
+                ctx_y2 = min(h, max_y + ctx_margin)
+                ctx_crop = raw_img[ctx_y1:ctx_y2, ctx_x1:ctx_x2].copy()
+                ctx_mask = np.zeros(ctx_crop.shape[:2], dtype=np.uint8)
+                off_x = min_x - ctx_x1
+                off_y = min_y - ctx_y1
+                ctx_mask[off_y:off_y + patch_h, off_x:off_x + patch_w] = patch_mask
 
-                # Inpaint bubble
+                # Build CTD text mask (preferred) with legacy CV stroke mask fallback before big-lama.pt
+                ctd_refined = refine_text_mask_with_ctd(ctx_crop, region_mask=ctx_mask, expand_px=15)
+                if ctd_refined is not None:
+                    ctx_mask = ctd_refined
+                else:
+                    try:
+                        gray_p = cv2.cvtColor(ctx_crop, cv2.COLOR_BGR2GRAY)
+                        bg_med = float(np.median(gray_p[ctx_mask > 0])) if cv2.countNonZero(ctx_mask) > 0 else float(np.median(gray_p))
+                        diff_p = np.abs(gray_p.astype(np.float32) - bg_med)
+                        stroke_m = ((diff_p > 28) & (ctx_mask > 0)).astype(np.uint8) * 255
+                        if cv2.countNonZero(stroke_m) > 15:
+                            k_txt = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (31, 31))
+                            ctx_mask = cv2.dilate(stroke_m, k_txt)
+                        else:
+                            kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+                            ctx_mask = cv2.dilate(ctx_mask, kernel)
+                    except Exception:
+                        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+                        ctx_mask = cv2.dilate(ctx_mask, kernel)
+
+                # Inpaint bubble with full 128px context, then slice back to patchRect
                 try:
                     if lama_service:
-                        cleaned_patch = lama_service.inpaint(patch_crop, patch_mask)
+                        cleaned_ctx = lama_service.inpaint(ctx_crop, ctx_mask)
                     else:
-                        cleaned_patch = cv2.inpaint(patch_crop, patch_mask, inpaintRadius=3, flags=cv2.INPAINT_TELEA)
+                        cleaned_ctx = cv2.inpaint(ctx_crop, ctx_mask, inpaintRadius=3, flags=cv2.INPAINT_TELEA)
+                    cleaned_patch = cleaned_ctx[off_y:off_y + patch_h, off_x:off_x + patch_w]
 
                     ok_png, png_buf = cv2.imencode(".png", cleaned_patch)
                     if not ok_png:

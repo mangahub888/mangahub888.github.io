@@ -29,6 +29,7 @@ echo =====================================================================
 echo [LIVE] กำลังเปิด Google Chrome จริง [No-Headless] ดึงข้อมูลสด 3 แพลตฟอร์ม...
 echo =====================================================================
 python tools\verify_matching_no_headless.py --live
+set EXIT_CODE=%ERRORLEVEL%
 goto END
 
 :RUN_DRY
@@ -36,6 +37,7 @@ echo =====================================================================
 echo [DRY-RUN] กำลังทดสอบ Matching จาก Snapshot ข้อมูลล่าสุด...
 echo =====================================================================
 python tools\verify_matching_no_headless.py --dry-run
+set EXIT_CODE=%ERRORLEVEL%
 goto END
 
 :RUN_REFRESH
@@ -43,14 +45,22 @@ echo =====================================================================
 echo [REFRESH] ดึงข้อมูล MangaSetting สดจาก Google Sheets และทดสอบ Matching...
 echo =====================================================================
 python tools\verify_matching_no_headless.py --refresh-manga
+set EXIT_CODE=%ERRORLEVEL%
 goto END
 
 :END
 echo.
 echo =====================================================================
+if %EXIT_CODE% NEQ 0 (
+    echo [ERROR] การตรวจสอบล้มเหลว! รหัส: %EXIT_CODE%
+    echo =====================================================================
+    pause
+    exit /b %EXIT_CODE%
+)
 echo การตรวจสอบเสร็จสมบูรณ์!
 echo บันทึกรายงานแล้วที่:
 echo   - tools\data\matching_dry_run_results.json
 echo   - tools\data\MATCHING_REPORT.md
 echo =====================================================================
 pause
+exit /b 0

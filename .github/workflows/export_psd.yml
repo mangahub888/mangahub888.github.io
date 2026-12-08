@@ -73,15 +73,19 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-          pip install Pillow numpy opencv-python-headless pythainlp gdown google-api-python-client google-auth requests
+          pip install Pillow numpy opencv-python-headless onnxruntime pythainlp gdown google-api-python-client google-auth requests
 
-      - name: Download Offline LaMa Model if Missing
+      - name: Download Offline LaMa & CTD Models if Missing
         run: |
           mkdir -p models
           if [ ! -s "models/big-lama.pt" ] || [ $(stat -c%s "models/big-lama.pt" 2>/dev/null || echo 0) -lt 50000000 ]; then
-            echo "📥 Downloading big-lama.pt model (Sanster release)..."
-            curl -fL -o "models/big-lama.pt" "https://github.com/Sanster/models/releases/download/add_big_lama/big-lama.pt" || \
-            curl -fL -o "models/big-lama.pt" "https://huggingface.co/fashn-ai/LaMa/resolve/main/big-lama.pt" || true
+            echo "📥 Downloading anime-manga-big-lama.pt model (Sanster release)..."
+            curl -fL -o "models/big-lama.pt" "https://github.com/Sanster/models/releases/download/AnimeMangaInpainting/anime-manga-big-lama.pt" || \
+            curl -fL -o "models/big-lama.pt" "https://github.com/Sanster/models/releases/download/add_big_lama/big-lama.pt" || true
+          fi
+          if [ ! -s "models/comictextdetector.pt.onnx" ] || [ $(stat -c%s "models/comictextdetector.pt.onnx" 2>/dev/null || echo 0) -lt 10000000 ]; then
+            echo "📥 Downloading comictextdetector.pt.onnx model..."
+            curl -fL -o "models/comictextdetector.pt.onnx" "https://github.com/zyddnys/manga-image-translator/releases/download/beta-0.3/comictextdetector.pt.onnx" || true
           fi
 
       - name: Run Export Edited MTP & Upload directly to Google Drive Folder
