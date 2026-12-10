@@ -113,6 +113,7 @@ def get_google_credentials(
         return creds
 
     # 3. Local OAuth2 (interactive fallback for local dev)
+    from google.auth.exceptions import RefreshError
     from google.auth.transport.requests import Request
     from google.oauth2.credentials import Credentials
     from google_auth_oauthlib.flow import InstalledAppFlow
@@ -121,16 +122,30 @@ def get_google_credentials(
     if os.path.exists(token_path):
         creds = Credentials.from_authorized_user_file(token_path, SCOPES)
     if not creds or not creds.valid:
+        refreshed = False
         if creds and creds.expired and creds.refresh_token:
-            creds.refresh(Request())
-        elif os.path.exists(credentials_path):
-            flow = InstalledAppFlow.from_client_secrets_file(credentials_path, SCOPES)
-            creds = flow.run_local_server(port=0)
-        else:
-            raise RuntimeError(
-                "No Google credentials found. Provide GOOGLE_ACCESS_TOKEN, "
-                "GDRIVE_SERVICE_ACCOUNT_KEY, or local credentials.json."
-            )
+            try:
+                creds.refresh(Request())
+                refreshed = True
+            except RefreshError as exc:
+                print(
+                    f"⚠️ Google OAuth token refresh failed ({exc}); "
+                    f"removing stale {token_path} and re-authenticating..."
+                )
+                try:
+                    os.remove(token_path)
+                except OSError:
+                    pass
+                creds = None
+        if not refreshed:
+            if os.path.exists(credentials_path):
+                flow = InstalledAppFlow.from_client_secrets_file(credentials_path, SCOPES)
+                creds = flow.run_local_server(port=0)
+            else:
+                raise RuntimeError(
+                    "No Google credentials found. Provide GOOGLE_ACCESS_TOKEN, "
+                    "GDRIVE_SERVICE_ACCOUNT_KEY, or local credentials.json."
+                )
         with open(token_path, "w", encoding="utf-8") as f:
             f.write(creds.to_json())
     print("🔑 Authenticated Google APIs via local OAuth2")
