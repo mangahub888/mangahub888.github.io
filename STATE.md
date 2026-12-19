@@ -1,7 +1,7 @@
 # Workspace State
 
-- **Active Ticket:** `tickets/0049-auto-lock-glossary-on-repeat-and-docs-reconcile.md`
+- **Active Ticket:** `tickets/0050-queue-sort-modes-and-urgent-toggle.md`
 - **Status:** done
 - **Owner:** @coordinator
-- **Current Phase:** Completed — Verified (`@verifier` ship) & Committed
-- **Updated:** 2026-12-19
+- **Current Phase:** Completed — Verified (`@verifier-ui` ship) & Committed
+- **Updated:** 2026-12-20

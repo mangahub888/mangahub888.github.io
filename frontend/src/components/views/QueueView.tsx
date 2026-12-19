@@ -31,6 +31,12 @@ import {
   parseQueueDate,
   resolveMangaName,
 } from "@/lib/utils"
+import {
+  type QueueSortMode,
+  QUEUE_SORT_MODE_STORAGE_KEY,
+  normalizeQueueSortMode,
+  sortQueueItems,
+} from "@/lib/queueSort"
 import { callGasApi, getActorName, setActorName } from "@/api/gasClient"
 import { AuditLogModal } from "@/components/modals/AuditLogModal"
 import { useGitHubActionsStatus } from "@/lib/useGitHubActionsStatus"
@@ -51,6 +57,9 @@ import {
   Play,
   History,
   UserCircle,
+  Flame,
+  ListOrdered,
+  Clock,
 } from "lucide-react"
 
 interface QueueViewProps {
@@ -90,6 +99,22 @@ export function QueueView({
   const [urgentFilter, setUrgentFilter] = React.useState("all")
   const [assigneeFilter, setAssigneeFilter] = React.useState("all")
   const [showPublishPost, setShowPublishPost] = React.useState(true)
+  const [sortMode, setSortMode] = React.useState<QueueSortMode>(() => {
+    try {
+      return normalizeQueueSortMode(window.localStorage.getItem(QUEUE_SORT_MODE_STORAGE_KEY))
+    } catch {
+      return "by_series"
+    }
+  })
+
+  const handleSortModeChange = (next: QueueSortMode) => {
+    setSortMode(next)
+    try {
+      window.localStorage.setItem(QUEUE_SORT_MODE_STORAGE_KEY, next)
+    } catch {
+      // Ignore storage write failures (e.g. private browsing / quota exceeded)
+    }
+  }
   const { isAnyRunning, isKuaikanRunning, latestActiveRun } = useGitHubActionsStatus()
 
   const handleOcrQueueRefresh = async () => {
@@ -301,6 +326,21 @@ export function QueueView({
   const publishPostCount = React.useMemo(() => {
     return queueStats.waitPublish + queueStats.waitPost
   }, [queueStats.waitPublish, queueStats.waitPost])
+
+  // Count incomplete urgent tasks for the 1-click urgent filter badge
+  const urgentCount = React.useMemo(() => {
+    const mangaMap = new Map<string, any>()
+    for (const m of mangaList || []) {
+      if (m.mangaid != null) mangaMap.set(String(m.mangaid), m)
+    }
+    let count = 0
+    for (const q of queueList) {
+      if (isStepDone(q.poststatus)) continue
+      const manga = q.mangaid != null ? mangaMap.get(String(q.mangaid)) : undefined
+      if (isUrgentManga(manga)) count += 1
+    }
+    return count
+  }, [queueList, mangaList])
 
   // Filtered Queue
   const filteredQueue = React.useMemo(() => {
@@ -537,21 +577,7 @@ export function QueueView({
       return true
     })
 
-    // If stepFilter is "all" and showPublishPost is enabled, sort publish & post tasks to the very bottom
-    if (stepFilter === "all" && showPublishPost) {
-      result.sort((a, b) => {
-        const stepA = getQueueCurrentStep(a)
-        const stepB = getQueueCurrentStep(b)
-        const isPubPostA = stepA === "publish" || stepA === "post"
-        const isPubPostB = stepB === "publish" || stepB === "post"
-        if (isPubPostA !== isPubPostB) {
-          return isPubPostA ? 1 : -1 // Push publish & post to bottom
-        }
-        return 0
-      })
-    }
-
-    return result
+    return sortQueueItems(result, sortMode, mangaList, stepFilter === "all" && showPublishPost)
   }, [
     queueList,
     mangaList,
@@ -564,6 +590,7 @@ export function QueueView({
     assigneeFilter,
     urgentFilter,
     showPublishPost,
+    sortMode,
     defaultTypesetterName,
   ])
 
@@ -1058,15 +1085,23 @@ export function QueueView({
           </select>
 
           <div className="flex gap-2">
-            <select
-              className="flex h-10 w-full rounded-lg border border-[#26334d] bg-[#0b1120] px-2.5 py-2 text-sm text-slate-100"
-              value={urgentFilter}
-              onChange={(e) => setUrgentFilter(e.target.value)}
+            <Button
+              type="button"
+              variant={urgentFilter === "urgent" ? "secondary" : "outline"}
+              onClick={() =>
+                setUrgentFilter((prev) => (prev === "urgent" ? "all" : "urgent"))
+              }
+              aria-pressed={urgentFilter === "urgent"}
+              className={`h-10 w-full px-2.5 text-xs font-semibold gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                urgentFilter === "urgent"
+                  ? "bg-orange-600 hover:bg-orange-700 text-white border-orange-500 shadow-sm"
+                  : "border-orange-500/40 bg-orange-950/20 text-orange-300 hover:bg-orange-900/30"
+              }`}
+              title="คลิกเพื่อกรองเฉพาะงานด่วน"
             >
-              <option value="all">ความด่วน: ทั้งหมด</option>
-              <option value="urgent">🔥 งานด่วน</option>
-              <option value="normal">งานปกติ</option>
-            </select>
+              <Flame className="h-4 w-4 shrink-0" />
+              <span>เฉพาะงานด่วน ({urgentCount})</span>
+            </Button>
           </div>
         </div>
 
@@ -1147,6 +1182,38 @@ export function QueueView({
                 </>
               )}
             </Button>
+
+            {/* Sort Mode Segmented Toggle: ตามเรื่อง (1, 2, 3) vs Timeline (มาก่อนทำก่อน) */}
+            <div
+              className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-[#26334d] bg-[#0b1120] p-1"
+              role="group"
+              aria-label="โหมดการเรียงคิวงาน"
+            >
+              {(
+                [
+                  { value: "by_series", label: "ตามเรื่อง (1, 2, 3)", Icon: ListOrdered },
+                  { value: "timeline", label: "Timeline (มาก่อนทำก่อน)", Icon: Clock },
+                ] as const
+              ).map(({ value, label, Icon }) => {
+                const isActive = sortMode === value
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => handleSortModeChange(value)}
+                    className={`inline-flex h-8 items-center gap-1.5 px-2.5 rounded-md text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
+                      isActive
+                        ? "bg-indigo-600 text-white shadow-sm"
+                        : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/70"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span>{label}</span>
+                  </button>
+                )
+              })}
+            </div>
           </div>
 
           {/* Bulk Action Controls */}
