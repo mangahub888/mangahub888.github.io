@@ -30,6 +30,7 @@ class GlossaryEntry:
     category: str
     status: str
     note: str
+    row_index: int | None = None
 
 
 @dataclass
@@ -316,6 +317,7 @@ class GoogleWorkspaceClient:
                         category=cells[2],
                         status=cells[3],
                         note=cells[4],
+                        row_index=idx,
                     )
                 )
             return GlossaryData(
@@ -499,6 +501,117 @@ class GoogleWorkspaceClient:
                 documentId=doc_id, body={"requests": text_reqs}
             ).execute()
         return len(to_add)
+
+    def update_glossary_rows(self, doc_id: str, updates: list[Any]) -> int:
+        """Update existing Glossary table rows in Tab 1 in place via one batchUpdate.
+
+        Each update item may be a dict or object exposing:
+        ``source`` (str), ``thai`` (str | None), ``status`` (str | None),
+        ``note`` (str | None), and ``row_index`` (int | None).
+        Returns the count of updated rows.
+        """
+        if not updates:
+            return 0
+
+        tabs = self.fetch_document_tabs(doc_id)
+        if not tabs:
+            return 0
+        first_tab = tabs[0]
+        tab_id = first_tab.get("tabProperties", {}).get("tabId", "")
+        content = first_tab.get("documentTab", {}).get("body", {}).get("content", [])
+        target_table = next((e["table"] for e in content if "table" in e), None)
+        if not target_table:
+            return 0
+
+        table_rows = target_table.get("tableRows", [])
+        if len(table_rows) <= 1:
+            return 0
+
+        def _get_field(item: Any, name: str) -> Any:
+            if isinstance(item, dict):
+                return item.get(name)
+            return getattr(item, name, None)
+
+        def _cell_text(cell: dict[str, Any]) -> str:
+            return _extract_text_from_elements(cell.get("content", [])).strip()
+
+        edits_by_start: dict[int, tuple[int, int, str]] = {}
+        updated_row_indices: set[int] = set()
+
+        for item in updates:
+            source_raw = _get_field(item, "source")
+            source_key = (source_raw or "").strip().lower()
+            if not source_key:
+                continue
+
+            matched_idx: int | None = None
+            row_index = _get_field(item, "row_index")
+            if (
+                isinstance(row_index, int)
+                and not isinstance(row_index, bool)
+                and 1 <= row_index < len(table_rows)
+            ):
+                row_cells = table_rows[row_index].get("tableCells", [])
+                if row_cells and _cell_text(row_cells[0]).lower() == source_key:
+                    matched_idx = row_index
+
+            if matched_idx is None:
+                for r_idx in range(1, len(table_rows)):
+                    row_cells = table_rows[r_idx].get("tableCells", [])
+                    if row_cells and _cell_text(row_cells[0]).lower() == source_key:
+                        matched_idx = r_idx
+                        break
+
+            if matched_idx is None:
+                continue
+
+            cells = table_rows[matched_idx].get("tableCells", [])
+            col_targets = (
+                (1, _get_field(item, "thai")),
+                (3, _get_field(item, "status")),
+                (4, _get_field(item, "note")),
+            )
+            for c_idx, new_val in col_targets:
+                if new_val is None or c_idx >= len(cells):
+                    continue
+                if _cell_text(cells[c_idx]) == new_val.strip():
+                    continue
+                cell_content = cells[c_idx].get("content", [])
+                if not cell_content:
+                    continue
+                cell_start = cell_content[0].get("startIndex", 0)
+                cell_end = cell_content[-1].get("endIndex", cell_start)
+                delete_end = cell_end - 1
+                edits_by_start[cell_start] = (cell_start, delete_end, new_val)
+                updated_row_indices.add(matched_idx)
+
+        if not edits_by_start:
+            return 0
+
+        edits = sorted(edits_by_start.values(), key=lambda e: e[0], reverse=True)
+        requests: list[dict[str, Any]] = []
+        for cell_start, delete_end, new_val in edits:
+            if delete_end > cell_start:
+                del_range: dict[str, Any] = {
+                    "startIndex": cell_start,
+                    "endIndex": delete_end,
+                }
+                if tab_id:
+                    del_range["tabId"] = tab_id
+                requests.append({"deleteContentRange": {"range": del_range}})
+            if new_val:
+                ins_loc: dict[str, Any] = {"index": cell_start}
+                if tab_id:
+                    ins_loc["tabId"] = tab_id
+                requests.append({"insertText": {"location": ins_loc, "text": new_val}})
+
+        if not requests:
+            return 0
+
+        self.docs.documents().batchUpdate(
+            documentId=doc_id, body={"requests": requests}
+        ).execute()
+        return len(updated_row_indices)
 
     def download_source_txt_from_folder(
         self, folder_id: str, chapter_num: str | None = None

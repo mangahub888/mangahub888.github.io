@@ -14,6 +14,7 @@ from .gdocs_client import (
     extract_doc_id,
     extract_folder_id,
 )
+from .glossary_reconciler import reconcile_glossary
 from .rules import detect_style_mode
 from .session import (
     read_locked_mode,
@@ -192,16 +193,36 @@ def main(argv: list[str] | None = None) -> int:
                 file_id = gws.upload_txt_to_folder(folder_id, out_name, translated + "\n")
                 print(f"☁️ Uploaded to source Drive folder: {out_name} (id={file_id})")
 
-            # Auto-append Part 2 new terms to Tab 1 Glossary as รอยืนยัน
+            # Reconcile Tab 1 Glossary (auto-lock repeated terms, resolve latest-10 Docs conflicts, append new pending terms)
             new_terms = parse_part2_new_terms(translated, chapter_num)
-            if new_terms:
+            reconcile = reconcile_glossary(
+                glossary=glossary,
+                reference_tabs=ref_tabs,
+                chapter_num=chapter_num,
+                translated_output=translated,
+                new_terms=new_terms,
+                resolve_conflicts=engine.extract_reviewed_thai_terms,
+            )
+            glossary_changed = False
+            if reconcile.updates and glossary.has_table:
+                updated_rows = gws.update_glossary_rows(doc_id, reconcile.updates)
+                if updated_rows:
+                    glossary_changed = True
+                    print(
+                        f"🔒 Reconciled Tab 1 Glossary: updated {updated_rows} row(s) "
+                        f"(promoted={reconcile.promoted_count}, overridden={reconcile.overridden_count})"
+                    )
+            if reconcile.new_entries:
                 if not glossary.has_table:
-                    gws.write_glossary_table(doc_id, new_terms)
-                    print(f"📝 Created Tab 1 Glossary table with {len(new_terms)} new pending term(s)")
+                    gws.write_glossary_table(doc_id, reconcile.new_entries)
+                    print(f"📝 Created Tab 1 Glossary table with {len(reconcile.new_entries)} new pending term(s)")
+                    glossary_changed = True
                 else:
-                    added = gws.append_glossary_rows(doc_id, new_terms)
+                    added = gws.append_glossary_rows(doc_id, reconcile.new_entries)
                     print(f"📝 Appended {added} new pending term(s) to Tab 1 Glossary")
-                # Refresh glossary in memory for batch mode
+                    if added:
+                        glossary_changed = True
+            if glossary_changed:
                 glossary = gws.read_glossary(doc_id)
 
             # Update Rolling Context

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import pathlib
 import re
@@ -13,6 +14,7 @@ from typing import Any
 
 from .context_store import RollingContext
 from .gdocs_client import GlossaryData, GlossaryEntry
+from .glossary_reconciler import TermConflict
 from .rules import (
     GLOSSARY_EXTRACTION_SYSTEM_INSTRUCTION,
     build_translation_system_instruction,
@@ -22,6 +24,8 @@ from .rules import (
 DEFAULT_MODEL = "gemini-2.5-pro"
 DEFAULT_AGY_MODEL = "gemini-4-neon-low"
 DEFAULT_AGY_FALLBACK_MODEL = "gemini-4-hydrogen-low"
+
+logger = logging.getLogger(__name__)
 
 
 class GeminiTranslatorEngine:
@@ -199,6 +203,64 @@ class GeminiTranslatorEngine:
                 )
             )
         return entries
+
+    def extract_reviewed_thai_terms(self, conflicts: list[TermConflict]) -> dict[str, str]:
+        """Extract exact reviewed Thai translations from the latest human-reviewed Docs chapters."""
+        if not conflicts:
+            return {}
+
+        blocks: list[str] = []
+        for idx, conflict in enumerate(conflicts, start=1):
+            pair_lines = [
+                f"  - SRC: {src}\n    TH: {th}"
+                for src, th in conflict.matched_pairs[:5]
+            ]
+            blocks.append(
+                f"{idx}. source: {conflict.entry.source}\n"
+                f"   current_glossary_thai: {conflict.entry.thai}\n"
+                f"   latest_chapter: {conflict.latest_chapter}\n"
+                "   pairs:\n"
+                + ("\n".join(pair_lines) if pair_lines else "  (none)")
+            )
+
+        prompt = (
+            "จากคู่ประโยคต้นฉบับและคำแปลไทยที่ทีมงานตรวจทานแล้วล่าสุดด้านล่างนี้ "
+            "โปรดดึงคำแปลไทยที่ใช้งานจริงของแต่ละ `source` ออกมาให้ตรงตัวอักษร "
+            "หากไม่สามารถระบุได้แน่ชัดให้คืนค่าสตริงว่าง \"\"\n"
+            "ตอบเป็น JSON object รูปแบบ {\"<entry.source>\": \"<exact reviewed Thai translation>\"} เท่านั้น\n\n"
+            + "\n\n".join(blocks)
+        )
+        raw = self._generate(
+            contents=prompt,
+            system_instruction=(
+                "คุณคือผู้ช่วยตรวจสอบคลังคำศัพท์ ให้คืนค่าเฉพาะ JSON object "
+                "ที่จับคู่คำต้นฉบับกับคำแปลไทยที่ปรากฏจริงในประโยคที่ทีมงานตรวจแล้วเท่านั้น"
+            ),
+            response_mime_type="application/json",
+            temperature=0.0,
+        )
+        cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw.strip(), flags=re.IGNORECASE)
+        try:
+            parsed = json.loads(cleaned)
+        except json.JSONDecodeError as exc:
+            logger.warning("Failed to parse reviewed Thai terms JSON: %s", exc)
+            return {}
+        if not isinstance(parsed, dict):
+            logger.warning(
+                "Expected JSON object for reviewed Thai terms, got %s",
+                type(parsed).__name__,
+            )
+            return {}
+
+        resolved: dict[str, str] = {}
+        for key, value in parsed.items():
+            if not isinstance(key, str) or not isinstance(value, str):
+                continue
+            src = key.strip()
+            thai = value.strip()
+            if src and thai:
+                resolved[src] = thai
+        return resolved
 
     def translate_chapter(
         self,
