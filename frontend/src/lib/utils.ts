@@ -835,3 +835,60 @@ export function resolveActorAssigneeFilter(
   )
   return matched ? String(matched.name) : "all"
 }
+
+export const ACTOR_ROLE_OPTIONS = [
+  { value: "", label: "-- ไม่ระบุตำแหน่ง (แสดงทุกขั้นตอน) --", shortLabel: "", step: "all" },
+  { value: "Raw Provider/Uploader", label: "Raw Provider/Uploader (1. อัป Raw)", shortLabel: "อัป Raw", step: "upload" },
+  { value: "Cleaner/Draft", label: "Cleaner/Draft (3. QC ดึงคำ)", shortLabel: "QC ดึงคำ", step: "extract" },
+  { value: "Translator", label: "Translator (แปล)", shortLabel: "แปล", step: "translate" },
+  { value: "Editor/Typesetter", label: "Editor/Typesetter (ลงคำ)", shortLabel: "ลงคำ", step: "typeset" },
+  { value: "Publisher", label: "Publisher (Publish)", shortLabel: "Publish", step: "publish" },
+  { value: "Poster", label: "Poster (โพสต์)", shortLabel: "โพสต์", step: "post" },
+  { value: "Multi-role", label: "Multi-role (ทำได้ทุกอย่าง — ทั้งหมด)", shortLabel: "Multi-role", step: "all" },
+] as const
+
+export function resolveActorRoleStepFilter(actorRole: string | null | undefined): string {
+  const normalized = String(actorRole ?? "").trim().toLowerCase()
+  switch (normalized) {
+    case "translator":
+    case "translate":
+      return "translate"
+    case "editor/typesetter":
+    case "typesetter":
+    case "editor":
+    case "typeset":
+      return "typeset"
+    case "raw provider/uploader":
+    case "uploader":
+    case "raw provider":
+    case "upload":
+      return "upload"
+    case "cleaner/draft":
+    case "extractor/draft":
+    case "cleaner":
+    case "extractor":
+    case "extract":
+      return "extract"
+    case "publisher":
+    case "publish":
+      return "publish"
+    case "poster":
+    case "post":
+      return "post"
+    case "multi-role":
+    case "":
+    default:
+      return "all"
+  }
+}
+
+export function getActorRoleShortLabel(actorRole: string | null | undefined): string {
+  const normalized = String(actorRole ?? "").trim().toLowerCase()
+  if (!normalized) return ""
+  const exact = ACTOR_ROLE_OPTIONS.find((opt) => opt.value.toLowerCase() === normalized)
+  if (exact) return exact.shortLabel
+  const step = resolveActorRoleStepFilter(normalized)
+  if (step === "all") return ""
+  const byStep = ACTOR_ROLE_OPTIONS.find((opt) => opt.step === step)
+  return byStep ? byStep.shortLabel : ""
+}

@@ -2,6 +2,14 @@ import * as React from "react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -30,7 +38,10 @@ import {
   matchesStepFilter,
   resolveTypesetterName,
   parseQueueDate,
+  ACTOR_ROLE_OPTIONS,
+  getActorRoleShortLabel,
   resolveActorAssigneeFilter,
+  resolveActorRoleStepFilter,
   resolveMangaName,
 } from "@/lib/utils"
 import {
@@ -39,7 +50,7 @@ import {
   normalizeQueueSortMode,
   sortQueueItems,
 } from "@/lib/queueSort"
-import { callGasApi, getActorName, setActorName } from "@/api/gasClient"
+import { callGasApi, getActorName, getActorRole, setActorName, setActorRole } from "@/api/gasClient"
 import { AuditLogModal } from "@/components/modals/AuditLogModal"
 import { useGitHubActionsStatus } from "@/lib/useGitHubActionsStatus"
 import { AutoOcrStatusBanner } from "@/components/ui/AutoOcrStatusBanner"
@@ -97,7 +108,10 @@ export function QueueView({
   const [search, setSearch] = React.useState("")
   const [completionFilter, setCompletionFilter] = React.useState("incomplete")
   const [statusFilter, setStatusFilter] = React.useState<"all" | "กำลังทำ" | "รอเริ่ม" | "เสร็จแล้ว">("all")
-  const [stepFilter, setStepFilter] = React.useState("all")
+  const [actorRole, setActorRoleState] = React.useState(() => getActorRole())
+  const [stepFilter, setStepFilter] = React.useState(() =>
+    resolveActorRoleStepFilter(getActorRole())
+  )
   const [urgentFilter, setUrgentFilter] = React.useState("all")
   const [assigneeFilter, setAssigneeFilter] = React.useState(() =>
     resolveActorAssigneeFilter(getActorName(), teamList)
@@ -153,6 +167,9 @@ export function QueueView({
   const [auditTitle, setAuditTitle] = React.useState<string | undefined>(undefined)
   const [deletingIds, setDeletingIds] = React.useState<Set<string>>(new Set())
   const [actor, setActor] = React.useState(getActorName())
+  const [actorModalOpen, setActorModalOpen] = React.useState(false)
+  const [actorDraft, setActorDraft] = React.useState("")
+  const [actorRoleDraft, setActorRoleDraft] = React.useState("")
   React.useEffect(() => {
     if (!hasUserManuallyChangedAssigneeRef.current && !hasAutoAppliedActorRef.current) {
       const matched = resolveActorAssigneeFilter(actor, teamList)
@@ -163,16 +180,33 @@ export function QueueView({
     }
   }, [actor, teamList])
   const handleSetActor = () => {
-    const name = window.prompt("ชื่อผู้ใช้งาน (บันทึกในประวัติการแก้ไข):", actor || "")
-    if (name === null) return
-    const trimmed = name.trim()
-    setActorName(name)
-    setActor(trimmed)
+    setActorDraft(actor || "")
+    setActorRoleDraft(actorRole || "")
+    setActorModalOpen(true)
+  }
+  const handleSaveActor = (e?: React.FormEvent) => {
+    if (e) e.preventDefault()
+    const trimmedName = actorDraft.trim()
+    const trimmedRole = actorRoleDraft.trim()
+    setActorName(trimmedName)
+    setActor(trimmedName)
+    setActorRole(trimmedRole)
+    setActorRoleState(trimmedRole)
     hasUserManuallyChangedAssigneeRef.current = false
-    const matched = resolveActorAssigneeFilter(trimmed, teamList)
+    const matched = resolveActorAssigneeFilter(trimmedName, teamList)
     setAssigneeFilter(matched)
     hasAutoAppliedActorRef.current = matched !== "all"
+    const nextStep = resolveActorRoleStepFilter(trimmedRole)
+    setStepFilter(nextStep)
+    if (nextStep === "all") {
+      setShowPublishPost(true)
+    } else if (completionFilter === "complete") {
+      setCompletionFilter("incomplete")
+    }
+    setActorModalOpen(false)
   }
+  const draftResolvedStep = resolveActorRoleStepFilter(actorRoleDraft)
+  const draftRoleShortLabel = getActorRoleShortLabel(actorRoleDraft)
   const openAudit = (qid?: string, title?: string) => {
     setAuditQid(qid)
     setAuditTitle(title)
@@ -978,8 +1012,18 @@ export function QueueView({
               </>
             )}
           </Button>
-          <Button variant="outline" onClick={handleSetActor} title="ตั้งชื่อผู้ใช้งานสำหรับบันทึกประวัติ">
-            <UserCircle className="h-4 w-4" /> {actor || "ตั้งชื่อผู้ใช้"}
+          <Button
+            variant="outline"
+            onClick={handleSetActor}
+            title="ตั้งค่าชื่อเครื่องและตำแหน่งประจำเครื่อง"
+          >
+            <UserCircle className="h-4 w-4" />
+            <span>{actor || "ตั้งชื่อผู้ใช้"}</span>
+            {actorRole && (
+              <span className="text-xs font-medium text-indigo-300/90">
+                • {getActorRoleShortLabel(actorRole) || actorRole}
+              </span>
+            )}
           </Button>
           <Button variant="outline" onClick={() => openAudit()}>
             <History className="h-4 w-4" /> ประวัติการแก้ไข
@@ -1778,6 +1822,84 @@ export function QueueView({
           </TableBody>
         </Table>
       </Card>
+
+      <Dialog open={actorModalOpen} onOpenChange={setActorModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>ตั้งค่าชื่อเครื่อง & ตำแหน่งประจำเครื่อง</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSaveActor} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="actor-name-input">
+                ชื่อเครื่อง / ชื่อผู้ใช้งาน (บันทึกในประวัติการแก้ไข และฟีลเตอร์ทีมงานอัตโนมัติ)
+              </Label>
+              <Input
+                id="actor-name-input"
+                value={actorDraft}
+                onChange={(e) => setActorDraft(e.target.value)}
+                placeholder="เช่น Kikkuk, Tilly, หรือชื่อทีมงาน"
+                autoFocus
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="actor-role-select">
+                ตำแหน่งประจำเครื่อง (เลือกฟีลเตอร์ขั้นตอนอัตโนมัติเมื่อรีโหลด)
+              </Label>
+              <select
+                id="actor-role-select"
+                className="flex h-10 w-full rounded-lg border border-[#26334d] bg-[#0b1120] px-3 py-2 text-sm text-slate-100 cursor-pointer"
+                value={actorRoleDraft}
+                onChange={(e) => setActorRoleDraft(e.target.value)}
+              >
+                {ACTOR_ROLE_OPTIONS.map((opt) => (
+                  <option key={opt.value || "__empty__"} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <p className="rounded-lg border border-[#26334d] bg-[#0b1120]/70 px-3 py-2 text-xs text-slate-300">
+                {draftResolvedStep === "all" ? (
+                  <>
+                    เมื่อบันทึกหรือรีโหลดหน้า ระบบจะแสดงขั้นตอน:{" "}
+                    <span className="font-semibold text-indigo-300">ทั้งหมด</span>
+                  </>
+                ) : (
+                  <>
+                    เมื่อบันทึกหรือรีโหลดหน้า ระบบจะเลือกฟีลเตอร์ขั้นตอน:{" "}
+                    <span className="font-semibold text-indigo-300">
+                      {draftRoleShortLabel || actorRoleDraft}
+                    </span>{" "}
+                    <span className="text-slate-400">({draftResolvedStep})</span> อัตโนมัติ
+                  </>
+                )}
+              </p>
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button
+                type="button"
+                variant="ghost"
+                className="text-slate-400 hover:text-rose-300 sm:mr-auto"
+                onClick={() => {
+                  setActorDraft("")
+                  setActorRoleDraft("")
+                }}
+              >
+                ล้างค่า
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setActorModalOpen(false)}
+              >
+                ยกเลิก
+              </Button>
+              <Button type="submit">บันทึก</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <AuditLogModal open={auditOpen} onClose={() => setAuditOpen(false)} queueId={auditQid} title={auditTitle} />
 

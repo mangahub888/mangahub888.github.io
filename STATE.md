@@ -1,7 +1,7 @@
 # Workspace State
 
-- **Active Ticket:** `tickets/0057-fix-kuaikan-nuxt-ch1-parser-and-backfill.md`
+- **Active Ticket:** `tickets/0058-auto-step-filter-by-actor-role.md`
 - **Status:** done
 - **Owner:** @coordinator
-- **Current Phase:** Completed — Verified (`@verifier` ship), GAS @166 Deployed, Ch.1 Backfilled & Committed
+- **Current Phase:** Completed — Cross-Model `/interrogate` Clean (`@verifier2` `ship`, `@interrogator` 0 findings) & Committed
 - **Updated:** 2026-12-20

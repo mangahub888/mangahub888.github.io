@@ -12,6 +12,7 @@ export const DEFAULT_GAS_URL =
 const STORAGE_PASSCODE_KEY = "mangahub_passcode"
 const STORAGE_GAS_URL_KEY = "mangahub_gas_url"
 const STORAGE_ACTOR_KEY = "mangahub_actor"
+const STORAGE_ACTOR_ROLE_KEY = "mangahub_actor_role"
 
 export function getSavedPasscode(): string {
   return localStorage.getItem(STORAGE_PASSCODE_KEY) || ""
@@ -39,6 +40,26 @@ export function setActorName(name: string) {
       localStorage.setItem(STORAGE_ACTOR_KEY, name.trim())
     } else {
       localStorage.removeItem(STORAGE_ACTOR_KEY)
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function getActorRole(): string {
+  try {
+    return localStorage.getItem(STORAGE_ACTOR_ROLE_KEY) || ""
+  } catch {
+    return ""
+  }
+}
+
+export function setActorRole(role: string) {
+  try {
+    if (role && role.trim()) {
+      localStorage.setItem(STORAGE_ACTOR_ROLE_KEY, role.trim())
+    } else {
+      localStorage.removeItem(STORAGE_ACTOR_ROLE_KEY)
     }
   } catch {
     // Ignore storage errors
