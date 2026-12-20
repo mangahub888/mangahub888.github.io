@@ -5964,6 +5964,313 @@ function hourlyRawTrackerJob() {
  * by comparing against previous numbered chapters and currentChap in system.
  * Also filters out non-chapter noise (avatar URLs, timestamps, etc.).
  */
+/**
+ * Extract raw KuaiKan chapter entries ({ comicId, title }) from topic HTML.
+ * Primary: safely parse window.__NUXT__ IIFE without eval so hoisted/deduplicated
+ * parameters (e.g. Ch.1 id:h) and Array(n) args resolve accurately.
+ * Fallback: legacy -w750.jpg comicEntryRegex when __NUXT__ yields 0 items.
+ */
+function extractKuaikanRawChaptersFromHtml_(html) {
+  const htmlStr = String(html || '');
+  if (!htmlStr) return [];
+
+  function findMatchingDelim_(str, openIdx, openChar, closeChar) {
+    let depth = 0;
+    let quote = null;
+    let escaped = false;
+    for (let i = openIdx; i < str.length; i++) {
+      const ch = str[i];
+      if (quote) {
+        if (escaped) {
+          escaped = false;
+        } else if (ch === '\\') {
+          escaped = true;
+        } else if (ch === quote) {
+          quote = null;
+        }
+        continue;
+      }
+      if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === openChar) {
+        depth++;
+      } else if (ch === closeChar) {
+        depth--;
+        if (depth === 0) return i;
+      }
+    }
+    return -1;
+  }
+
+  function splitTopLevelComma_(str) {
+    const parts = [];
+    let start = 0;
+    let parenDepth = 0;
+    let bracketDepth = 0;
+    let braceDepth = 0;
+    let quote = null;
+    let escaped = false;
+    for (let i = 0; i < str.length; i++) {
+      const ch = str[i];
+      if (quote) {
+        if (escaped) {
+          escaped = false;
+        } else if (ch === '\\') {
+          escaped = true;
+        } else if (ch === quote) {
+          quote = null;
+        }
+        continue;
+      }
+      if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === '(') {
+        parenDepth++;
+      } else if (ch === ')') {
+        parenDepth--;
+      } else if (ch === '[') {
+        bracketDepth++;
+      } else if (ch === ']') {
+        bracketDepth--;
+      } else if (ch === '{') {
+        braceDepth++;
+      } else if (ch === '}') {
+        braceDepth--;
+      } else if (ch === ',' && parenDepth === 0 && bracketDepth === 0 && braceDepth === 0) {
+        parts.push(str.slice(start, i));
+        start = i + 1;
+      }
+    }
+    if (start < str.length || parts.length > 0) {
+      const tail = str.slice(start);
+      if (tail.trim().length > 0 || parts.length > 0) {
+        parts.push(tail);
+      }
+    }
+    return parts;
+  }
+
+  function unescapeJsString_(inner) {
+    let out = '';
+    for (let i = 0; i < inner.length; i++) {
+      const ch = inner[i];
+      if (ch !== '\\' || i + 1 >= inner.length) {
+        out += ch;
+        continue;
+      }
+      const next = inner[++i];
+      if (next === 'u' && i + 4 < inner.length) {
+        const hex = inner.slice(i + 1, i + 5);
+        if (/^[0-9a-fA-F]{4}$/.test(hex)) {
+          out += String.fromCharCode(parseInt(hex, 16));
+          i += 4;
+          continue;
+        }
+      } else if (next === 'x' && i + 2 < inner.length) {
+        const hex = inner.slice(i + 1, i + 3);
+        if (/^[0-9a-fA-F]{2}$/.test(hex)) {
+          out += String.fromCharCode(parseInt(hex, 16));
+          i += 2;
+          continue;
+        }
+      }
+      switch (next) {
+        case 'n': out += '\n'; break;
+        case 'r': out += '\r'; break;
+        case 't': out += '\t'; break;
+        case 'b': out += '\b'; break;
+        case 'f': out += '\f'; break;
+        case 'v': out += '\v'; break;
+        case '0': out += '\0'; break;
+        default: out += next; break;
+      }
+    }
+    return out;
+  }
+
+  function decodeNuxtLiteral_(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return null;
+    const first = s[0];
+    if ((first === '"' || first === "'") && s.length >= 2) {
+      let escaped = false;
+      let closeIdx = -1;
+      for (let i = 1; i < s.length; i++) {
+        const ch = s[i];
+        if (escaped) {
+          escaped = false;
+        } else if (ch === '\\') {
+          escaped = true;
+        } else if (ch === first) {
+          closeIdx = i;
+          break;
+        }
+      }
+      if (closeIdx !== s.length - 1) return null;
+      if (first === '"') {
+        try {
+          return JSON.parse(s);
+        } catch (e) {
+          return unescapeJsString_(s.slice(1, -1));
+        }
+      }
+      return unescapeJsString_(s.slice(1, -1));
+    }
+    if (/^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(s)) {
+      return s;
+    }
+    return null;
+  }
+
+  const identRegex = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+
+  function resolveNuxtValue_(raw, paramMap) {
+    const s = String(raw || '').trim();
+    if (!s) return null;
+    if (identRegex.test(s)) {
+      return Object.prototype.hasOwnProperty.call(paramMap, s) ? paramMap[s] : null;
+    }
+    return decodeNuxtLiteral_(s);
+  }
+
+  const rawChapters = [];
+  const seenIds = Object.create(null);
+
+  const nuxtStartRegex = /window\.__NUXT__\s*=\s*\(\s*function\s*\(/g;
+  let nuxtMatch;
+  while ((nuxtMatch = nuxtStartRegex.exec(htmlStr)) !== null) {
+    const openParamIdx = nuxtMatch.index + nuxtMatch[0].length - 1;
+    const closeParamIdx = findMatchingDelim_(htmlStr, openParamIdx, '(', ')');
+    if (closeParamIdx === -1) continue;
+
+    let openBodyIdx = closeParamIdx + 1;
+    while (openBodyIdx < htmlStr.length && /\s/.test(htmlStr[openBodyIdx])) openBodyIdx++;
+    if (htmlStr[openBodyIdx] !== '{') continue;
+    const closeBodyIdx = findMatchingDelim_(htmlStr, openBodyIdx, '{', '}');
+    if (closeBodyIdx === -1) continue;
+
+    let openArgsIdx = closeBodyIdx + 1;
+    while (openArgsIdx < htmlStr.length && /\s/.test(htmlStr[openArgsIdx])) openArgsIdx++;
+    if (htmlStr[openArgsIdx] !== '(') continue;
+    const closeArgsIdx = findMatchingDelim_(htmlStr, openArgsIdx, '(', ')');
+    if (closeArgsIdx === -1) continue;
+
+    const paramListStr = htmlStr.slice(openParamIdx + 1, closeParamIdx);
+    const paramNames = paramListStr.split(',').map(function(p) { return p.trim(); }).filter(Boolean);
+    const bodyStr = htmlStr.slice(openBodyIdx + 1, closeBodyIdx);
+    const argsStr = htmlStr.slice(openArgsIdx + 1, closeArgsIdx);
+    const rawArgs = splitTopLevelComma_(argsStr);
+
+    const paramMap = Object.create(null);
+    const mapCount = Math.min(paramNames.length, rawArgs.length);
+    for (let i = 0; i < mapCount; i++) {
+      if (identRegex.test(paramNames[i])) {
+        const decoded = decodeNuxtLiteral_(rawArgs[i]);
+        if (decoded !== null) {
+          paramMap[paramNames[i]] = decoded;
+        }
+      }
+    }
+
+    // Scan body for every comics:[...] outside string literals
+    let quote = null;
+    let escaped = false;
+    for (let i = 0; i < bodyStr.length; i++) {
+      const ch = bodyStr[i];
+      if (quote) {
+        if (escaped) {
+          escaped = false;
+        } else if (ch === '\\') {
+          escaped = true;
+        } else if (ch === quote) {
+          quote = null;
+        }
+        continue;
+      }
+      if (ch === '"' || ch === "'") {
+        quote = ch;
+        continue;
+      }
+      if (ch !== 'c') continue;
+      if (i > 0 && /[\w$]/.test(bodyStr[i - 1])) continue;
+      const keyMatch = bodyStr.slice(i, i + 20).match(/^comics\s*:\s*\[/);
+      if (!keyMatch) continue;
+
+      const openArrIdx = i + keyMatch[0].length - 1;
+      const closeArrIdx = findMatchingDelim_(bodyStr, openArrIdx, '[', ']');
+      if (closeArrIdx === -1) continue;
+
+      const arrContent = bodyStr.slice(openArrIdx + 1, closeArrIdx);
+      let j = 0;
+      let arrQuote = null;
+      let arrEscaped = false;
+      while (j < arrContent.length) {
+        const ac = arrContent[j];
+        if (arrQuote) {
+          if (arrEscaped) {
+            arrEscaped = false;
+          } else if (ac === '\\') {
+            arrEscaped = true;
+          } else if (ac === arrQuote) {
+            arrQuote = null;
+          }
+          j++;
+          continue;
+        }
+        if (ac === '"' || ac === "'") {
+          arrQuote = ac;
+          j++;
+          continue;
+        }
+        if (ac === '{') {
+          const closeObjIdx = findMatchingDelim_(arrContent, j, '{', '}');
+          if (closeObjIdx === -1) break;
+          const objContent = arrContent.slice(j + 1, closeObjIdx);
+          const props = splitTopLevelComma_(objContent);
+          let comicId = null;
+          let title = null;
+          for (let p = 0; p < props.length; p++) {
+            const propMatch = props[p].match(/^\s*(?:([A-Za-z_$][A-Za-z0-9_$]*)|"([^"]*)"|'([^']*)')\s*:\s*([\s\S]*)$/);
+            if (!propMatch) continue;
+            const key = propMatch[1] || propMatch[2] || propMatch[3];
+            if (key === 'id') {
+              comicId = resolveNuxtValue_(propMatch[4], paramMap);
+            } else if (key === 'title') {
+              title = resolveNuxtValue_(propMatch[4], paramMap);
+            }
+          }
+          const cidStr = comicId === null ? '' : String(comicId).trim();
+          const titleStr = title === null ? '' : String(title).trim();
+          if (/^\d{5,8}$/.test(cidStr) && titleStr && !seenIds[cidStr]) {
+            seenIds[cidStr] = true;
+            rawChapters.push({ comicId: cidStr, title: titleStr });
+          }
+          j = closeObjIdx + 1;
+          continue;
+        }
+        j++;
+      }
+      i = closeArrIdx;
+    }
+
+    if (rawChapters.length > 0) break;
+  }
+
+  if (rawChapters.length === 0) {
+    // Fallback for non-NUXT or legacy HTML: only -w750.jpg chapter covers, never -w180 user avatars
+    const comicEntryRegex = /(\d{5,8}),"([^"]*?)","https:\\u002F\\u002F[^"]*?kkmh\.com\\u002Fimage\\u002F[^"]*?-w750\.jpg"/g;
+    let m;
+    while ((m = comicEntryRegex.exec(htmlStr)) !== null) {
+      if (!seenIds[m[1]]) {
+        seenIds[m[1]] = true;
+        rawChapters.push({ comicId: m[1], title: m[2] });
+      }
+    }
+  }
+
+  return rawChapters;
+}
+
 function resolveKuaikanChapterNumbers_(rawChapters, currentChap) {
   const resolved = [];
   const seenIds = {};
@@ -6217,13 +6524,8 @@ function getRawTrackerPendingChapters(targetTrackerId) {
         const topicId = cand.topicId;
         try {
           const html = resp.getContentText();
-          // Extract comic entries (comicId, title) including unnumbered latest chapters (only -w750.jpg chapter covers, never -w180 user avatars)
-          const rawChapters = [];
-          const comicEntryRegex = /(\d{5,8}),"([^"]*?)","https:\\u002F\\u002F[^"]*?kkmh\.com\\u002Fimage\\u002F[^"]*?-w750\.jpg"/g;
-          let m;
-          while ((m = comicEntryRegex.exec(html)) !== null) {
-            rawChapters.push({ comicId: m[1], title: m[2] });
-          }
+          // Extract comic entries (comicId, title) via safe __NUXT__ parser (fallback to -w750.jpg regex)
+          const rawChapters = extractKuaikanRawChaptersFromHtml_(html);
           const chapterMatches = resolveKuaikanChapterNumbers_(rawChapters, currentChap);
           const maxParsedNum = chapterMatches.length > 0 ? chapterMatches[chapterMatches.length - 1].chapterNum : 0;
           const kkKey = String(item.mangaid);
