@@ -1582,7 +1582,7 @@ export function QueueView({
                         )}
                       </div>
                       {(() => {
-                        const glossaryDisplay = formatGlossaryStatusDisplay(q.glossarystatus, q.glossarytime);
+                        const glossaryDisplay = formatGlossaryStatusDisplay(q.glossarystatus, q.glossarytime, q.translatestatus);
                         if (!glossaryDisplay) return null;
                         const glossaryClass =
                           glossaryDisplay.tone === "pending"

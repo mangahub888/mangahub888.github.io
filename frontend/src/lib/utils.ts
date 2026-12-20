@@ -760,10 +760,17 @@ export interface GlossaryStatusDisplay {
 
 export function formatGlossaryStatusDisplay(
   glossaryStatus?: string,
-  glossaryTime?: string | Date | number
+  glossaryTime?: string | Date | number,
+  translateStatus?: string
 ): GlossaryStatusDisplay | null {
   const status = String(glossaryStatus ?? "").trim()
-  if (!status) return null
+  if (!status) {
+    const trStatus = String(translateStatus || "").trim()
+    if (trStatus === "รอเริ่ม" || trStatus === "กำลังทำ") {
+      return { text: "รออัปเดต Glossary", tone: "pending" }
+    }
+    return null
+  }
   if (status === "รออัปเดต") {
     return { text: "รออัปเดต Glossary", tone: "pending" }
   }

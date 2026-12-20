@@ -75,4 +75,39 @@ assert.deepStrictEqual(formatGlossaryStatusDisplay('เสร็จแล้ว'
 })
 console.log('✓ Test 5 Passed: done status without date or with invalid date falls back to Thai done label')
 
-console.log('\n>>> ALL 5 GLOSSARY STATUS DISPLAY TEST GROUPS PASSED 100%! <<<\n')
+// Test 6: Fallback to pending when glossaryStatus is empty and translateStatus is active
+assert.deepStrictEqual(formatGlossaryStatusDisplay('', undefined, 'รอเริ่ม'), {
+  text: 'รออัปเดต Glossary',
+  tone: 'pending',
+})
+assert.deepStrictEqual(formatGlossaryStatusDisplay('   ', undefined, '  รอเริ่ม  '), {
+  text: 'รออัปเดต Glossary',
+  tone: 'pending',
+})
+assert.deepStrictEqual(formatGlossaryStatusDisplay(undefined, undefined, 'กำลังทำ'), {
+  text: 'รออัปเดต Glossary',
+  tone: 'pending',
+})
+assert.deepStrictEqual(formatGlossaryStatusDisplay(null, undefined, '  กำลังทำ  '), {
+  text: 'รออัปเดต Glossary',
+  tone: 'pending',
+})
+assert.strictEqual(formatGlossaryStatusDisplay('', undefined, 'เสร็จแล้ว'), null)
+assert.strictEqual(formatGlossaryStatusDisplay('   ', undefined, 'เสร็จแล้ว'), null)
+assert.strictEqual(formatGlossaryStatusDisplay(undefined, undefined, 'ไม่ทราบสถานะ'), null)
+assert.strictEqual(formatGlossaryStatusDisplay('ไม่ทราบสถานะ', undefined, 'กำลังทำ'), null)
+assert.deepStrictEqual(
+  formatGlossaryStatusDisplay('เสร็จแล้ว', '2026-12-20T04:30:00.000Z', 'กำลังทำ'),
+  { text: 'Glossary 20/12 11:30', tone: 'done' }
+)
+assert.deepStrictEqual(
+  formatGlossaryStatusDisplay('เสร็จแล้ว', undefined, 'กำลังทำ'),
+  { text: 'อัปเดต Glossary แล้ว', tone: 'done' }
+)
+assert.deepStrictEqual(
+  formatGlossaryStatusDisplay('กำลังอัปเดต', undefined, 'รอเริ่ม'),
+  { text: 'กำลังอัปเดต Glossary', tone: 'running' }
+)
+console.log('✓ Test 6 Passed: active translateStatus shows pending fallback only when glossaryStatus is empty; explicit status overrides')
+
+console.log('\n>>> ALL 6 GLOSSARY STATUS DISPLAY TEST GROUPS PASSED 100%! <<<\n')
