@@ -342,6 +342,100 @@ class TestLocalWorkerHelpers(unittest.TestCase):
         self.assertEqual(t_items[0]["queue_id"], "Q2")
         self.assertEqual(t_items[0]["folder_id"], "FOLDER123456789")
 
+    def test_fetch_pending_jobs_skips_already_translated_or_done_for_translate_keeps_glossary(self) -> None:
+        payload = {
+            "status": "success",
+            "data": {
+                "manga": [
+                    {
+                        "mangaid": "M1",
+                        "manganame": "Test Manga",
+                        "translationdocurl": "https://docs.google.com/document/d/DOC123456789/edit",
+                    },
+                ],
+                "queue": [
+                    {
+                        "queueid": "Q1",
+                        "mangaid": "M1",
+                        "chapter": "1",
+                        "glossarystatus": "รออัปเดต",
+                        "ocrstatus": "รอแปล",
+                        "translatestatus": "เสร็จแล้ว",
+                        "worklink": "https://drive.google.com/drive/folders/FOLDER111111111",
+                    },
+                    {
+                        "queueid": "Q2",
+                        "mangaid": "M1",
+                        "chapter": "2",
+                        "glossarystatus": "รออัปเดต",
+                        "ocrstatus": "รอแปล",
+                        "poststatus": "เสร็จแล้ว",
+                        "worklink": "https://drive.google.com/drive/folders/FOLDER222222222",
+                    },
+                    {
+                        "queueid": "Q3",
+                        "mangaid": "M1",
+                        "chapter": "3",
+                        "ocrstatus": "รอแปล",
+                        "typesetstatus": "DONE",
+                        "worklink": "https://drive.google.com/drive/folders/FOLDER333333333",
+                    },
+                    {
+                        "queueid": "Q4",
+                        "mangaid": "M1",
+                        "chapter": "4",
+                        "ocrstatus": "รอแปล",
+                        "publishstatus": " Done ",
+                        "worklink": "https://drive.google.com/drive/folders/FOLDER444444444",
+                    },
+                    {
+                        "queueid": "Q5",
+                        "mangaid": "M1",
+                        "chapter": "5",
+                        "ocrstatus": "รอแปล",
+                        "translatestatus": "รอเริ่ม",
+                        "worklink": "https://drive.google.com/drive/folders/FOLDER555555555",
+                    },
+                ],
+            },
+        }
+        with patch.object(local_worker, "post_gas", return_value=payload):
+            g_items, t_items = local_worker.fetch_pending_jobs()
+
+        self.assertEqual([it["queue_id"] for it in g_items], ["Q1", "Q2"])
+        self.assertEqual([it["queue_id"] for it in t_items], ["Q5"])
+
+        # Legacy pending mode also excludes items with downstream done statuses.
+        legacy_payload = {
+            "status": "success",
+            "data": {
+                "manga": payload["data"]["manga"],
+                "queue": [
+                    {
+                        "queueid": "QL1",
+                        "mangaid": "M1",
+                        "chapter": "6",
+                        "ocrstatus": "เสร็จแล้ว",
+                        "translatestatus": "รอเริ่ม",
+                        "poststatus": "done",
+                        "worklink": "https://drive.google.com/drive/folders/FOLDER666666666",
+                    },
+                    {
+                        "queueid": "QL2",
+                        "mangaid": "M1",
+                        "chapter": "7",
+                        "ocrstatus": "เสร็จแล้ว",
+                        "translatestatus": "รอเริ่ม",
+                        "worklink": "https://drive.google.com/drive/folders/FOLDER777777777",
+                    },
+                ],
+            },
+        }
+        with patch.object(local_worker, "post_gas", return_value=legacy_payload):
+            _, legacy_t_items = local_worker.fetch_pending_jobs(legacy_pending=True)
+
+        self.assertEqual([it["queue_id"] for it in legacy_t_items], ["QL2"])
+
     def test_process_one_glossary_item_success_and_failure_revert(self) -> None:
         item = {
             "queue_id": "Q9",
@@ -505,6 +599,39 @@ class TestLocalWorkerMainLoop(unittest.TestCase):
         mock_g.assert_called_once()
         mock_t.assert_not_called()
         self.assertNotIn(600, sleep_calls)
+
+    def test_translate_failure_skips_delay_sleep(self) -> None:
+        translate_item = {
+            "queue_id": "T_FAIL",
+            "manga_id": "M2",
+            "manga_name": "Beta",
+            "chapter": "11",
+            "folder_id": "F1234567890",
+            "doc_url": "https://docs.google.com/document/d/D2/edit",
+            "session_slug": "manga-M2",
+        }
+        sleep_calls: list[float] = []
+        fetch_count = [0]
+
+        def fake_fetch(**_kwargs):
+            fetch_count[0] += 1
+            if fetch_count[0] == 1:
+                return [], [translate_item]
+            raise KeyboardInterrupt
+
+        with (
+            patch.object(local_worker, "setup_logging"),
+            patch.object(local_worker, "fetch_data_version", return_value="1"),
+            patch.object(local_worker, "fetch_pending_jobs", side_effect=fake_fetch),
+            patch.object(local_worker, "process_one_item", return_value=(False, 1, False)) as mock_t,
+            patch.object(local_worker.time, "sleep", side_effect=sleep_calls.append),
+            patch("sys.argv", ["local_worker", "--no-lease", "--delay-seconds", "600"]),
+        ):
+            local_worker.main()
+
+        mock_t.assert_called_once()
+        self.assertNotIn(600, sleep_calls)
+        self.assertEqual(sleep_calls, [])
 
     def test_data_version_skips_full_poll_when_unchanged_and_fetches_on_change(self) -> None:
         versions = iter(["10", "10", "11"])

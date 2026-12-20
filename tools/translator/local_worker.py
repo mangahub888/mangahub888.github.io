@@ -332,6 +332,12 @@ class LeaseHeartbeat:
                 _log(f"⚠️ Lease heartbeat renewal warning: {exc}", level=logging.WARNING)
 
 
+def _is_done_status(val: Any) -> bool:
+    """Returns True if a workflow status indicates completion ('เสร็จแล้ว' or 'done', case-insensitive)."""
+    s = str(val or "").strip().lower()
+    return s in ("เสร็จแล้ว", "done")
+
+
 def fetch_pending_jobs(
     gas_url: str = DEFAULT_GAS_URL,
     passcode: str = DEFAULT_PASSCODE,
@@ -379,6 +385,10 @@ def fetch_pending_jobs(
                 "session_slug": session_slug,
             })
 
+        already_translated_or_done = any(
+            _is_done_status(item.get(k))
+            for k in ("translatestatus", "typesetstatus", "publishstatus", "poststatus")
+        )
         ocr_st = str(item.get("ocrstatus") or "").strip()
         extract_st = str(item.get("extractstatus") or "").strip()
         if legacy_pending:
@@ -387,7 +397,7 @@ def fetch_pending_jobs(
         else:
             matches_translate = ocr_st == target_status
 
-        if matches_translate and folder_id:
+        if matches_translate and not already_translated_or_done and folder_id:
             translate_ready.append({
                 "queue_id": queue_id,
                 "manga_id": manga_id,
@@ -831,7 +841,7 @@ def main() -> None:
             if args.once:
                 return
 
-            if skipped:
+            if skipped or not ok:
                 continue
 
             if args.delay_seconds > 0:
