@@ -16,7 +16,7 @@
 param(
     [string]$TaskName = "MangaHub-LocalTranslationWorker",
     [int]$DelaySeconds = 600,
-    [int]$PollInterval = 120,
+    [int]$PollInterval = 30,
     [string]$LockStatus = "",
     [string]$PythonExe = "python",
     [switch]$Uninstall

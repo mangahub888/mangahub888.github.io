@@ -19,6 +19,7 @@ import {
   QUEUE_STEPS,
   extractStepLinks,
   formatDuration,
+  formatGlossaryStatusDisplay,
   getChapterCount,
   getQueueCurrentStep,
   getQueueItemDate,
@@ -1580,6 +1581,24 @@ export function QueueView({
                           </div>
                         )}
                       </div>
+                      {(() => {
+                        const glossaryDisplay = formatGlossaryStatusDisplay(q.glossarystatus, q.glossarytime);
+                        if (!glossaryDisplay) return null;
+                        const glossaryClass =
+                          glossaryDisplay.tone === "pending"
+                            ? "text-amber-400/90"
+                            : glossaryDisplay.tone === "running"
+                            ? "text-sky-400/90"
+                            : "text-emerald-400/80";
+                        return (
+                          <div
+                            className={`text-[11px] mt-0.5 truncate max-w-[140px] ${glossaryClass}`}
+                            title={glossaryDisplay.text}
+                          >
+                            {glossaryDisplay.text}
+                          </div>
+                        );
+                      })()}
                       {renderStepLinks(q.worklink, "แปล")}
                     </TableCell>
 

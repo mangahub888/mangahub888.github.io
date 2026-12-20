@@ -10,6 +10,8 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
+from collections.abc import Callable
 from typing import Any
 
 from .context_store import RollingContext
@@ -23,7 +25,9 @@ from .rules import (
 
 DEFAULT_MODEL = "gemini-2.5-pro"
 DEFAULT_AGY_MODEL = "gemini-4-neon-low"
-DEFAULT_AGY_FALLBACK_MODEL = "gemini-4-hydrogen-low"
+DEFAULT_AGY_PRINT_TIMEOUT = "540s"
+DEFAULT_AGY_SUBPROCESS_TIMEOUT = 600
+DEFAULT_AGY_RETRY_STEP_SECONDS = 30.0
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +40,10 @@ class GeminiTranslatorEngine:
         api_key: str | None = None,
         model: str | None = None,
         provider: str | None = None,
+        effort: str | None = None,
+        retry_delay_step_seconds: float = DEFAULT_AGY_RETRY_STEP_SECONDS,
+        max_retries: int | None = None,
+        sleep_fn: Callable[[float], None] = time.sleep,
     ) -> None:
         self.provider = (
             provider or os.environ.get("GEMINI_PROVIDER") or "api"
@@ -44,6 +52,10 @@ class GeminiTranslatorEngine:
             self.provider = "antigravity"
         default_model = DEFAULT_AGY_MODEL if self.provider == "antigravity" else DEFAULT_MODEL
         self.model = model or os.environ.get("GEMINI_MODEL") or default_model
+        self.effort = effort.strip() if effort and effort.strip() else None
+        self.retry_delay_step_seconds = float(retry_delay_step_seconds)
+        self.max_retries = max_retries
+        self.sleep_fn = sleep_fn
         self.client: Any = None
 
         if self.provider == "antigravity":
@@ -83,10 +95,6 @@ class GeminiTranslatorEngine:
             f"=== USER INPUT ===\n{contents}\n"
         )
 
-        models_to_try = [self.model] if self.model else [""]
-        if DEFAULT_AGY_FALLBACK_MODEL not in models_to_try:
-            models_to_try.append(DEFAULT_AGY_FALLBACK_MODEL)
-
         prompt_file: pathlib.Path | None = None
         if len(full_prompt) > 12000:
             tmp = tempfile.NamedTemporaryFile(
@@ -103,37 +111,81 @@ class GeminiTranslatorEngine:
         else:
             print_arg = full_prompt
 
+        cmd = [
+            agy_bin,
+            "--output-format",
+            "text",
+            "--disable-slash-commands",
+            "--print-timeout",
+            DEFAULT_AGY_PRINT_TIMEOUT,
+        ]
+        if self.model:
+            cmd.extend(["--model", self.model])
+        if self.effort:
+            cmd.extend(["--effort", self.effort])
+        if prompt_file is not None:
+            cmd.append("--dangerously-skip-permissions")
+        cmd.append(f"--print={print_arg}")
+
+        attempt = 0
+        retries = 0
         last_err = ""
         try:
-          for idx, candidate in enumerate(models_to_try):
-            cmd = [agy_bin, "--output-format", "text", "--disable-slash-commands"]
-            if candidate:
-                cmd.extend(["--model", candidate])
-            if prompt_file is not None:
-                cmd.append("--dangerously-skip-permissions")
-            cmd.append(f"--print={print_arg}")
+            while True:
+                attempt += 1
+                try:
+                    proc = subprocess.run(
+                        cmd,
+                        text=True,
+                        capture_output=True,
+                        encoding="utf-8",
+                        timeout=DEFAULT_AGY_SUBPROCESS_TIMEOUT,
+                    )
+                except subprocess.TimeoutExpired as exc:
+                    last_err = f"timeout after {exc.timeout}s"
+                else:
+                    if proc.returncode != 0:
+                        raw_err = (proc.stderr or proc.stdout or "").strip()
+                        last_err = f"exit {proc.returncode}: {raw_err}" if raw_err else f"exit {proc.returncode}"
+                    else:
+                        output = (proc.stdout or "").strip()
+                        if not output:
+                            last_err = "empty stdout"
+                        elif response_mime_type == "application/json":
+                            cleaned = re.sub(
+                                r"^```(?:json)?\s*|\s*```$",
+                                "",
+                                output,
+                                flags=re.IGNORECASE,
+                            )
+                            try:
+                                json.loads(cleaned)
+                            except json.JSONDecodeError as exc:
+                                last_err = f"invalid JSON output: {exc}"
+                            else:
+                                return output
+                        else:
+                            return output
 
-            proc = subprocess.run(
-                cmd,
-                text=True,
-                capture_output=True,
-                encoding="utf-8",
-                timeout=600,
-            )
-            if proc.returncode == 0:
-                return (proc.stdout or "").strip()
-            last_err = (proc.stderr or proc.stdout or "").strip()
-            if idx + 1 < len(models_to_try):
-                err_preview = last_err.splitlines()[0][:200] if last_err else ""
-                print(
-                    f"Antigravity model '{candidate}' failed (exit {proc.returncode}: {err_preview}); "
-                    f"falling back to '{models_to_try[idx + 1]}'..."
+                err_preview = last_err.splitlines()[0][:200] if last_err else "unknown error"
+                if self.max_retries is not None and retries >= self.max_retries:
+                    raise RuntimeError(
+                        f"Antigravity CLI failed on model '{self.model}' "
+                        f"after {attempt} attempt(s) ({retries} retry/retries): {err_preview}"
+                    )
+                retries += 1
+                delay = retries * self.retry_delay_step_seconds
+                logger.warning(
+                    "Antigravity model '%s' attempt %d failed (%s); retrying in %.0fs...",
+                    self.model,
+                    attempt,
+                    err_preview,
+                    delay,
                 )
+                self.sleep_fn(delay)
         finally:
             if prompt_file is not None:
                 prompt_file.unlink(missing_ok=True)
-
-        raise RuntimeError(f"Antigravity CLI failed: {last_err}")
 
     def _generate(
         self,
@@ -166,11 +218,18 @@ class GeminiTranslatorEngine:
         return (resp.text or "").strip()
 
     def extract_glossary_from_references(
-        self, reference_tabs: dict[str, str]
+        self, reference_tabs: dict[str, str], max_chapters: int = 10
     ) -> list[GlossaryEntry]:
         """Case ก: Extract 5-column Glossary entries from reference chapter tabs."""
+        if not reference_tabs:
+            return []
+        selected_tabs = (
+            dict(list(reference_tabs.items())[-max_chapters:])
+            if max_chapters > 0
+            else dict(reference_tabs)
+        )
         blocks = [
-            f"=== {title} ===\n{text}" for title, text in recent_ref_tabs.items()
+            f"=== {title} ===\n{text}" for title, text in selected_tabs.items()
         ]
         prompt = (
             "โปรดสกัดคำศัพท์ที่ต้องล็อกจากตอนอ้างอิงทั้งหมดด้านล่างนี้:\n\n"

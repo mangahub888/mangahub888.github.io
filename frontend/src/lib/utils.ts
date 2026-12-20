@@ -750,3 +750,45 @@ export function isDashOrEmpty(val?: string | null): boolean {
 export function resolveTypesetterName(rawName?: string | null, defaultName = "Tilly"): string {
   return isDashOrEmpty(rawName) ? defaultName : String(rawName).trim();
 }
+
+export type GlossaryStatusTone = "pending" | "running" | "done"
+
+export interface GlossaryStatusDisplay {
+  text: string
+  tone: GlossaryStatusTone
+}
+
+export function formatGlossaryStatusDisplay(
+  glossaryStatus?: string,
+  glossaryTime?: string | Date | number
+): GlossaryStatusDisplay | null {
+  const status = String(glossaryStatus ?? "").trim()
+  if (!status) return null
+  if (status === "รออัปเดต") {
+    return { text: "รออัปเดต Glossary", tone: "pending" }
+  }
+  if (status === "กำลังอัปเดต") {
+    return { text: "กำลังอัปเดต Glossary", tone: "running" }
+  }
+  if (status === "เสร็จแล้ว" || status.toLowerCase() === "done") {
+    const parsed = parseDateSafe(glossaryTime)
+    if (parsed) {
+      const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Bangkok",
+        day: "2-digit",
+        month: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).formatToParts(parsed)
+      const get = (type: string) => parts.find((p) => p.type === type)?.value || ""
+      const hour = get("hour") === "24" ? "00" : get("hour")
+      return {
+        text: `Glossary ${get("day")}/${get("month")} ${hour}:${get("minute")}`,
+        tone: "done",
+      }
+    }
+    return { text: "อัปเดต Glossary แล้ว", tone: "done" }
+  }
+  return null
+}

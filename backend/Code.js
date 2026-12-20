@@ -951,7 +951,7 @@ function ensureSheetHeaders(sheet, name) {
     const lastCol = sheet.getLastColumn();
     if (lastCol > 0) {
       const currentHeaders = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => h.toString().toLowerCase().trim());
-      const required = ['poststatus', 'postername', 'posttime', 'isediting', 'editingby', 'editingtime', 'typesettype', 'ocrstatus', 'ocrtime', 'psdstatus', 'psdtime', 'psdname', 'chaptertitle'];
+      const required = ['poststatus', 'postername', 'posttime', 'isediting', 'editingby', 'editingtime', 'typesettype', 'ocrstatus', 'ocrtime', 'psdstatus', 'psdtime', 'psdname', 'chaptertitle', 'glossarystatus', 'glossarytime'];
       const displayMap = {
         'poststatus': 'PostStatus',
         'postername': 'PosterName',
@@ -965,7 +965,9 @@ function ensureSheetHeaders(sheet, name) {
         'psdstatus': 'PsdStatus',
         'psdtime': 'PsdTime',
         'psdname': 'PsdName',
-        'chaptertitle': 'ChapterTitle'
+        'chaptertitle': 'ChapterTitle',
+        'glossarystatus': 'GlossaryStatus',
+        'glossarytime': 'GlossaryTime'
       };
       required.forEach(req => {
         if (currentHeaders.indexOf(req) === -1) {
@@ -1031,7 +1033,8 @@ function getSheet(name = SHEET_NAME) {
         'PublishStatus', 'PublisherName', 'PublishTime', 
         'PostStatus', 'PosterName', 'PostTime',
         'WorkLink', 'Note',
-        'IsEditing', 'EditingBy', 'EditingTime'
+        'IsEditing', 'EditingBy', 'EditingTime',
+        'GlossaryStatus', 'GlossaryTime'
       ];
       sheet.appendRow(headers);
       sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold').setBackground('#3730a3').setFontColor('#ffffff');
@@ -1947,6 +1950,8 @@ function updateQueueStep(queueId, step, status, assignee, link, note, typesetTyp
           if (!isDoneStatusValue_(oldStatus) || !existingTime || String(existingTime).trim() === '') {
             sheet.getRange(rowNum, timeCol).setValue(new Date());
           }
+        } else if (step.toLowerCase() === 'glossary' && timeCol > 0) {
+          sheet.getRange(rowNum, timeCol).setValue('');
         }
         
         if (step.toLowerCase() === 'publish' && status === 'เสร็จแล้ว') {
@@ -1962,6 +1967,19 @@ function updateQueueStep(queueId, step, status, assignee, link, note, typesetTyp
         if (step.toLowerCase() === 'translate') {
           const effectiveAssignee = assignee !== undefined ? assignee : data[i][headers.indexOf('translatorname')];
           const transStr = String(effectiveAssignee || '').toLowerCase();
+          const rowMangaId = headers.indexOf('mangaid') !== -1 ? data[i][headers.indexOf('mangaid')] : '';
+          let mangaObj = null;
+
+          if (isDoneStatusValue_(status) && !isDoneStatusValue_(oldStatus)) {
+            mangaObj = getMangaById(rowMangaId);
+            if (mangaObj && String(mangaObj.translationdocurl || '').trim() !== '') {
+              const glossaryStatusCol = headers.indexOf('glossarystatus') + 1;
+              const glossaryTimeCol = headers.indexOf('glossarytime') + 1;
+              if (glossaryStatusCol > 0) sheet.getRange(rowNum, glossaryStatusCol).setValue('รออัปเดต');
+              if (glossaryTimeCol > 0) sheet.getRange(rowNum, glossaryTimeCol).setValue('');
+            }
+          }
+
           const psdStatusCol = headers.indexOf('psdstatus') + 1;
           if (transStr.includes('pratchaya')) {
             const ocrStatusCol = headers.indexOf('ocrstatus') + 1;
@@ -1973,9 +1991,8 @@ function updateQueueStep(queueId, step, status, assignee, link, note, typesetTyp
             const currentPsd = psdStatusCol > 0 ? String(data[i][psdStatusCol - 1] || '').trim() : '';
             if (currentPsd !== 'เสร็จแล้ว' && currentPsd !== 'กำลังทำ') {
               const rowWorkLink = data[i][headers.indexOf('worklink')];
-              const rowMangaId = data[i][headers.indexOf('mangaid')];
               const rowChapter = data[i][headers.indexOf('chapter')];
-              const mangaObj = getMangaById(rowMangaId);
+              if (!mangaObj) mangaObj = getMangaById(rowMangaId);
               const targetDocUrl = mangaObj ? (mangaObj.translationdocurl || '') : '';
 
               if (psdStatusCol > 0) sheet.getRange(rowNum, psdStatusCol).setValue('กำลังทำ');
@@ -2031,7 +2048,7 @@ function updateQueueStep(queueId, step, status, assignee, link, note, typesetTyp
           }
         }
         
-        if (isDoneStatusValue_(status)) {
+        if (isDoneStatusValue_(status) && step.toLowerCase() !== 'glossary') {
           if (!isDoneStatusValue_(oldStatus)) {
             
             try {
@@ -2139,6 +2156,8 @@ function bulkUpdateQueueStep(queueIds, step, status, assignee) {
     const mangaIdColIndex = headers.indexOf('mangaid');
     const chapterColIndex = headers.indexOf('chapter');
     const postStatusColIndex = headers.indexOf('poststatus');
+    const glossaryStatusColIndex = headers.indexOf('glossarystatus');
+    const glossaryTimeColIndex = headers.indexOf('glossarytime');
 
     if (statusColIndex === -1) {
       return { error: 'ไม่พบคอลัมน์สำหรับขั้นตอน: ' + step };
@@ -2150,6 +2169,14 @@ function bulkUpdateQueueStep(queueIds, step, status, assignee) {
     let bulkPsdDispatchedCount = 0;
     const finishedItems = [];
     const shouldUpdateAssignee = assignee !== undefined && assignee !== null && assignee !== '' && assignee !== '__KEEP__';
+    let mangaMap = null;
+    if (stepLower === 'translate' && isDoneStatusValue_(status)) {
+      const mangaList = getMangaList();
+      mangaMap = {};
+      for (let m = 0; m < mangaList.length; m++) {
+        mangaMap[String(mangaList[m].mangaid)] = mangaList[m];
+      }
+    }
 
     for (let i = 1; i < data.length; i++) {
       const currentId = data[i][0].toString().trim();
@@ -2167,6 +2194,16 @@ function bulkUpdateQueueStep(queueIds, step, status, assignee) {
 
         if (stepLower === 'translate') {
           const transStr = String((shouldUpdateAssignee ? assignee : data[i][headers.indexOf('translatorname')]) || '').toLowerCase();
+          const rowMangaId = mangaIdColIndex !== -1 ? data[i][mangaIdColIndex] : '';
+          const mangaObj = (mangaMap && rowMangaId !== '') ? (mangaMap[String(rowMangaId)] || null) : null;
+
+          if (isDoneStatusValue_(status) && !isDoneStatusValue_(oldStatus)) {
+            if (mangaObj && String(mangaObj.translationdocurl || '').trim() !== '') {
+              if (glossaryStatusColIndex !== -1) data[i][glossaryStatusColIndex] = 'รออัปเดต';
+              if (glossaryTimeColIndex !== -1) data[i][glossaryTimeColIndex] = '';
+            }
+          }
+
           const psdStatusColIndex = headers.indexOf('psdstatus');
           if (transStr.includes('pratchaya')) {
             const ocrStatusColIndex = headers.indexOf('ocrstatus');
@@ -2187,16 +2224,15 @@ function bulkUpdateQueueStep(queueIds, step, status, assignee) {
 
                 try {
                   const rowWorkLink = data[i][headers.indexOf('worklink')];
-                  const rowMangaId = data[i][headers.indexOf('mangaid')];
                   const rowChapter = data[i][headers.indexOf('chapter')];
-                  const mangaObj = getMangaById(rowMangaId);
+                  const psdMangaObj = mangaObj || getMangaById(rowMangaId);
                   triggerExportPsdWorkflow({
                     queueId: currentId,
                     workLink: rowWorkLink,
                     mangaId: rowMangaId,
-                    mangaName: mangaObj ? mangaObj.manganame : '',
+                    mangaName: psdMangaObj ? psdMangaObj.manganame : '',
                     chapterNum: rowChapter,
-                    docUrl: mangaObj ? (mangaObj.translationdocurl || '') : ''
+                    docUrl: psdMangaObj ? (psdMangaObj.translationdocurl || '') : ''
                   });
                 } catch (be) {
                   console.warn('Auto-dispatch Export PSD error in bulkUpdateQueueStep:', be);
@@ -2237,9 +2273,11 @@ function bulkUpdateQueueStep(queueIds, step, status, assignee) {
           if (!isDoneStatusValue_(oldStatus) || !existingTime || String(existingTime).trim() === '') {
             data[i][timeColIndex] = now;
           }
+        } else if (stepLower === 'glossary' && timeColIndex !== -1) {
+          data[i][timeColIndex] = '';
         }
 
-        if (isDoneStatusValue_(status) && !isDoneStatusValue_(oldStatus)) {
+        if (isDoneStatusValue_(status) && !isDoneStatusValue_(oldStatus) && stepLower !== 'glossary') {
           const mangaId = mangaIdColIndex !== -1 ? data[i][mangaIdColIndex] : '';
           const chapter = chapterColIndex !== -1 ? data[i][chapterColIndex] : '';
           const mangaName = getMangaNameById(mangaId);
@@ -2509,6 +2547,15 @@ function updateFullQueueItem(queueId, updateData) {
         updateCell('typesetstatus', updateData.typesetstatus);
         updateCell('publishstatus', updateData.publishstatus);
         updateCell('poststatus', updateData.poststatus);
+        updateCell('glossarystatus', updateData.glossarystatus);
+        if (updateData.glossarytime !== undefined) {
+          updateCell('glossarytime', updateData.glossarytime ? new Date(updateData.glossarytime) : '');
+        } else if (updateData.glossarystatus !== undefined && !isDoneStatusValue_(updateData.glossarystatus)) {
+          const gSt = String(updateData.glossarystatus || '').trim();
+          if (gSt === '' || gSt === 'รออัปเดต' || gSt === 'กำลังอัปเดต') {
+            updateCell('glossarytime', '');
+          }
+        }
 
         updateCell('uploadername', updateData.uploadername);
         updateCell('extractorname', updateData.extractorname);
@@ -2528,7 +2575,7 @@ function updateFullQueueItem(queueId, updateData) {
         updateCell('postername', updateData.postername);
 
         // Automatically record step completion timestamps before notification logic
-        const allStepStatusFields = ['uploadstatus', 'ocrstatus', 'extractstatus', 'translatestatus', 'psdstatus', 'typesetstatus', 'publishstatus', 'poststatus'];
+        const allStepStatusFields = ['uploadstatus', 'ocrstatus', 'extractstatus', 'translatestatus', 'psdstatus', 'typesetstatus', 'publishstatus', 'poststatus', 'glossarystatus'];
         allStepStatusFields.forEach(field => {
           const stepKey = field.replace('status', '');
           const timeHeader = stepKey + 'time';
@@ -2605,18 +2652,34 @@ function updateFullQueueItem(queueId, updateData) {
         // Auto-dispatch Export PSD if translatestatus is set to 'เสร็จแล้ว'
         try {
           const effTransSt = updateData.translatestatus !== undefined ? updateData.translatestatus : data[i][headers.indexOf('translatestatus')];
+          const oldTransSt = data[i][headers.indexOf('translatestatus')];
           const effTransName = String((updateData.translatorname !== undefined ? updateData.translatorname : data[i][headers.indexOf('translatorname')]) || '').toLowerCase();
           const effPsdSt = String((updateData.psdstatus !== undefined ? updateData.psdstatus : data[i][headers.indexOf('psdstatus')]) || '').trim();
           const effTypesetSt = String((updateData.typesetstatus !== undefined ? updateData.typesetstatus : data[i][headers.indexOf('typesetstatus')]) || '').trim();
+          const effMangaId = data[i][headers.indexOf('mangaid')];
+          let mangaObj = null;
+
+          if (
+            updateData.translatestatus !== undefined &&
+            isDoneStatusValue_(updateData.translatestatus) &&
+            !isDoneStatusValue_(oldTransSt) &&
+            updateData.glossarystatus === undefined
+          ) {
+            mangaObj = getMangaById(effMangaId);
+            if (mangaObj && String(mangaObj.translationdocurl || '').trim() !== '') {
+              updateCell('glossarystatus', 'รออัปเดต');
+              updateCell('glossarytime', '');
+            }
+          }
+
           if (effTransName.includes('pratchaya')) {
             updateCell('ocrstatus', 'skip');
             updateCell('extractstatus', 'skip');
             updateCell('psdstatus', 'skip');
           } else if (effTransSt === 'เสร็จแล้ว' && effTypesetSt !== 'เสร็จแล้ว' && effPsdSt !== 'เสร็จแล้ว' && effPsdSt !== 'กำลังทำ' && effPsdSt.toLowerCase() !== 'skip') {
             const effWorkLink = updateData.worklink !== undefined ? updateData.worklink : data[i][headers.indexOf('worklink')];
-            const effMangaId = data[i][headers.indexOf('mangaid')];
             const effChap = updateData.chapter !== undefined ? updateData.chapter : data[i][headers.indexOf('chapter')];
-            const mangaObj = getMangaById(effMangaId);
+            if (!mangaObj) mangaObj = getMangaById(effMangaId);
             updateCell('psdstatus', 'กำลังทำ');
             updateCell('psdtime', new Date());
             updateCell('psdname', 'GitHub Actions');
