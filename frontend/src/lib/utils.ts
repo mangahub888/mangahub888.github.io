@@ -799,3 +799,18 @@ export function formatGlossaryStatusDisplay(
   }
   return null
 }
+
+export function resolveActorAssigneeFilter(
+  actorName: string | null | undefined,
+  teamList: Array<{ name?: string; status?: string }> | null | undefined
+): string {
+  const trimmed = String(actorName ?? "").trim()
+  if (!trimmed) return "all"
+  const target = trimmed.toLowerCase()
+  const matched = (teamList || []).find(
+    (m) =>
+      m?.status === "Active" &&
+      String(m?.name || "").trim().toLowerCase() === target
+  )
+  return matched ? String(matched.name) : "all"
+}

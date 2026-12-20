@@ -30,6 +30,7 @@ import {
   matchesStepFilter,
   resolveTypesetterName,
   parseQueueDate,
+  resolveActorAssigneeFilter,
   resolveMangaName,
 } from "@/lib/utils"
 import {
@@ -98,7 +99,11 @@ export function QueueView({
   const [statusFilter, setStatusFilter] = React.useState<"all" | "กำลังทำ" | "รอเริ่ม" | "เสร็จแล้ว">("all")
   const [stepFilter, setStepFilter] = React.useState("all")
   const [urgentFilter, setUrgentFilter] = React.useState("all")
-  const [assigneeFilter, setAssigneeFilter] = React.useState("all")
+  const [assigneeFilter, setAssigneeFilter] = React.useState(() =>
+    resolveActorAssigneeFilter(getActorName(), teamList)
+  )
+  const hasUserManuallyChangedAssigneeRef = React.useRef(false)
+  const hasAutoAppliedActorRef = React.useRef(assigneeFilter !== "all")
   const [showPublishPost, setShowPublishPost] = React.useState(true)
   const [sortMode, setSortMode] = React.useState<QueueSortMode>(() => {
     try {
@@ -148,11 +153,25 @@ export function QueueView({
   const [auditTitle, setAuditTitle] = React.useState<string | undefined>(undefined)
   const [deletingIds, setDeletingIds] = React.useState<Set<string>>(new Set())
   const [actor, setActor] = React.useState(getActorName())
+  React.useEffect(() => {
+    if (!hasUserManuallyChangedAssigneeRef.current && !hasAutoAppliedActorRef.current) {
+      const matched = resolveActorAssigneeFilter(actor, teamList)
+      if (matched !== "all") {
+        setAssigneeFilter(matched)
+        hasAutoAppliedActorRef.current = true
+      }
+    }
+  }, [actor, teamList])
   const handleSetActor = () => {
     const name = window.prompt("ชื่อผู้ใช้งาน (บันทึกในประวัติการแก้ไข):", actor || "")
     if (name === null) return
+    const trimmed = name.trim()
     setActorName(name)
-    setActor(name.trim())
+    setActor(trimmed)
+    hasUserManuallyChangedAssigneeRef.current = false
+    const matched = resolveActorAssigneeFilter(trimmed, teamList)
+    setAssigneeFilter(matched)
+    hasAutoAppliedActorRef.current = matched !== "all"
   }
   const openAudit = (qid?: string, title?: string) => {
     setAuditQid(qid)
@@ -1112,7 +1131,10 @@ export function QueueView({
               <SearchableSelect
                 options={assigneeOptions}
                 value={assigneeFilter}
-                onChange={(v) => setAssigneeFilter(v || "all")}
+                onChange={(v) => {
+                  hasUserManuallyChangedAssigneeRef.current = true
+                  setAssigneeFilter(v || "all")
+                }}
                 placeholder="ทีมงาน: ทั้งหมด"
                 searchPlaceholder="ค้นหาทีมงาน..."
               />
