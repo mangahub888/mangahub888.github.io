@@ -699,5 +699,216 @@ class TestLocalWorkerMainLoop(unittest.TestCase):
         self.assertIn("[TRANSLATE] Queue T1", combined)
 
 
+class TestAdaptiveDelayAndCooldown(unittest.TestCase):
+    @staticmethod
+    def _make_item(qid: str, kind: str = "translate") -> dict:
+        return {
+            "queue_id": qid,
+            "manga_id": "M1",
+            "manga_name": f"Manga-{qid}",
+            "chapter": "1",
+            "folder_id": "" if kind == "glossary" else f"F{qid}123456789",
+            "doc_url": f"https://docs.google.com/document/d/D{qid}/edit",
+            "session_slug": "manga-M1",
+        }
+
+    def test_compute_adaptive_delay_seconds_tiers_and_flags(self) -> None:
+        # Default base_delay=300, adaptive=True
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(10), 60)
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(5), 60)
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(4), 180)
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(2), 180)
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(1), 300)
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(0), 300)
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(-1), 300)
+
+        # Custom base_delay=120 caps tiers appropriately
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(5, base_delay_seconds=120), 60)
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(3, base_delay_seconds=120), 120)
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(1, base_delay_seconds=120), 120)
+
+        # Custom base_delay=45 caps all tiers at 45
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(10, base_delay_seconds=45), 45)
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(3, base_delay_seconds=45), 45)
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(0, base_delay_seconds=45), 45)
+
+        # base_delay <= 0 always returns 0
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(10, base_delay_seconds=0), 0)
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(0, base_delay_seconds=0), 0)
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(1, base_delay_seconds=-10), 0)
+
+        # adaptive=False always returns full base_delay_seconds
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(10, base_delay_seconds=300, adaptive=False), 300)
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(3, base_delay_seconds=300, adaptive=False), 300)
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(0, base_delay_seconds=300, adaptive=False), 300)
+
+    def test_startup_log_defaults_and_no_adaptive_flag(self) -> None:
+        logged: list[str] = []
+        with (
+            patch.object(local_worker, "setup_logging"),
+            patch.object(local_worker, "_log", side_effect=lambda msg, level=logging.INFO: logged.append(msg)),
+            patch.object(local_worker, "fetch_pending_jobs", return_value=([], [])),
+            patch("sys.argv", ["local_worker", "--dry-run"]),
+        ):
+            local_worker.main()
+        self.assertIn("delay=300s", logged[0])
+        self.assertIn("adaptive=ON", logged[0])
+
+        logged.clear()
+        with (
+            patch.object(local_worker, "setup_logging"),
+            patch.object(local_worker, "_log", side_effect=lambda msg, level=logging.INFO: logged.append(msg)),
+            patch.object(local_worker, "fetch_pending_jobs", return_value=([], [])),
+            patch("sys.argv", ["local_worker", "--dry-run", "--no-adaptive-delay"]),
+        ):
+            local_worker.main()
+        self.assertIn("delay=300s", logged[0])
+        self.assertIn("adaptive=OFF", logged[0])
+
+    def test_glossary_runs_immediately_during_active_translate_cooldown(self) -> None:
+        t1 = self._make_item("T1")
+        t2 = self._make_item("T2")
+        g1 = self._make_item("G1", kind="glossary")
+
+        now = [1000.0]
+        sleep_calls: list[float] = []
+        events: list[str] = []
+        fetch_step = [0]
+
+        def fake_fetch(**_kwargs):
+            fetch_step[0] += 1
+            if fetch_step[0] == 1:
+                return [], [t1, t2]
+            if fetch_step[0] == 2:
+                return [g1], [t2]
+            if fetch_step[0] == 3:
+                return [], [t2]
+            raise KeyboardInterrupt
+
+        def fake_sleep(secs: float) -> None:
+            sleep_calls.append(secs)
+            now[0] += secs
+            if len(sleep_calls) >= 1:
+                raise KeyboardInterrupt
+
+        def fake_translate(item, **_kwargs):
+            events.append(f"translate:{item['queue_id']}")
+            return True, 0, False
+
+        def fake_glossary(item, **_kwargs):
+            events.append(f"glossary:{item['queue_id']}")
+            return True, 0
+
+        with (
+            patch.object(local_worker, "setup_logging"),
+            patch.object(local_worker, "fetch_data_version", return_value="1"),
+            patch.object(local_worker, "fetch_pending_jobs", side_effect=fake_fetch),
+            patch.object(local_worker, "process_one_item", side_effect=fake_translate),
+            patch.object(local_worker, "process_one_glossary_item", side_effect=fake_glossary),
+            patch.object(local_worker.time, "monotonic", side_effect=lambda: now[0]),
+            patch.object(local_worker.time, "sleep", side_effect=fake_sleep),
+            patch("sys.argv", ["local_worker", "--no-lease", "--delay-seconds", "300", "--poll-interval", "30"]),
+        ):
+            local_worker.main()
+
+        self.assertEqual(events, ["translate:T1", "glossary:G1"])
+        self.assertEqual(sleep_calls, [30.0])
+
+    def test_cooldown_dynamically_shortens_when_queue_grows_to_five_plus(self) -> None:
+        items = [self._make_item(f"T{i}") for i in range(1, 7)]  # T1..T6
+        now = [1000.0]
+        sleep_calls: list[float] = []
+        translated: list[str] = []
+        fetch_step = [0]
+
+        def fake_version(**_kwargs):
+            # Bump version after step 2 so the worker detects newly queued chapters.
+            return "2" if fetch_step[0] >= 2 else "1"
+
+        def fake_fetch(**_kwargs):
+            fetch_step[0] += 1
+            if fetch_step[0] == 1:
+                # remaining_after = 1 -> initial cooldown = 300s (deadline = 1300)
+                return [], items[:2]
+            if fetch_step[0] == 2:
+                # queue still depth 1 at t=1010 -> waits chunk 30s (t -> 1040)
+                now[0] = 1010.0
+                return [], [items[1]]
+            if fetch_step[0] == 3:
+                # queue grew to 5 items at t=1040 (version bumped to "2") ->
+                # shortened to 60s (deadline = 1060), sleeps 20s (t -> 1060)
+                return [], items[1:]
+            if fetch_step[0] == 4:
+                # GET_DATA_VERSION unchanged ("2") at t=1060, remaining_cd == 0 ->
+                # falls through to full poll, clears cooldown, translates T2!
+                return [], items[1:]
+            raise KeyboardInterrupt
+
+        def fake_sleep(secs: float) -> None:
+            sleep_calls.append(secs)
+            now[0] += secs
+
+        def fake_translate(item, **_kwargs):
+            translated.append(item["queue_id"])
+            return True, 0, False
+
+        with (
+            patch.object(local_worker, "setup_logging"),
+            patch.object(local_worker, "fetch_data_version", side_effect=fake_version),
+            patch.object(local_worker, "fetch_pending_jobs", side_effect=fake_fetch),
+            patch.object(local_worker, "process_one_item", side_effect=fake_translate),
+            patch.object(local_worker.time, "monotonic", side_effect=lambda: now[0]),
+            patch.object(local_worker.time, "sleep", side_effect=fake_sleep),
+            patch("sys.argv", ["local_worker", "--no-lease", "--delay-seconds", "300", "--poll-interval", "30"]),
+        ):
+            local_worker.main()
+
+        self.assertEqual(translated, ["T1", "T2"])
+        self.assertEqual(sleep_calls, [30.0, 20.0])
+
+    def test_data_version_fast_probe_clamps_sleep_to_cooldown_deadline(self) -> None:
+        t1 = self._make_item("T1")
+        t2 = self._make_item("T2")
+        now = [1000.0]
+        sleep_calls: list[float] = []
+        translated: list[str] = []
+        fetch_step = [0]
+
+        def fake_fetch(**_kwargs):
+            fetch_step[0] += 1
+            if fetch_step[0] == 1:
+                return [], [t1, t2]
+            if fetch_step[0] == 2:
+                return [], [t2]
+            if fetch_step[0] == 3:
+                return [], [t2]
+            raise KeyboardInterrupt
+
+        def fake_sleep(secs: float) -> None:
+            sleep_calls.append(secs)
+            now[0] += secs
+
+        def fake_translate(item, **_kwargs):
+            translated.append(item["queue_id"])
+            return True, 0, False
+
+        with (
+            patch.object(local_worker, "setup_logging"),
+            patch.object(local_worker, "fetch_data_version", return_value="99"),
+            patch.object(local_worker, "fetch_pending_jobs", side_effect=fake_fetch),
+            patch.object(local_worker, "process_one_item", side_effect=fake_translate),
+            patch.object(local_worker.time, "monotonic", side_effect=lambda: now[0]),
+            patch.object(local_worker.time, "sleep", side_effect=fake_sleep),
+            patch("sys.argv", ["local_worker", "--no-lease", "--delay-seconds", "45", "--poll-interval", "30"]),
+        ):
+            local_worker.main()
+
+        # Poll 1: translate T1 (deadline=1045). Poll 2: sleep 30 (t->1030).
+        # Fast-probe tick: version unchanged, remaining_cd=15 -> sleep clamped to 15 (t->1045).
+        # Next tick: version unchanged, remaining_cd=0 -> falls through, Poll 3 translates T2.
+        self.assertEqual(translated, ["T1", "T2"])
+        self.assertEqual(sleep_calls, [30.0, 15.0])
+
+
 if __name__ == "__main__":
     unittest.main()

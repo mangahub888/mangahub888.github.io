@@ -5,9 +5,9 @@ Local Boot Translation Worker for MangaHub Auto-OCR -> Antigravity Pipeline.
 
 Polls GAS (GET_DATA_VERSION fast probe + GET_DASHBOARD_DATA) for:
 1. Priority Glossary jobs: WorkQueue items where glossarystatus == "รออัปเดต"
-   with a valid Google Docs doc_url (no 600s cooldown after completion).
+   with a valid Google Docs doc_url (no translate cooldown after completion).
 2. Translation jobs: WorkQueue items where ocrstatus == "รอแปล" with a valid
-   Google Drive folder_id and Google Docs doc_url (600s delay between chapters).
+   Google Drive folder_id and Google Docs doc_url (adaptive non-blocking cooldown).
 """
 
 from __future__ import annotations
@@ -338,6 +338,24 @@ def _is_done_status(val: Any) -> bool:
     return s in ("เสร็จแล้ว", "done")
 
 
+def compute_adaptive_delay_seconds(
+    remaining_translate: int,
+    base_delay_seconds: int = 300,
+    adaptive: bool = True,
+) -> int:
+    """Computes post-chapter cooldown seconds based on remaining translate queue depth."""
+    base = int(base_delay_seconds)
+    if base <= 0:
+        return 0
+    if not adaptive:
+        return base
+    if remaining_translate >= 5:
+        return min(base, 60)
+    if remaining_translate >= 2:
+        return min(base, 180)
+    return base
+
+
 def fetch_pending_jobs(
     gas_url: str = DEFAULT_GAS_URL,
     passcode: str = DEFAULT_PASSCODE,
@@ -640,7 +658,8 @@ def main() -> None:
     parser.add_argument("--provider", default="antigravity", help="Translator provider (default: antigravity)")
     parser.add_argument("--status", default="รอแปล", help="Target extractstatus to poll (default: รอแปล)")
     parser.add_argument("--lock-status", default="", help="Optional intermediate lock status for multi-machine setups (e.g. กำลังทำ)")
-    parser.add_argument("--delay-seconds", type=int, default=600, help="Delay in seconds between chapters (default: 600)")
+    parser.add_argument("--delay-seconds", type=int, default=300, help="Base delay in seconds between chapters (default: 300)")
+    parser.add_argument("--no-adaptive-delay", action="store_true", help="Disable queue-depth adaptive delay (always wait full --delay-seconds)")
     parser.add_argument("--poll-interval", type=int, default=30, help="Poll interval in seconds when idle (default: 30)")
     parser.add_argument("--output-dir", default="./translated_output", help="Local output directory")
     parser.add_argument("--once", action="store_true", help="Process at most one job and exit")
@@ -657,11 +676,13 @@ def main() -> None:
     lease_ttl = args.lease_ttl if args.lease_ttl > 0 else max(900, args.delay_seconds + 300)
     use_lease = (not args.no_lease) and (not args.dry_run)
 
+    adaptive_delay = not args.no_adaptive_delay
+    adaptive_label = "adaptive=ON" if adaptive_delay else "adaptive=OFF"
     mode_label = "legacy-pending (ocr/extract=เสร็จแล้ว & translate=รอเริ่ม)" if args.legacy_pending else f"target='{args.status}'"
     lease_label = f"lease=ON(id={worker_id}, ttl={lease_ttl}s)" if use_lease else "lease=OFF"
     _log(
         f"🤖 Local Translation Worker online "
-        f"(provider={args.provider}, {mode_label}, delay={args.delay_seconds}s, poll={args.poll_interval}s, {lease_label})"
+        f"(provider={args.provider}, {mode_label}, delay={args.delay_seconds}s, {adaptive_label}, poll={args.poll_interval}s, {lease_label})"
     )
 
     retry_tracker = RetryTracker()
@@ -671,6 +692,9 @@ def main() -> None:
     last_full_poll_ts: float = 0.0
     force_full_poll = True
     sleep_secs = max(5, args.poll_interval)
+    last_translate_done_at: Optional[float] = None
+    cooldown_deadline: float = 0.0
+    last_cooldown_log_at: float = 0.0
 
     try:
         while True:
@@ -731,8 +755,14 @@ def main() -> None:
                     and current_version == last_data_version
                     and (now - last_full_poll_ts) < DEFAULT_FULL_POLL_SAFETY_SECONDS
                 ):
-                    time.sleep(sleep_secs)
-                    continue
+                    if cooldown_deadline > 0.0:
+                        remaining_cd = cooldown_deadline - now
+                        if remaining_cd > 0:
+                            time.sleep(min(float(sleep_secs), remaining_cd))
+                            continue
+                    else:
+                        time.sleep(sleep_secs)
+                        continue
 
             try:
                 if current_version is None and not args.dry_run:
@@ -766,6 +796,10 @@ def main() -> None:
             ready_glossary = retry_tracker.filter_ready("glossary", glossary_items)
             ready_translate = retry_tracker.filter_ready("translate", translate_items)
 
+            if not ready_translate and cooldown_deadline > 0.0 and time.monotonic() >= cooldown_deadline:
+                last_translate_done_at = None
+                cooldown_deadline = 0.0
+
             if not ready_glossary and not ready_translate:
                 if args.once:
                     _log(f"ℹ️ No ready glossary or '{args.status}' translate items. Exiting (--once).")
@@ -784,7 +818,7 @@ def main() -> None:
                 _log("⏸️ Lease lost right before starting job; returning to standby.")
                 continue
 
-            # Priority 1: Glossary update jobs (no 600s cooldown after completion)
+            # Priority 1: Glossary update jobs (always run immediately without translate cooldown)
             if ready_glossary:
                 job = ready_glossary[0]
                 ok, _ = process_one_glossary_item(
@@ -812,7 +846,36 @@ def main() -> None:
                     return
                 continue
 
-            # Priority 2: Chapter translation jobs
+            # Priority 2: Chapter translation jobs (respect non-blocking adaptive cooldown)
+            if last_translate_done_at is not None and cooldown_deadline > 0.0:
+                now_mono = time.monotonic()
+                dynamic_delay = compute_adaptive_delay_seconds(
+                    len(ready_translate),
+                    base_delay_seconds=args.delay_seconds,
+                    adaptive=adaptive_delay,
+                )
+                effective_deadline = min(cooldown_deadline, last_translate_done_at + dynamic_delay)
+                if now_mono < effective_deadline:
+                    wait_left = effective_deadline - now_mono
+                    chunk = min(float(sleep_secs), wait_left)
+                    if effective_deadline < cooldown_deadline:
+                        cooldown_deadline = effective_deadline
+                        last_cooldown_log_at = now_mono
+                        _log(
+                            f"⚡ Cooldown dynamically shortened to {dynamic_delay}s "
+                            f"(queue_depth={len(ready_translate)}, remaining={wait_left:.0f}s)"
+                        )
+                    elif (now_mono - last_cooldown_log_at) >= 60.0:
+                        last_cooldown_log_at = now_mono
+                        _log(
+                            f"⏳ Translate cooldown active: {wait_left:.0f}s left "
+                            f"(queue_depth={len(ready_translate)}, next poll in {chunk:.0f}s)..."
+                        )
+                    time.sleep(chunk)
+                    continue
+                last_translate_done_at = None
+                cooldown_deadline = 0.0
+
             first = ready_translate[0]
             ok, _, skipped = process_one_item(
                 first,
@@ -844,9 +907,20 @@ def main() -> None:
             if skipped or not ok:
                 continue
 
-            if args.delay_seconds > 0:
-                _log(f"⏳ Waiting {args.delay_seconds}s ({args.delay_seconds / 60:.1f} mins) before next chapter...")
-                time.sleep(args.delay_seconds)
+            remaining_after = max(0, len(ready_translate) - 1)
+            delay_secs = compute_adaptive_delay_seconds(
+                remaining_after,
+                base_delay_seconds=args.delay_seconds,
+                adaptive=adaptive_delay,
+            )
+            if delay_secs > 0:
+                last_translate_done_at = time.monotonic()
+                cooldown_deadline = last_translate_done_at + delay_secs
+                last_cooldown_log_at = last_translate_done_at
+                _log(
+                    f"⏳ Cooldown {delay_secs}s ({delay_secs / 60:.1f} mins) before next chapter "
+                    f"(remaining_queue={remaining_after}, adaptive={'ON' if adaptive_delay else 'OFF'})..."
+                )
     except KeyboardInterrupt:
         _log("🛑 Local Translation Worker interrupted. Shutting down...")
     finally:

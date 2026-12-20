@@ -9,13 +9,13 @@
 
 .EXAMPLE
     .\tools\translator\install_worker_startup.ps1
-    .\tools\translator\install_worker_startup.ps1 -DelaySeconds 600 -LockStatus "กำลังทำ"
+    .\tools\translator\install_worker_startup.ps1 -DelaySeconds 300 -LockStatus "กำลังทำ"
     .\tools\translator\install_worker_startup.ps1 -Uninstall
 #>
 
 param(
     [string]$TaskName = "MangaHub-LocalTranslationWorker",
-    [int]$DelaySeconds = 600,
+    [int]$DelaySeconds = 300,
     [int]$PollInterval = 30,
     [string]$LockStatus = "",
     [string]$PythonExe = "python",
