@@ -1,7 +1,7 @@
 # Workspace State
 
-- **Active Ticket:** `tickets/0054-skip-already-translated-and-failure-sleep.md`
+- **Active Ticket:** `tickets/0055-manga-translator-auto-in-progress.md`
 - **Status:** done
 - **Owner:** @coordinator
-- **Current Phase:** Completed — Verified (`@verifier-t54` ship), Committed, Pushed & Worker Restarted
+- **Current Phase:** Completed — Verified (`@verifier` ship) & Committed
 - **Updated:** 2026-12-20

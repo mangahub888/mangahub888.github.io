@@ -20,6 +20,7 @@ import {
   parsePlatforms,
   isUrgentManga,
   isTranslatePayoutExcluded,
+  isAutoTranslateInProgress,
   getMangaTypesetDifficulty,
   setLocalTypesetDifficulty,
 } from "@/lib/utils"
@@ -36,7 +37,9 @@ import {
   Search,
   Coins,
   CheckCircle2,
+  Clock,
   Globe,
+  Languages,
   Tag,
 } from "lucide-react"
 import { ComixUrlSearchDialog } from "@/components/modals/ComixUrlSearchDialog"
@@ -59,6 +62,7 @@ const mangaSchema = z.object({
   notifyonadd: z.boolean().default(false),
   isurgent: z.boolean().default(false),
   excludetranslatepayout: z.boolean().default(false),
+  autotranslateinprogress: z.boolean().default(false),
   typesetdifficulty: z.string().optional(),
   platforms: z.union([z.array(z.string()), z.string()]).optional(),
 })
@@ -113,6 +117,7 @@ export function MangaModal({
       notifyonadd: false,
       isurgent: false,
       excludetranslatepayout: false,
+      autotranslateinprogress: false,
       typesetdifficulty: "",
     },
   })
@@ -223,6 +228,7 @@ export function MangaModal({
             String(editItem.notifyonadd).toLowerCase() === "true",
           isurgent: isUrgentManga(editItem),
           excludetranslatepayout: isTranslatePayoutExcluded(editItem),
+          autotranslateinprogress: isAutoTranslateInProgress(editItem),
           typesetdifficulty: getMangaTypesetDifficulty(editItem),
         })
         if (editItem.releaseday && editItem.releaseday !== "None") {
@@ -256,6 +262,7 @@ export function MangaModal({
           notifyonadd: false,
           isurgent: false,
           excludetranslatepayout: false,
+          autotranslateinprogress: false,
           typesetdifficulty: "",
         })
         setSelectedDays([])
@@ -335,6 +342,8 @@ export function MangaModal({
         Platforms: selectedPlatforms.join(", "),
         excludetranslatepayout: Boolean(values.excludetranslatepayout),
         ExcludeTranslatePayout: Boolean(values.excludetranslatepayout),
+        autotranslateinprogress: Boolean(values.autotranslateinprogress),
+        AutoTranslateInProgress: Boolean(values.autotranslateinprogress),
         typesetdifficulty: diffVal,
         TypesetDifficulty: diffVal,
         releaseday: selectedDays.length > 0 ? selectedDays.join(", ") : "None",
@@ -386,6 +395,7 @@ export function MangaModal({
   const notifyOnAdd = watch("notifyonadd")
   const isUrgent = watch("isurgent")
   const excludeTranslatePayout = watch("excludetranslatepayout")
+  const autoTranslateInProgress = watch("autotranslateinprogress")
   const typesetDifficulty = watch("typesetdifficulty") || ""
 
   return (
@@ -746,15 +756,76 @@ export function MangaModal({
             </label>
           </div>
 
-          <div className="space-y-1.5">
-            <Label>ผู้แปลหลัก (Auto-select)</Label>
-            <SearchableSelect
-              options={translatorOptions}
-              value={lockedTranslator}
-              onChange={(val) => setValue("lockedtranslator", val)}
-              placeholder="-- ไม่มีการล็อคคนแปล --"
-              searchPlaceholder="ค้นหาคนแปล..."
-            />
+          <div
+            className={`rounded-xl border p-3.5 space-y-3 transition-all ${
+              autoTranslateInProgress
+                ? "border-cyan-500/60 bg-cyan-950/20 shadow-sm"
+                : "border-slate-700/80 bg-[#0c1427]/80"
+            }`}
+          >
+            <div className="space-y-1.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <Label className="flex items-center gap-1.5 text-sm font-semibold text-cyan-200">
+                  <Languages className="h-4 w-4 text-cyan-400" />
+                  ผู้แปลหลัก (Auto-select)
+                </Label>
+                <span
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border self-start sm:self-auto ${
+                    autoTranslateInProgress
+                      ? "bg-cyan-500/20 border-cyan-500/60 text-cyan-300"
+                      : "bg-slate-800/80 border-slate-700 text-slate-300"
+                  }`}
+                >
+                  {autoTranslateInProgress ? (
+                    <>⏳ กำลังทำทันที</>
+                  ) : (
+                    <>
+                      <Clock className="h-3 w-3" /> รอเริ่มปกติ
+                    </>
+                  )}
+                </span>
+              </div>
+              <SearchableSelect
+                options={translatorOptions}
+                value={lockedTranslator}
+                onChange={(val) => setValue("lockedtranslator", val)}
+                placeholder="-- ไม่มีการล็อคคนแปล --"
+                searchPlaceholder="ค้นหาคนแปล..."
+              />
+            </div>
+
+            <label
+              className={`flex items-start gap-3 rounded-lg border p-3 cursor-pointer transition-all ${
+                autoTranslateInProgress
+                  ? "border-cyan-500/70 bg-cyan-500/15 shadow-sm ring-1 ring-cyan-500/40"
+                  : "border-slate-700/80 bg-[#0b1120] hover:border-cyan-500/50"
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={autoTranslateInProgress}
+                onChange={(e) =>
+                  setValue("autotranslateinprogress", e.target.checked, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })
+                }
+                className="mt-0.5 h-5 w-5 accent-cyan-500 rounded cursor-pointer shrink-0"
+              />
+              <div className="space-y-1">
+                <span className="text-sm font-bold text-cyan-100 flex items-center gap-2 flex-wrap">
+                  <span>ตั้งสถานะช่องนักแปลเป็น "กำลังทำ" ทันทีเมื่ออัพคิว</span>
+                  {autoTranslateInProgress && (
+                    <span className="text-[10px] bg-cyan-500/25 text-cyan-200 border border-cyan-500/50 px-1.5 py-0.5 rounded font-bold tracking-wider">
+                      เปิดใช้งาน
+                    </span>
+                  )}
+                </span>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  หากติ๊กเลือก: ทุกคิวใหม่หรือคิวที่ถูกอัพของเรื่องนี้ ช่องนักแปลจะถูกตั้งเป็น "กำลังทำ" อัตโนมัติ (ถ้าไม่ติ๊กจะเป็น "รอเริ่ม" ตามปกติ — ไม่มีผลย้อนหลังกับคิวเก่า)
+                </p>
+              </div>
+            </label>
           </div>
 
           <div className="space-y-1.5">

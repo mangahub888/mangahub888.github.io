@@ -944,6 +944,7 @@ function ensureSheetHeaders(sheet, name) {
       ensureCol('ChaplyURL', '');
       ensureCol('ExcludeTranslatePayout', false);
       ensureCol('TypesetDifficulty', '');
+      ensureCol('AutoTranslateInProgress', false);
     }
   }
 
@@ -1020,7 +1021,7 @@ function getSheet(name = SHEET_NAME) {
       sheet.appendRow([
         'MangaID', 'MangaName', 'OriginalName', 'OriginalUrl', 'Status',
         'LastChapter', 'LastUpdated', 'NeedsExtract', 'ReleaseDay',
-        'CostPerChapter', 'LockedTranslator', 'NotifyOnAdd', 'Slug', 'IsUrgent', 'TranslationDocUrl', 'ScanGroup', 'LockedTypesetter', 'LockedPublisher', 'LockedPoster', 'ExcludeTranslatePayout', 'TypesetDifficulty'
+        'CostPerChapter', 'LockedTranslator', 'NotifyOnAdd', 'Slug', 'IsUrgent', 'TranslationDocUrl', 'ScanGroup', 'LockedTypesetter', 'LockedPublisher', 'LockedPoster', 'ExcludeTranslatePayout', 'TypesetDifficulty', 'AutoTranslateInProgress'
       ]);
       sheet.getRange(1, 1, 1, 15).setFontWeight('bold').setBackground('#4f46e5').setFontColor('#ffffff');
     } else if (name === QUEUE_SHEET_NAME) {
@@ -1194,6 +1195,12 @@ function getMangaList() {
       );
       obj.excludetranslatepayout = isExcluded;
       obj.ExcludeTranslatePayout = isExcluded;
+      const autoTranslateInProgress = parseBooleanParam(
+        obj.autotranslateinprogress !== undefined ? obj.autotranslateinprogress : obj.AutoTranslateInProgress,
+        false
+      );
+      obj.autotranslateinprogress = autoTranslateInProgress;
+      obj.AutoTranslateInProgress = autoTranslateInProgress;
       if (obj.platforms !== undefined) {
         obj.Platforms = obj.platforms;
       }
@@ -1265,6 +1272,15 @@ function addManga(manga) {
       headers.push('typesetdifficulty');
     }
 
+    if (headers.indexOf('autotranslateinprogress') === -1) {
+      const newCol = sheet.getLastColumn() + 1;
+      sheet.getRange(1, newCol).setValue('AutoTranslateInProgress');
+      if (sheet.getLastRow() > 1) {
+        sheet.getRange(2, newCol, sheet.getLastRow() - 1, 1).setValue(false);
+      }
+      headers.push('autotranslateinprogress');
+    }
+
     const id = getNextId();
     const timestamp = new Date();
     
@@ -1306,6 +1322,14 @@ function addManga(manga) {
           ? manga.typesetdifficulty
           : (manga.TypesetDifficulty !== undefined ? manga.TypesetDifficulty : manga.typesetDifficulty);
         return rawDiff !== undefined && rawDiff !== null ? String(rawDiff).trim() : '';
+      }
+      if (header === 'autotranslateinprogress') {
+        const rawVal = manga.autotranslateinprogress !== undefined
+          ? manga.autotranslateinprogress
+          : (manga.AutoTranslateInProgress !== undefined
+              ? manga.AutoTranslateInProgress
+              : (manga.autoTranslateInProgress !== undefined ? manga.autoTranslateInProgress : undefined));
+        return parseBooleanParam(rawVal, false);
       }
       return '';
     });
@@ -1415,6 +1439,15 @@ function updateManga(id, updatedManga) {
       }
       headers.push('typesetdifficulty');
     }
+
+    if (headers.indexOf('autotranslateinprogress') === -1) {
+      const newCol = sheet.getLastColumn() + 1;
+      sheet.getRange(1, newCol).setValue('AutoTranslateInProgress');
+      if (sheet.getLastRow() > 1) {
+        sheet.getRange(2, newCol, sheet.getLastRow() - 1, 1).setValue(false);
+      }
+      headers.push('autotranslateinprogress');
+    }
     
     for (let i = 1; i < data.length; i++) {
       if (data[i][0].toString() === id.toString()) {
@@ -1461,6 +1494,14 @@ function updateManga(id, updatedManga) {
             if (rawDiff !== undefined) {
               sheet.getRange(rowNum, colNum).setValue(rawDiff !== null ? String(rawDiff).trim() : '');
             }
+          }
+          if (header === 'autotranslateinprogress') {
+            const rawVal = updatedManga.autotranslateinprogress !== undefined
+              ? updatedManga.autotranslateinprogress
+              : (updatedManga.AutoTranslateInProgress !== undefined
+                  ? updatedManga.AutoTranslateInProgress
+                  : (updatedManga.autoTranslateInProgress !== undefined ? updatedManga.autoTranslateInProgress : undefined));
+            sheet.getRange(rowNum, colNum).setValue(parseBooleanParam(rawVal, false));
           }
         });
         invalidateCache('mangaList');
@@ -1803,6 +1844,28 @@ function isDoneStatusValue_(val) {
   return s === 'เสร็จแล้ว' || s === 'done';
 }
 
+function isAutoTranslateInProgress_(manga) {
+  if (!manga) return false;
+  const rawVal = manga.autotranslateinprogress !== undefined
+    ? manga.autotranslateinprogress
+    : (manga.AutoTranslateInProgress !== undefined
+        ? manga.AutoTranslateInProgress
+        : manga.autoTranslateInProgress);
+  return parseBooleanParam(rawVal, false);
+}
+
+function resolveInitialTranslateStatus_(queueData, manga) {
+  const raw = String((queueData && queueData.translatestatus) || '').trim();
+  if (raw && raw !== 'รอเริ่ม') return raw;
+  return isAutoTranslateInProgress_(manga) ? 'กำลังทำ' : 'รอเริ่ม';
+}
+
+function shouldAutoSetTranslateInProgress_(currentTranslateStatus, manga) {
+  if (!isAutoTranslateInProgress_(manga)) return false;
+  const s = String(currentTranslateStatus || '').trim();
+  return s === '' || s === 'รอเริ่ม';
+}
+
 function addQueue(queueData) {
   try {
     const sheet = getSheet(QUEUE_SHEET_NAME);
@@ -1839,7 +1902,7 @@ function addQueue(queueData) {
         }
         return 'skip';
       }
-      if (header === 'translatestatus') return queueData.translatestatus || 'รอเริ่ม';
+      if (header === 'translatestatus') return resolveInitialTranslateStatus_(queueData, manga);
       if (header === 'typesetstatus') return queueData.typesetstatus || 'รอเริ่ม';
       if (header === 'publishstatus') return queueData.publishstatus || 'รอเริ่ม';
       if (header === 'poststatus') return queueData.poststatus || 'รอเริ่ม';
@@ -1961,6 +2024,15 @@ function updateQueueStep(queueId, step, status, assignee, link, note, typesetTyp
             if (!currentPostStatus || currentPostStatus.toString().trim() === '') {
               sheet.getRange(rowNum, postStatusCol).setValue('รอเริ่ม');
             }
+          }
+        }
+
+        if (step.toLowerCase() === 'upload' && isDoneStatusValue_(status) && !isDoneStatusValue_(oldStatus)) {
+          const rowMangaId = headers.indexOf('mangaid') !== -1 ? data[i][headers.indexOf('mangaid')] : '';
+          const mangaObj = getMangaById(rowMangaId);
+          const transStatusCol = headers.indexOf('translatestatus') + 1;
+          if (transStatusCol > 0 && shouldAutoSetTranslateInProgress_(data[i][transStatusCol - 1], mangaObj)) {
+            sheet.getRange(rowNum, transStatusCol).setValue('กำลังทำ');
           }
         }
 
@@ -2170,7 +2242,7 @@ function bulkUpdateQueueStep(queueIds, step, status, assignee) {
     const finishedItems = [];
     const shouldUpdateAssignee = assignee !== undefined && assignee !== null && assignee !== '' && assignee !== '__KEEP__';
     let mangaMap = null;
-    if (stepLower === 'translate' && isDoneStatusValue_(status)) {
+    if ((stepLower === 'translate' || stepLower === 'upload') && isDoneStatusValue_(status)) {
       const mangaList = getMangaList();
       mangaMap = {};
       for (let m = 0; m < mangaList.length; m++) {
@@ -2189,6 +2261,15 @@ function bulkUpdateQueueStep(queueIds, step, status, assignee) {
           const currentPostVal = data[i][postStatusColIndex];
           if (!currentPostVal || currentPostVal.toString().trim() === '') {
             data[i][postStatusColIndex] = 'รอเริ่ม';
+          }
+        }
+
+        if (stepLower === 'upload' && isDoneStatusValue_(status) && !isDoneStatusValue_(oldStatus)) {
+          const rowMangaId = mangaIdColIndex !== -1 ? data[i][mangaIdColIndex] : '';
+          const mangaObj = (mangaMap && rowMangaId !== '') ? (mangaMap[String(rowMangaId)] || null) : null;
+          const transStatusColIndex = headers.indexOf('translatestatus');
+          if (transStatusColIndex !== -1 && shouldAutoSetTranslateInProgress_(data[i][transStatusColIndex], mangaObj)) {
+            data[i][transStatusColIndex] = 'กำลังทำ';
           }
         }
 
@@ -2538,6 +2619,21 @@ function updateFullQueueItem(queueId, updateData) {
         updateCell('ocrstatus', updateData.ocrstatus);
         updateCell('extractstatus', updateData.extractstatus);
         updateCell('translatestatus', updateData.translatestatus);
+        let effectiveTransStatusOverride;
+        const uploadIdx = headers.indexOf('uploadstatus');
+        const oldUploadStatus = uploadIdx !== -1 ? data[i][uploadIdx] : '';
+        if (updateData.uploadstatus !== undefined && isDoneStatusValue_(updateData.uploadstatus) && !isDoneStatusValue_(oldUploadStatus)) {
+          const mangaIdForUpload = headers.indexOf('mangaid') !== -1 ? data[i][headers.indexOf('mangaid')] : '';
+          const uploadMangaObj = getMangaById(mangaIdForUpload);
+          const transIdx = headers.indexOf('translatestatus');
+          const effTransForUpload = updateData.translatestatus !== undefined
+            ? updateData.translatestatus
+            : (transIdx !== -1 ? data[i][transIdx] : '');
+          if (transIdx !== -1 && shouldAutoSetTranslateInProgress_(effTransForUpload, uploadMangaObj)) {
+            updateCell('translatestatus', 'กำลังทำ');
+            effectiveTransStatusOverride = 'กำลังทำ';
+          }
+        }
         if (updateData.translatetime !== undefined) {
           updateCell('translatetime', updateData.translatetime ? new Date(updateData.translatetime) : '');
         }
@@ -2651,7 +2747,9 @@ function updateFullQueueItem(queueId, updateData) {
 
         // Auto-dispatch Export PSD if translatestatus is set to 'เสร็จแล้ว'
         try {
-          const effTransSt = updateData.translatestatus !== undefined ? updateData.translatestatus : data[i][headers.indexOf('translatestatus')];
+          const effTransSt = effectiveTransStatusOverride !== undefined
+            ? effectiveTransStatusOverride
+            : (updateData.translatestatus !== undefined ? updateData.translatestatus : data[i][headers.indexOf('translatestatus')]);
           const oldTransSt = data[i][headers.indexOf('translatestatus')];
           const effTransName = String((updateData.translatorname !== undefined ? updateData.translatorname : data[i][headers.indexOf('translatorname')]) || '').toLowerCase();
           const effPsdSt = String((updateData.psdstatus !== undefined ? updateData.psdstatus : data[i][headers.indexOf('psdstatus')]) || '').trim();

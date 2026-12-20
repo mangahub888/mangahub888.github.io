@@ -14,7 +14,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select"
 import { callGasApi } from "@/api/gasClient"
 import { toast } from "sonner"
 import { Plus, Bot, Sparkles, Play, RefreshCw } from "lucide-react"
-import { resolveTypesetterName } from "@/lib/utils"
+import { resolveTypesetterName, resolveInitialTranslateStatus } from "@/lib/utils"
 
 // ==========================================
 // 1. ADD QUEUE MODAL
@@ -181,7 +181,7 @@ export function AddQueueModal({
         uploadername: uploaderName,
         extractstatus: "skip",
         extractorname: extractorName || "Kikkuk",
-        translatestatus: "รอเริ่ม",
+        translatestatus: resolveInitialTranslateStatus(manga),
         translatorname: translatorName,
         typesetstatus: "รอเริ่ม",
         typesettername: typesetterName,

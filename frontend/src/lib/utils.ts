@@ -112,6 +112,27 @@ export function isTranslatePayoutExcluded(manga: any): boolean {
   return s === 'true' || s === '1' || s === 'yes'
 }
 
+export function isAutoTranslateInProgress(manga: any): boolean {
+  if (!manga) return false
+  const v =
+    manga.autotranslateinprogress !== undefined
+      ? manga.autotranslateinprogress
+      : manga.AutoTranslateInProgress !== undefined
+      ? manga.AutoTranslateInProgress
+      : manga.autoTranslateInProgress !== undefined
+      ? manga.autoTranslateInProgress
+      : manga.auto_translate_in_progress
+  if (v === true || v === 1) return true
+  const s = String(v ?? '').trim().toLowerCase()
+  return s === 'true' || s === '1' || s === 'yes'
+}
+
+export function resolveInitialTranslateStatus(manga: any, explicitStatus?: string): string {
+  const trimmed = String(explicitStatus ?? '').trim()
+  if (trimmed && trimmed !== 'รอเริ่ม') return trimmed
+  return isAutoTranslateInProgress(manga) ? 'กำลังทำ' : 'รอเริ่ม'
+}
+
 export const TYPESET_DIFFICULTIES = [
   {
     id: "easy",
