@@ -112,6 +112,27 @@ export function isTranslatePayoutExcluded(manga: any): boolean {
   return s === 'true' || s === '1' || s === 'yes'
 }
 
+export function isAutoTranslateInProgress(manga: any): boolean {
+  if (!manga) return false
+  const v =
+    manga.autotranslateinprogress !== undefined
+      ? manga.autotranslateinprogress
+      : manga.AutoTranslateInProgress !== undefined
+      ? manga.AutoTranslateInProgress
+      : manga.autoTranslateInProgress !== undefined
+      ? manga.autoTranslateInProgress
+      : manga.auto_translate_in_progress
+  if (v === true || v === 1) return true
+  const s = String(v ?? '').trim().toLowerCase()
+  return s === 'true' || s === '1' || s === 'yes'
+}
+
+export function resolveInitialTranslateStatus(manga: any, explicitStatus?: string): string {
+  const trimmed = String(explicitStatus ?? '').trim()
+  if (trimmed && trimmed !== 'รอเริ่ม') return trimmed
+  return isAutoTranslateInProgress(manga) ? 'กำลังทำ' : 'รอเริ่ม'
+}
+
 export const TYPESET_DIFFICULTIES = [
   {
     id: "easy",
@@ -749,4 +770,125 @@ export function isDashOrEmpty(val?: string | null): boolean {
 
 export function resolveTypesetterName(rawName?: string | null, defaultName = "Tilly"): string {
   return isDashOrEmpty(rawName) ? defaultName : String(rawName).trim();
+}
+
+export type GlossaryStatusTone = "pending" | "running" | "done"
+
+export interface GlossaryStatusDisplay {
+  text: string
+  tone: GlossaryStatusTone
+}
+
+export function formatGlossaryStatusDisplay(
+  glossaryStatus?: string,
+  glossaryTime?: string | Date | number,
+  translateStatus?: string
+): GlossaryStatusDisplay | null {
+  const status = String(glossaryStatus ?? "").trim()
+  if (!status) {
+    const trStatus = String(translateStatus || "").trim()
+    if (trStatus === "รอเริ่ม" || trStatus === "กำลังทำ") {
+      return { text: "รออัปเดต Glossary", tone: "pending" }
+    }
+    return null
+  }
+  if (status === "รออัปเดต") {
+    return { text: "รออัปเดต Glossary", tone: "pending" }
+  }
+  if (status === "กำลังอัปเดต") {
+    return { text: "กำลังอัปเดต Glossary", tone: "running" }
+  }
+  if (status === "เสร็จแล้ว" || status.toLowerCase() === "done") {
+    const parsed = parseDateSafe(glossaryTime)
+    if (parsed) {
+      const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Bangkok",
+        day: "2-digit",
+        month: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).formatToParts(parsed)
+      const get = (type: string) => parts.find((p) => p.type === type)?.value || ""
+      const hour = get("hour") === "24" ? "00" : get("hour")
+      return {
+        text: `Glossary ${get("day")}/${get("month")} ${hour}:${get("minute")}`,
+        tone: "done",
+      }
+    }
+    return { text: "อัปเดต Glossary แล้ว", tone: "done" }
+  }
+  return null
+}
+
+export function resolveActorAssigneeFilter(
+  actorName: string | null | undefined,
+  teamList: Array<{ name?: string; status?: string }> | null | undefined
+): string {
+  const trimmed = String(actorName ?? "").trim()
+  if (!trimmed) return "all"
+  const target = trimmed.toLowerCase()
+  const matched = (teamList || []).find(
+    (m) =>
+      m?.status === "Active" &&
+      String(m?.name || "").trim().toLowerCase() === target
+  )
+  return matched ? String(matched.name) : "all"
+}
+
+export const ACTOR_ROLE_OPTIONS = [
+  { value: "", label: "-- ไม่ระบุตำแหน่ง (แสดงทุกขั้นตอน) --", shortLabel: "", step: "all" },
+  { value: "Raw Provider/Uploader", label: "Raw Provider/Uploader (1. อัป Raw)", shortLabel: "อัป Raw", step: "upload" },
+  { value: "Cleaner/Draft", label: "Cleaner/Draft (3. QC ดึงคำ)", shortLabel: "QC ดึงคำ", step: "extract" },
+  { value: "Translator", label: "Translator (แปล)", shortLabel: "แปล", step: "translate" },
+  { value: "Editor/Typesetter", label: "Editor/Typesetter (ลงคำ)", shortLabel: "ลงคำ", step: "typeset" },
+  { value: "Publisher", label: "Publisher (Publish)", shortLabel: "Publish", step: "publish" },
+  { value: "Poster", label: "Poster (โพสต์)", shortLabel: "โพสต์", step: "post" },
+  { value: "Multi-role", label: "Multi-role (ทำได้ทุกอย่าง — ทั้งหมด)", shortLabel: "Multi-role", step: "all" },
+] as const
+
+export function resolveActorRoleStepFilter(actorRole: string | null | undefined): string {
+  const normalized = String(actorRole ?? "").trim().toLowerCase()
+  switch (normalized) {
+    case "translator":
+    case "translate":
+      return "translate"
+    case "editor/typesetter":
+    case "typesetter":
+    case "editor":
+    case "typeset":
+      return "typeset"
+    case "raw provider/uploader":
+    case "uploader":
+    case "raw provider":
+    case "upload":
+      return "upload"
+    case "cleaner/draft":
+    case "extractor/draft":
+    case "cleaner":
+    case "extractor":
+    case "extract":
+      return "extract"
+    case "publisher":
+    case "publish":
+      return "publish"
+    case "poster":
+    case "post":
+      return "post"
+    case "multi-role":
+    case "":
+    default:
+      return "all"
+  }
+}
+
+export function getActorRoleShortLabel(actorRole: string | null | undefined): string {
+  const normalized = String(actorRole ?? "").trim().toLowerCase()
+  if (!normalized) return ""
+  const exact = ACTOR_ROLE_OPTIONS.find((opt) => opt.value.toLowerCase() === normalized)
+  if (exact) return exact.shortLabel
+  const step = resolveActorRoleStepFilter(normalized)
+  if (step === "all") return ""
+  const byStep = ACTOR_ROLE_OPTIONS.find((opt) => opt.step === step)
+  return byStep ? byStep.shortLabel : ""
 }

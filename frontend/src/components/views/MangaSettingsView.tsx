@@ -15,6 +15,7 @@ import {
   isUrgentManga,
   isMangaDropped,
   isTranslatePayoutExcluded,
+  isAutoTranslateInProgress,
   timeSince,
   TARGET_PLATFORMS,
   TYPESET_DIFFICULTIES,
@@ -43,6 +44,8 @@ import {
   Tag,
   Power,
   Ban,
+  Clock,
+  Languages,
 } from "lucide-react"
 
 interface MangaSettingsViewProps {
@@ -259,6 +262,7 @@ export function MangaSettingsView({
         (m.originalname && m.originalname.toLowerCase().includes(q)) ||
         (m.slug && m.slug.toLowerCase().includes(q)) ||
         (m.scangroup && m.scangroup.toLowerCase().includes(q)) ||
+        (m.lockedtranslator && String(m.lockedtranslator).toLowerCase().includes(q)) ||
         (diffMeta && diffMeta.label.toLowerCase().includes(q)) ||
         plats.some((p) => p.includes(q))
 
@@ -521,6 +525,8 @@ export function MangaSettingsView({
                 const urgent = isUrgentManga(m)
                 const dropped = isMangaDropped(m)
                 const excludeTranslate = isTranslatePayoutExcluded(m)
+                const autoTranslate = isAutoTranslateInProgress(m)
+                const lockedTranslator = String(m.lockedtranslator || "").trim()
                 const scanGroup = m.scangroup || m.ScanGroup || ""
                 const diff = getMangaTypesetDifficulty(m)
                 const diffMeta = getTypesetDifficultyMeta(diff)
@@ -555,6 +561,24 @@ export function MangaSettingsView({
                           >
                             <Users className="h-2.5 w-2.5 text-purple-400" />
                             {scanGroup}
+                          </span>
+                        )}
+                        {lockedTranslator && (
+                          <span
+                            className="inline-flex items-center gap-1 rounded bg-sky-950/60 border border-sky-500/40 px-1.5 py-0.5 text-[10px] font-medium text-sky-300"
+                            title={`ผู้แปลหลัก (Auto-select): ${lockedTranslator}`}
+                          >
+                            <Languages className="h-2.5 w-2.5 text-sky-400" />
+                            แปล: {lockedTranslator}
+                          </span>
+                        )}
+                        {autoTranslate && (
+                          <span
+                            className="inline-flex items-center gap-1 rounded bg-cyan-950/80 border border-cyan-500/60 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-300 shadow-sm"
+                            title="คิวใหม่หรือคิวที่อัพเสร็จแล้วของเรื่องนี้จะตั้งค่า TranslateStatus = กำลังทำ อัตโนมัติ (ไม่มีผลย้อนหลังกับคิวเก่า)"
+                          >
+                            <Clock className="h-2.5 w-2.5 text-cyan-400" />
+                            อัพคิว→แปลกำลังทำ
                           </span>
                         )}
                         {excludeTranslate && (

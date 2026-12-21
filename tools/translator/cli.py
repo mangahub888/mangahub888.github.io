@@ -14,6 +14,7 @@ from .gdocs_client import (
     extract_doc_id,
     extract_folder_id,
 )
+from .glossary_reconciler import reconcile_glossary
 from .rules import detect_style_mode
 from .session import (
     read_locked_mode,
@@ -44,6 +45,146 @@ def build_output_filename(chapter_num: str) -> str:
     return f"{chapter_num}{TEMP_OUTPUT_SUFFIX}"
 
 
+def _matches_chapter_tab(tab_title: str, chapter_num: str) -> bool:
+    target = (chapter_num or "").strip()
+    if not target:
+        return False
+    title = (tab_title or "").strip()
+    if title == target:
+        return True
+    m = re.search(r"(\d+(?:\.\d+)?)", title)
+    if m and m.group(1) == target:
+        return True
+    return False
+
+
+def select_glossary_target_tabs(
+    ref_tabs: dict[str, str],
+    chapter_num: str = "",
+    max_chapters: int = 10,
+) -> dict[str, str]:
+    """Select latest up to `max_chapters` reference tabs, keeping `chapter_num` tab if matched."""
+    if not ref_tabs:
+        return {}
+    items = list(ref_tabs.items())
+    if max_chapters <= 0 or len(items) <= max_chapters:
+        return dict(items)
+
+    latest_keys = {k for k, _ in items[-max_chapters:]}
+    matched_key: str | None = None
+    if chapter_num and chapter_num.strip():
+        for k, _ in reversed(items):
+            if _matches_chapter_tab(k, chapter_num):
+                matched_key = k
+                break
+
+    if matched_key and matched_key not in latest_keys:
+        # Keep the matched chapter plus the latest (max_chapters - 1) tabs in original order.
+        keep = {k for k, _ in items[-(max_chapters - 1) :]} if max_chapters > 1 else set()
+        keep.add(matched_key)
+        return {k: v for k, v in items if k in keep}
+
+    return dict(items[-max_chapters:])
+
+
+def run_glossary_update(
+    gws: GoogleWorkspaceClient,
+    engine: GeminiTranslatorEngine,
+    doc_id: str,
+    ref_tabs_arg: str = "",
+    chapter_num: str = "",
+    session_slug: str = "",
+    memory_folder_id: str = DEFAULT_MEMORY_FOLDER_ID,
+    max_chapters: int = 10,
+) -> int:
+    """Extract new terms from target Docs tabs, reconcile Tab 1 Glossary, and sync glossary.md."""
+    print(f"📖 [Glossary-Only] Checking Tab 1 Glossary in Google Doc: {doc_id}")
+    glossary = gws.read_glossary(doc_id)
+    ref_tabs = gws.read_reference_tabs(doc_id, ref_tabs_arg)
+
+    if not ref_tabs:
+        print("ℹ️ [Glossary-Only] No reference tabs found — nothing to update.")
+        return 0
+
+    selected_tabs = select_glossary_target_tabs(
+        ref_tabs, chapter_num=chapter_num, max_chapters=max_chapters
+    )
+    print(
+        f"🔍 [Glossary-Only] Extracting candidate terms from {len(selected_tabs)} tab(s): "
+        f"{', '.join(selected_tabs.keys())}"
+    )
+    extracted = engine.extract_glossary_from_references(
+        selected_tabs, max_chapters=max_chapters
+    )
+
+    if glossary.is_bootstrap_needed:
+        gws.write_glossary_table(doc_id, extracted)
+        print(
+            f"✅ [Glossary-Only] Bootstrapped Tab 1 Glossary with {len(extracted)} term(s)."
+        )
+        glossary = gws.read_glossary(doc_id)
+    else:
+        reconcile = reconcile_glossary(
+            glossary=glossary,
+            reference_tabs=ref_tabs,
+            chapter_num=chapter_num or "",
+            translated_output="",
+            new_terms=extracted,
+            resolve_conflicts=engine.extract_reviewed_thai_terms,
+        )
+        glossary_changed = False
+        if reconcile.updates and glossary.has_table:
+            updated_rows = gws.update_glossary_rows(doc_id, reconcile.updates)
+            if updated_rows:
+                glossary_changed = True
+                print(
+                    f"🔒 [Glossary-Only] Updated {updated_rows} row(s) "
+                    f"(promoted={reconcile.promoted_count}, overridden={reconcile.overridden_count})"
+                )
+        if reconcile.new_entries:
+            if not glossary.has_table:
+                gws.write_glossary_table(doc_id, reconcile.new_entries)
+                print(
+                    f"📝 [Glossary-Only] Created Tab 1 Glossary table with "
+                    f"{len(reconcile.new_entries)} new pending term(s)"
+                )
+                glossary_changed = True
+            else:
+                added = gws.append_glossary_rows(doc_id, reconcile.new_entries)
+                print(
+                    f"📝 [Glossary-Only] Appended {added} new pending term(s) to Tab 1 Glossary"
+                )
+                if added:
+                    glossary_changed = True
+        if glossary_changed:
+            glossary = gws.read_glossary(doc_id)
+        else:
+            print("ℹ️ [Glossary-Only] Glossary already up to date (no changes needed).")
+
+    if session_slug:
+        mem_folder = extract_folder_id(memory_folder_id)
+        session_dir = pull_session(
+            gws.drive,
+            slug=session_slug,
+            memory_folder_id=mem_folder,
+        )
+        try:
+            sync_glossary_md(session_dir, glossary)
+            print(f"🔄 [Glossary-Only] Synced glossary.md in {session_dir}")
+        finally:
+            uploaded = push_and_clean_session(
+                gws.drive,
+                slug=session_slug,
+                session_dir=session_dir,
+                memory_folder_id=mem_folder,
+            )
+            print(
+                f"☁️ [Glossary-Only] Pushed {uploaded} to Memory Drive folder and cleaned {session_dir}"
+            )
+
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Gemini API Manga/Novel Auto-Translator")
     parser.add_argument("--doc-url", required=True, help="Google Docs Reference URL or ID (Tab 1 = Glossary)")
@@ -53,7 +194,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--chapter-num", default="", help="Chapter number (e.g. 158)")
     parser.add_argument("--mode", default="auto", help="Style mode: auto (scan latest 10 chapters), modern (Mode A), or wuxia (Mode B)")
     parser.add_argument("--model", default="", help="Gemini model ID (overrides GEMINI_MODEL env)")
+    parser.add_argument("--effort", default="", help="Optional reasoning effort passed to Antigravity CLI (--effort)")
     parser.add_argument("--provider", default="api", choices=["api", "antigravity"], help="LLM backend: api or antigravity (default: api)")
+    parser.add_argument("--glossary-only", action="store_true", help="Extract/reconcile Tab 1 Glossary from Docs tabs and sync glossary.md without translating")
     parser.add_argument("--session-slug", default="", help="Ephemeral session title slug (pulls/pushes .md memory from Drive and cleans up)")
     parser.add_argument("--memory-folder-id", default=DEFAULT_MEMORY_FOLDER_ID, help="Google Drive folder ID for per-title .md memory")
     parser.add_argument("--output-dir", default="./translated_output", help="Local output directory")
@@ -69,7 +212,22 @@ def main(argv: list[str] | None = None) -> int:
         google_access_token=args.google_access_token or None,
         service_account_json=args.service_account or None,
     )
-    engine = GeminiTranslatorEngine(model=args.model or None, provider=args.provider)
+    engine = GeminiTranslatorEngine(
+        model=args.model or None,
+        provider=args.provider,
+        effort=args.effort or None,
+    )
+
+    if args.glossary_only:
+        return run_glossary_update(
+            gws=gws,
+            engine=engine,
+            doc_id=doc_id,
+            ref_tabs_arg=args.ref_tabs,
+            chapter_num=args.chapter_num,
+            session_slug=args.session_slug,
+            memory_folder_id=args.memory_folder_id,
+        )
 
     print(f"📖 Checking Tab 1 Glossary in Google Doc: {doc_id}")
     glossary = gws.read_glossary(doc_id)
@@ -192,16 +350,36 @@ def main(argv: list[str] | None = None) -> int:
                 file_id = gws.upload_txt_to_folder(folder_id, out_name, translated + "\n")
                 print(f"☁️ Uploaded to source Drive folder: {out_name} (id={file_id})")
 
-            # Auto-append Part 2 new terms to Tab 1 Glossary as รอยืนยัน
+            # Reconcile Tab 1 Glossary (auto-lock repeated terms, resolve latest-10 Docs conflicts, append new pending terms)
             new_terms = parse_part2_new_terms(translated, chapter_num)
-            if new_terms:
+            reconcile = reconcile_glossary(
+                glossary=glossary,
+                reference_tabs=ref_tabs,
+                chapter_num=chapter_num,
+                translated_output=translated,
+                new_terms=new_terms,
+                resolve_conflicts=engine.extract_reviewed_thai_terms,
+            )
+            glossary_changed = False
+            if reconcile.updates and glossary.has_table:
+                updated_rows = gws.update_glossary_rows(doc_id, reconcile.updates)
+                if updated_rows:
+                    glossary_changed = True
+                    print(
+                        f"🔒 Reconciled Tab 1 Glossary: updated {updated_rows} row(s) "
+                        f"(promoted={reconcile.promoted_count}, overridden={reconcile.overridden_count})"
+                    )
+            if reconcile.new_entries:
                 if not glossary.has_table:
-                    gws.write_glossary_table(doc_id, new_terms)
-                    print(f"📝 Created Tab 1 Glossary table with {len(new_terms)} new pending term(s)")
+                    gws.write_glossary_table(doc_id, reconcile.new_entries)
+                    print(f"📝 Created Tab 1 Glossary table with {len(reconcile.new_entries)} new pending term(s)")
+                    glossary_changed = True
                 else:
-                    added = gws.append_glossary_rows(doc_id, new_terms)
+                    added = gws.append_glossary_rows(doc_id, reconcile.new_entries)
                     print(f"📝 Appended {added} new pending term(s) to Tab 1 Glossary")
-                # Refresh glossary in memory for batch mode
+                    if added:
+                        glossary_changed = True
+            if glossary_changed:
                 glossary = gws.read_glossary(doc_id)
 
             # Update Rolling Context

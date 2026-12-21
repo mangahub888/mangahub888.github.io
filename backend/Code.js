@@ -944,6 +944,7 @@ function ensureSheetHeaders(sheet, name) {
       ensureCol('ChaplyURL', '');
       ensureCol('ExcludeTranslatePayout', false);
       ensureCol('TypesetDifficulty', '');
+      ensureCol('AutoTranslateInProgress', false);
     }
   }
 
@@ -951,7 +952,7 @@ function ensureSheetHeaders(sheet, name) {
     const lastCol = sheet.getLastColumn();
     if (lastCol > 0) {
       const currentHeaders = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => h.toString().toLowerCase().trim());
-      const required = ['poststatus', 'postername', 'posttime', 'isediting', 'editingby', 'editingtime', 'typesettype', 'ocrstatus', 'ocrtime', 'psdstatus', 'psdtime', 'psdname', 'chaptertitle'];
+      const required = ['poststatus', 'postername', 'posttime', 'isediting', 'editingby', 'editingtime', 'typesettype', 'ocrstatus', 'ocrtime', 'psdstatus', 'psdtime', 'psdname', 'chaptertitle', 'glossarystatus', 'glossarytime'];
       const displayMap = {
         'poststatus': 'PostStatus',
         'postername': 'PosterName',
@@ -965,7 +966,9 @@ function ensureSheetHeaders(sheet, name) {
         'psdstatus': 'PsdStatus',
         'psdtime': 'PsdTime',
         'psdname': 'PsdName',
-        'chaptertitle': 'ChapterTitle'
+        'chaptertitle': 'ChapterTitle',
+        'glossarystatus': 'GlossaryStatus',
+        'glossarytime': 'GlossaryTime'
       };
       required.forEach(req => {
         if (currentHeaders.indexOf(req) === -1) {
@@ -1018,7 +1021,7 @@ function getSheet(name = SHEET_NAME) {
       sheet.appendRow([
         'MangaID', 'MangaName', 'OriginalName', 'OriginalUrl', 'Status',
         'LastChapter', 'LastUpdated', 'NeedsExtract', 'ReleaseDay',
-        'CostPerChapter', 'LockedTranslator', 'NotifyOnAdd', 'Slug', 'IsUrgent', 'TranslationDocUrl', 'ScanGroup', 'LockedTypesetter', 'LockedPublisher', 'LockedPoster', 'ExcludeTranslatePayout', 'TypesetDifficulty'
+        'CostPerChapter', 'LockedTranslator', 'NotifyOnAdd', 'Slug', 'IsUrgent', 'TranslationDocUrl', 'ScanGroup', 'LockedTypesetter', 'LockedPublisher', 'LockedPoster', 'ExcludeTranslatePayout', 'TypesetDifficulty', 'AutoTranslateInProgress'
       ]);
       sheet.getRange(1, 1, 1, 15).setFontWeight('bold').setBackground('#4f46e5').setFontColor('#ffffff');
     } else if (name === QUEUE_SHEET_NAME) {
@@ -1031,7 +1034,8 @@ function getSheet(name = SHEET_NAME) {
         'PublishStatus', 'PublisherName', 'PublishTime', 
         'PostStatus', 'PosterName', 'PostTime',
         'WorkLink', 'Note',
-        'IsEditing', 'EditingBy', 'EditingTime'
+        'IsEditing', 'EditingBy', 'EditingTime',
+        'GlossaryStatus', 'GlossaryTime'
       ];
       sheet.appendRow(headers);
       sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold').setBackground('#3730a3').setFontColor('#ffffff');
@@ -1191,6 +1195,12 @@ function getMangaList() {
       );
       obj.excludetranslatepayout = isExcluded;
       obj.ExcludeTranslatePayout = isExcluded;
+      const autoTranslateInProgress = parseBooleanParam(
+        obj.autotranslateinprogress !== undefined ? obj.autotranslateinprogress : obj.AutoTranslateInProgress,
+        false
+      );
+      obj.autotranslateinprogress = autoTranslateInProgress;
+      obj.AutoTranslateInProgress = autoTranslateInProgress;
       if (obj.platforms !== undefined) {
         obj.Platforms = obj.platforms;
       }
@@ -1262,6 +1272,15 @@ function addManga(manga) {
       headers.push('typesetdifficulty');
     }
 
+    if (headers.indexOf('autotranslateinprogress') === -1) {
+      const newCol = sheet.getLastColumn() + 1;
+      sheet.getRange(1, newCol).setValue('AutoTranslateInProgress');
+      if (sheet.getLastRow() > 1) {
+        sheet.getRange(2, newCol, sheet.getLastRow() - 1, 1).setValue(false);
+      }
+      headers.push('autotranslateinprogress');
+    }
+
     const id = getNextId();
     const timestamp = new Date();
     
@@ -1303,6 +1322,14 @@ function addManga(manga) {
           ? manga.typesetdifficulty
           : (manga.TypesetDifficulty !== undefined ? manga.TypesetDifficulty : manga.typesetDifficulty);
         return rawDiff !== undefined && rawDiff !== null ? String(rawDiff).trim() : '';
+      }
+      if (header === 'autotranslateinprogress') {
+        const rawVal = manga.autotranslateinprogress !== undefined
+          ? manga.autotranslateinprogress
+          : (manga.AutoTranslateInProgress !== undefined
+              ? manga.AutoTranslateInProgress
+              : (manga.autoTranslateInProgress !== undefined ? manga.autoTranslateInProgress : undefined));
+        return parseBooleanParam(rawVal, false);
       }
       return '';
     });
@@ -1412,6 +1439,15 @@ function updateManga(id, updatedManga) {
       }
       headers.push('typesetdifficulty');
     }
+
+    if (headers.indexOf('autotranslateinprogress') === -1) {
+      const newCol = sheet.getLastColumn() + 1;
+      sheet.getRange(1, newCol).setValue('AutoTranslateInProgress');
+      if (sheet.getLastRow() > 1) {
+        sheet.getRange(2, newCol, sheet.getLastRow() - 1, 1).setValue(false);
+      }
+      headers.push('autotranslateinprogress');
+    }
     
     for (let i = 1; i < data.length; i++) {
       if (data[i][0].toString() === id.toString()) {
@@ -1458,6 +1494,14 @@ function updateManga(id, updatedManga) {
             if (rawDiff !== undefined) {
               sheet.getRange(rowNum, colNum).setValue(rawDiff !== null ? String(rawDiff).trim() : '');
             }
+          }
+          if (header === 'autotranslateinprogress') {
+            const rawVal = updatedManga.autotranslateinprogress !== undefined
+              ? updatedManga.autotranslateinprogress
+              : (updatedManga.AutoTranslateInProgress !== undefined
+                  ? updatedManga.AutoTranslateInProgress
+                  : (updatedManga.autoTranslateInProgress !== undefined ? updatedManga.autoTranslateInProgress : undefined));
+            sheet.getRange(rowNum, colNum).setValue(parseBooleanParam(rawVal, false));
           }
         });
         invalidateCache('mangaList');
@@ -1800,6 +1844,28 @@ function isDoneStatusValue_(val) {
   return s === 'เสร็จแล้ว' || s === 'done';
 }
 
+function isAutoTranslateInProgress_(manga) {
+  if (!manga) return false;
+  const rawVal = manga.autotranslateinprogress !== undefined
+    ? manga.autotranslateinprogress
+    : (manga.AutoTranslateInProgress !== undefined
+        ? manga.AutoTranslateInProgress
+        : manga.autoTranslateInProgress);
+  return parseBooleanParam(rawVal, false);
+}
+
+function resolveInitialTranslateStatus_(queueData, manga) {
+  const raw = String((queueData && queueData.translatestatus) || '').trim();
+  if (raw && raw !== 'รอเริ่ม') return raw;
+  return isAutoTranslateInProgress_(manga) ? 'กำลังทำ' : 'รอเริ่ม';
+}
+
+function shouldAutoSetTranslateInProgress_(currentTranslateStatus, manga) {
+  if (!isAutoTranslateInProgress_(manga)) return false;
+  const s = String(currentTranslateStatus || '').trim();
+  return s === '' || s === 'รอเริ่ม';
+}
+
 function addQueue(queueData) {
   try {
     const sheet = getSheet(QUEUE_SHEET_NAME);
@@ -1836,7 +1902,7 @@ function addQueue(queueData) {
         }
         return 'skip';
       }
-      if (header === 'translatestatus') return queueData.translatestatus || 'รอเริ่ม';
+      if (header === 'translatestatus') return resolveInitialTranslateStatus_(queueData, manga);
       if (header === 'typesetstatus') return queueData.typesetstatus || 'รอเริ่ม';
       if (header === 'publishstatus') return queueData.publishstatus || 'รอเริ่ม';
       if (header === 'poststatus') return queueData.poststatus || 'รอเริ่ม';
@@ -1947,6 +2013,8 @@ function updateQueueStep(queueId, step, status, assignee, link, note, typesetTyp
           if (!isDoneStatusValue_(oldStatus) || !existingTime || String(existingTime).trim() === '') {
             sheet.getRange(rowNum, timeCol).setValue(new Date());
           }
+        } else if (step.toLowerCase() === 'glossary' && timeCol > 0) {
+          sheet.getRange(rowNum, timeCol).setValue('');
         }
         
         if (step.toLowerCase() === 'publish' && status === 'เสร็จแล้ว') {
@@ -1959,9 +2027,31 @@ function updateQueueStep(queueId, step, status, assignee, link, note, typesetTyp
           }
         }
 
+        if (step.toLowerCase() === 'upload' && isDoneStatusValue_(status) && !isDoneStatusValue_(oldStatus)) {
+          const rowMangaId = headers.indexOf('mangaid') !== -1 ? data[i][headers.indexOf('mangaid')] : '';
+          const mangaObj = getMangaById(rowMangaId);
+          const transStatusCol = headers.indexOf('translatestatus') + 1;
+          if (transStatusCol > 0 && shouldAutoSetTranslateInProgress_(data[i][transStatusCol - 1], mangaObj)) {
+            sheet.getRange(rowNum, transStatusCol).setValue('กำลังทำ');
+          }
+        }
+
         if (step.toLowerCase() === 'translate') {
           const effectiveAssignee = assignee !== undefined ? assignee : data[i][headers.indexOf('translatorname')];
           const transStr = String(effectiveAssignee || '').toLowerCase();
+          const rowMangaId = headers.indexOf('mangaid') !== -1 ? data[i][headers.indexOf('mangaid')] : '';
+          let mangaObj = null;
+
+          if (isDoneStatusValue_(status) && !isDoneStatusValue_(oldStatus)) {
+            mangaObj = getMangaById(rowMangaId);
+            if (mangaObj && String(mangaObj.translationdocurl || '').trim() !== '') {
+              const glossaryStatusCol = headers.indexOf('glossarystatus') + 1;
+              const glossaryTimeCol = headers.indexOf('glossarytime') + 1;
+              if (glossaryStatusCol > 0) sheet.getRange(rowNum, glossaryStatusCol).setValue('รออัปเดต');
+              if (glossaryTimeCol > 0) sheet.getRange(rowNum, glossaryTimeCol).setValue('');
+            }
+          }
+
           const psdStatusCol = headers.indexOf('psdstatus') + 1;
           if (transStr.includes('pratchaya')) {
             const ocrStatusCol = headers.indexOf('ocrstatus') + 1;
@@ -1973,9 +2063,8 @@ function updateQueueStep(queueId, step, status, assignee, link, note, typesetTyp
             const currentPsd = psdStatusCol > 0 ? String(data[i][psdStatusCol - 1] || '').trim() : '';
             if (currentPsd !== 'เสร็จแล้ว' && currentPsd !== 'กำลังทำ') {
               const rowWorkLink = data[i][headers.indexOf('worklink')];
-              const rowMangaId = data[i][headers.indexOf('mangaid')];
               const rowChapter = data[i][headers.indexOf('chapter')];
-              const mangaObj = getMangaById(rowMangaId);
+              if (!mangaObj) mangaObj = getMangaById(rowMangaId);
               const targetDocUrl = mangaObj ? (mangaObj.translationdocurl || '') : '';
 
               if (psdStatusCol > 0) sheet.getRange(rowNum, psdStatusCol).setValue('กำลังทำ');
@@ -2031,7 +2120,7 @@ function updateQueueStep(queueId, step, status, assignee, link, note, typesetTyp
           }
         }
         
-        if (isDoneStatusValue_(status)) {
+        if (isDoneStatusValue_(status) && step.toLowerCase() !== 'glossary') {
           if (!isDoneStatusValue_(oldStatus)) {
             
             try {
@@ -2139,6 +2228,8 @@ function bulkUpdateQueueStep(queueIds, step, status, assignee) {
     const mangaIdColIndex = headers.indexOf('mangaid');
     const chapterColIndex = headers.indexOf('chapter');
     const postStatusColIndex = headers.indexOf('poststatus');
+    const glossaryStatusColIndex = headers.indexOf('glossarystatus');
+    const glossaryTimeColIndex = headers.indexOf('glossarytime');
 
     if (statusColIndex === -1) {
       return { error: 'ไม่พบคอลัมน์สำหรับขั้นตอน: ' + step };
@@ -2150,6 +2241,14 @@ function bulkUpdateQueueStep(queueIds, step, status, assignee) {
     let bulkPsdDispatchedCount = 0;
     const finishedItems = [];
     const shouldUpdateAssignee = assignee !== undefined && assignee !== null && assignee !== '' && assignee !== '__KEEP__';
+    let mangaMap = null;
+    if ((stepLower === 'translate' || stepLower === 'upload') && isDoneStatusValue_(status)) {
+      const mangaList = getMangaList();
+      mangaMap = {};
+      for (let m = 0; m < mangaList.length; m++) {
+        mangaMap[String(mangaList[m].mangaid)] = mangaList[m];
+      }
+    }
 
     for (let i = 1; i < data.length; i++) {
       const currentId = data[i][0].toString().trim();
@@ -2165,8 +2264,27 @@ function bulkUpdateQueueStep(queueIds, step, status, assignee) {
           }
         }
 
+        if (stepLower === 'upload' && isDoneStatusValue_(status) && !isDoneStatusValue_(oldStatus)) {
+          const rowMangaId = mangaIdColIndex !== -1 ? data[i][mangaIdColIndex] : '';
+          const mangaObj = (mangaMap && rowMangaId !== '') ? (mangaMap[String(rowMangaId)] || null) : null;
+          const transStatusColIndex = headers.indexOf('translatestatus');
+          if (transStatusColIndex !== -1 && shouldAutoSetTranslateInProgress_(data[i][transStatusColIndex], mangaObj)) {
+            data[i][transStatusColIndex] = 'กำลังทำ';
+          }
+        }
+
         if (stepLower === 'translate') {
           const transStr = String((shouldUpdateAssignee ? assignee : data[i][headers.indexOf('translatorname')]) || '').toLowerCase();
+          const rowMangaId = mangaIdColIndex !== -1 ? data[i][mangaIdColIndex] : '';
+          const mangaObj = (mangaMap && rowMangaId !== '') ? (mangaMap[String(rowMangaId)] || null) : null;
+
+          if (isDoneStatusValue_(status) && !isDoneStatusValue_(oldStatus)) {
+            if (mangaObj && String(mangaObj.translationdocurl || '').trim() !== '') {
+              if (glossaryStatusColIndex !== -1) data[i][glossaryStatusColIndex] = 'รออัปเดต';
+              if (glossaryTimeColIndex !== -1) data[i][glossaryTimeColIndex] = '';
+            }
+          }
+
           const psdStatusColIndex = headers.indexOf('psdstatus');
           if (transStr.includes('pratchaya')) {
             const ocrStatusColIndex = headers.indexOf('ocrstatus');
@@ -2187,16 +2305,15 @@ function bulkUpdateQueueStep(queueIds, step, status, assignee) {
 
                 try {
                   const rowWorkLink = data[i][headers.indexOf('worklink')];
-                  const rowMangaId = data[i][headers.indexOf('mangaid')];
                   const rowChapter = data[i][headers.indexOf('chapter')];
-                  const mangaObj = getMangaById(rowMangaId);
+                  const psdMangaObj = mangaObj || getMangaById(rowMangaId);
                   triggerExportPsdWorkflow({
                     queueId: currentId,
                     workLink: rowWorkLink,
                     mangaId: rowMangaId,
-                    mangaName: mangaObj ? mangaObj.manganame : '',
+                    mangaName: psdMangaObj ? psdMangaObj.manganame : '',
                     chapterNum: rowChapter,
-                    docUrl: mangaObj ? (mangaObj.translationdocurl || '') : ''
+                    docUrl: psdMangaObj ? (psdMangaObj.translationdocurl || '') : ''
                   });
                 } catch (be) {
                   console.warn('Auto-dispatch Export PSD error in bulkUpdateQueueStep:', be);
@@ -2237,9 +2354,11 @@ function bulkUpdateQueueStep(queueIds, step, status, assignee) {
           if (!isDoneStatusValue_(oldStatus) || !existingTime || String(existingTime).trim() === '') {
             data[i][timeColIndex] = now;
           }
+        } else if (stepLower === 'glossary' && timeColIndex !== -1) {
+          data[i][timeColIndex] = '';
         }
 
-        if (isDoneStatusValue_(status) && !isDoneStatusValue_(oldStatus)) {
+        if (isDoneStatusValue_(status) && !isDoneStatusValue_(oldStatus) && stepLower !== 'glossary') {
           const mangaId = mangaIdColIndex !== -1 ? data[i][mangaIdColIndex] : '';
           const chapter = chapterColIndex !== -1 ? data[i][chapterColIndex] : '';
           const mangaName = getMangaNameById(mangaId);
@@ -2500,6 +2619,21 @@ function updateFullQueueItem(queueId, updateData) {
         updateCell('ocrstatus', updateData.ocrstatus);
         updateCell('extractstatus', updateData.extractstatus);
         updateCell('translatestatus', updateData.translatestatus);
+        let effectiveTransStatusOverride;
+        const uploadIdx = headers.indexOf('uploadstatus');
+        const oldUploadStatus = uploadIdx !== -1 ? data[i][uploadIdx] : '';
+        if (updateData.uploadstatus !== undefined && isDoneStatusValue_(updateData.uploadstatus) && !isDoneStatusValue_(oldUploadStatus)) {
+          const mangaIdForUpload = headers.indexOf('mangaid') !== -1 ? data[i][headers.indexOf('mangaid')] : '';
+          const uploadMangaObj = getMangaById(mangaIdForUpload);
+          const transIdx = headers.indexOf('translatestatus');
+          const effTransForUpload = updateData.translatestatus !== undefined
+            ? updateData.translatestatus
+            : (transIdx !== -1 ? data[i][transIdx] : '');
+          if (transIdx !== -1 && shouldAutoSetTranslateInProgress_(effTransForUpload, uploadMangaObj)) {
+            updateCell('translatestatus', 'กำลังทำ');
+            effectiveTransStatusOverride = 'กำลังทำ';
+          }
+        }
         if (updateData.translatetime !== undefined) {
           updateCell('translatetime', updateData.translatetime ? new Date(updateData.translatetime) : '');
         }
@@ -2509,6 +2643,15 @@ function updateFullQueueItem(queueId, updateData) {
         updateCell('typesetstatus', updateData.typesetstatus);
         updateCell('publishstatus', updateData.publishstatus);
         updateCell('poststatus', updateData.poststatus);
+        updateCell('glossarystatus', updateData.glossarystatus);
+        if (updateData.glossarytime !== undefined) {
+          updateCell('glossarytime', updateData.glossarytime ? new Date(updateData.glossarytime) : '');
+        } else if (updateData.glossarystatus !== undefined && !isDoneStatusValue_(updateData.glossarystatus)) {
+          const gSt = String(updateData.glossarystatus || '').trim();
+          if (gSt === '' || gSt === 'รออัปเดต' || gSt === 'กำลังอัปเดต') {
+            updateCell('glossarytime', '');
+          }
+        }
 
         updateCell('uploadername', updateData.uploadername);
         updateCell('extractorname', updateData.extractorname);
@@ -2528,7 +2671,7 @@ function updateFullQueueItem(queueId, updateData) {
         updateCell('postername', updateData.postername);
 
         // Automatically record step completion timestamps before notification logic
-        const allStepStatusFields = ['uploadstatus', 'ocrstatus', 'extractstatus', 'translatestatus', 'psdstatus', 'typesetstatus', 'publishstatus', 'poststatus'];
+        const allStepStatusFields = ['uploadstatus', 'ocrstatus', 'extractstatus', 'translatestatus', 'psdstatus', 'typesetstatus', 'publishstatus', 'poststatus', 'glossarystatus'];
         allStepStatusFields.forEach(field => {
           const stepKey = field.replace('status', '');
           const timeHeader = stepKey + 'time';
@@ -2604,19 +2747,37 @@ function updateFullQueueItem(queueId, updateData) {
 
         // Auto-dispatch Export PSD if translatestatus is set to 'เสร็จแล้ว'
         try {
-          const effTransSt = updateData.translatestatus !== undefined ? updateData.translatestatus : data[i][headers.indexOf('translatestatus')];
+          const effTransSt = effectiveTransStatusOverride !== undefined
+            ? effectiveTransStatusOverride
+            : (updateData.translatestatus !== undefined ? updateData.translatestatus : data[i][headers.indexOf('translatestatus')]);
+          const oldTransSt = data[i][headers.indexOf('translatestatus')];
           const effTransName = String((updateData.translatorname !== undefined ? updateData.translatorname : data[i][headers.indexOf('translatorname')]) || '').toLowerCase();
           const effPsdSt = String((updateData.psdstatus !== undefined ? updateData.psdstatus : data[i][headers.indexOf('psdstatus')]) || '').trim();
           const effTypesetSt = String((updateData.typesetstatus !== undefined ? updateData.typesetstatus : data[i][headers.indexOf('typesetstatus')]) || '').trim();
+          const effMangaId = data[i][headers.indexOf('mangaid')];
+          let mangaObj = null;
+
+          if (
+            updateData.translatestatus !== undefined &&
+            isDoneStatusValue_(updateData.translatestatus) &&
+            !isDoneStatusValue_(oldTransSt) &&
+            updateData.glossarystatus === undefined
+          ) {
+            mangaObj = getMangaById(effMangaId);
+            if (mangaObj && String(mangaObj.translationdocurl || '').trim() !== '') {
+              updateCell('glossarystatus', 'รออัปเดต');
+              updateCell('glossarytime', '');
+            }
+          }
+
           if (effTransName.includes('pratchaya')) {
             updateCell('ocrstatus', 'skip');
             updateCell('extractstatus', 'skip');
             updateCell('psdstatus', 'skip');
           } else if (effTransSt === 'เสร็จแล้ว' && effTypesetSt !== 'เสร็จแล้ว' && effPsdSt !== 'เสร็จแล้ว' && effPsdSt !== 'กำลังทำ' && effPsdSt.toLowerCase() !== 'skip') {
             const effWorkLink = updateData.worklink !== undefined ? updateData.worklink : data[i][headers.indexOf('worklink')];
-            const effMangaId = data[i][headers.indexOf('mangaid')];
             const effChap = updateData.chapter !== undefined ? updateData.chapter : data[i][headers.indexOf('chapter')];
-            const mangaObj = getMangaById(effMangaId);
+            if (!mangaObj) mangaObj = getMangaById(effMangaId);
             updateCell('psdstatus', 'กำลังทำ');
             updateCell('psdtime', new Date());
             updateCell('psdname', 'GitHub Actions');
@@ -5803,6 +5964,313 @@ function hourlyRawTrackerJob() {
  * by comparing against previous numbered chapters and currentChap in system.
  * Also filters out non-chapter noise (avatar URLs, timestamps, etc.).
  */
+/**
+ * Extract raw KuaiKan chapter entries ({ comicId, title }) from topic HTML.
+ * Primary: safely parse window.__NUXT__ IIFE without eval so hoisted/deduplicated
+ * parameters (e.g. Ch.1 id:h) and Array(n) args resolve accurately.
+ * Fallback: legacy -w750.jpg comicEntryRegex when __NUXT__ yields 0 items.
+ */
+function extractKuaikanRawChaptersFromHtml_(html) {
+  const htmlStr = String(html || '');
+  if (!htmlStr) return [];
+
+  function findMatchingDelim_(str, openIdx, openChar, closeChar) {
+    let depth = 0;
+    let quote = null;
+    let escaped = false;
+    for (let i = openIdx; i < str.length; i++) {
+      const ch = str[i];
+      if (quote) {
+        if (escaped) {
+          escaped = false;
+        } else if (ch === '\\') {
+          escaped = true;
+        } else if (ch === quote) {
+          quote = null;
+        }
+        continue;
+      }
+      if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === openChar) {
+        depth++;
+      } else if (ch === closeChar) {
+        depth--;
+        if (depth === 0) return i;
+      }
+    }
+    return -1;
+  }
+
+  function splitTopLevelComma_(str) {
+    const parts = [];
+    let start = 0;
+    let parenDepth = 0;
+    let bracketDepth = 0;
+    let braceDepth = 0;
+    let quote = null;
+    let escaped = false;
+    for (let i = 0; i < str.length; i++) {
+      const ch = str[i];
+      if (quote) {
+        if (escaped) {
+          escaped = false;
+        } else if (ch === '\\') {
+          escaped = true;
+        } else if (ch === quote) {
+          quote = null;
+        }
+        continue;
+      }
+      if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === '(') {
+        parenDepth++;
+      } else if (ch === ')') {
+        parenDepth--;
+      } else if (ch === '[') {
+        bracketDepth++;
+      } else if (ch === ']') {
+        bracketDepth--;
+      } else if (ch === '{') {
+        braceDepth++;
+      } else if (ch === '}') {
+        braceDepth--;
+      } else if (ch === ',' && parenDepth === 0 && bracketDepth === 0 && braceDepth === 0) {
+        parts.push(str.slice(start, i));
+        start = i + 1;
+      }
+    }
+    if (start < str.length || parts.length > 0) {
+      const tail = str.slice(start);
+      if (tail.trim().length > 0 || parts.length > 0) {
+        parts.push(tail);
+      }
+    }
+    return parts;
+  }
+
+  function unescapeJsString_(inner) {
+    let out = '';
+    for (let i = 0; i < inner.length; i++) {
+      const ch = inner[i];
+      if (ch !== '\\' || i + 1 >= inner.length) {
+        out += ch;
+        continue;
+      }
+      const next = inner[++i];
+      if (next === 'u' && i + 4 < inner.length) {
+        const hex = inner.slice(i + 1, i + 5);
+        if (/^[0-9a-fA-F]{4}$/.test(hex)) {
+          out += String.fromCharCode(parseInt(hex, 16));
+          i += 4;
+          continue;
+        }
+      } else if (next === 'x' && i + 2 < inner.length) {
+        const hex = inner.slice(i + 1, i + 3);
+        if (/^[0-9a-fA-F]{2}$/.test(hex)) {
+          out += String.fromCharCode(parseInt(hex, 16));
+          i += 2;
+          continue;
+        }
+      }
+      switch (next) {
+        case 'n': out += '\n'; break;
+        case 'r': out += '\r'; break;
+        case 't': out += '\t'; break;
+        case 'b': out += '\b'; break;
+        case 'f': out += '\f'; break;
+        case 'v': out += '\v'; break;
+        case '0': out += '\0'; break;
+        default: out += next; break;
+      }
+    }
+    return out;
+  }
+
+  function decodeNuxtLiteral_(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return null;
+    const first = s[0];
+    if ((first === '"' || first === "'") && s.length >= 2) {
+      let escaped = false;
+      let closeIdx = -1;
+      for (let i = 1; i < s.length; i++) {
+        const ch = s[i];
+        if (escaped) {
+          escaped = false;
+        } else if (ch === '\\') {
+          escaped = true;
+        } else if (ch === first) {
+          closeIdx = i;
+          break;
+        }
+      }
+      if (closeIdx !== s.length - 1) return null;
+      if (first === '"') {
+        try {
+          return JSON.parse(s);
+        } catch (e) {
+          return unescapeJsString_(s.slice(1, -1));
+        }
+      }
+      return unescapeJsString_(s.slice(1, -1));
+    }
+    if (/^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(s)) {
+      return s;
+    }
+    return null;
+  }
+
+  const identRegex = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+
+  function resolveNuxtValue_(raw, paramMap) {
+    const s = String(raw || '').trim();
+    if (!s) return null;
+    if (identRegex.test(s)) {
+      return Object.prototype.hasOwnProperty.call(paramMap, s) ? paramMap[s] : null;
+    }
+    return decodeNuxtLiteral_(s);
+  }
+
+  const rawChapters = [];
+  const seenIds = Object.create(null);
+
+  const nuxtStartRegex = /window\.__NUXT__\s*=\s*\(\s*function\s*\(/g;
+  let nuxtMatch;
+  while ((nuxtMatch = nuxtStartRegex.exec(htmlStr)) !== null) {
+    const openParamIdx = nuxtMatch.index + nuxtMatch[0].length - 1;
+    const closeParamIdx = findMatchingDelim_(htmlStr, openParamIdx, '(', ')');
+    if (closeParamIdx === -1) continue;
+
+    let openBodyIdx = closeParamIdx + 1;
+    while (openBodyIdx < htmlStr.length && /\s/.test(htmlStr[openBodyIdx])) openBodyIdx++;
+    if (htmlStr[openBodyIdx] !== '{') continue;
+    const closeBodyIdx = findMatchingDelim_(htmlStr, openBodyIdx, '{', '}');
+    if (closeBodyIdx === -1) continue;
+
+    let openArgsIdx = closeBodyIdx + 1;
+    while (openArgsIdx < htmlStr.length && /\s/.test(htmlStr[openArgsIdx])) openArgsIdx++;
+    if (htmlStr[openArgsIdx] !== '(') continue;
+    const closeArgsIdx = findMatchingDelim_(htmlStr, openArgsIdx, '(', ')');
+    if (closeArgsIdx === -1) continue;
+
+    const paramListStr = htmlStr.slice(openParamIdx + 1, closeParamIdx);
+    const paramNames = paramListStr.split(',').map(function(p) { return p.trim(); }).filter(Boolean);
+    const bodyStr = htmlStr.slice(openBodyIdx + 1, closeBodyIdx);
+    const argsStr = htmlStr.slice(openArgsIdx + 1, closeArgsIdx);
+    const rawArgs = splitTopLevelComma_(argsStr);
+
+    const paramMap = Object.create(null);
+    const mapCount = Math.min(paramNames.length, rawArgs.length);
+    for (let i = 0; i < mapCount; i++) {
+      if (identRegex.test(paramNames[i])) {
+        const decoded = decodeNuxtLiteral_(rawArgs[i]);
+        if (decoded !== null) {
+          paramMap[paramNames[i]] = decoded;
+        }
+      }
+    }
+
+    // Scan body for every comics:[...] outside string literals
+    let quote = null;
+    let escaped = false;
+    for (let i = 0; i < bodyStr.length; i++) {
+      const ch = bodyStr[i];
+      if (quote) {
+        if (escaped) {
+          escaped = false;
+        } else if (ch === '\\') {
+          escaped = true;
+        } else if (ch === quote) {
+          quote = null;
+        }
+        continue;
+      }
+      if (ch === '"' || ch === "'") {
+        quote = ch;
+        continue;
+      }
+      if (ch !== 'c') continue;
+      if (i > 0 && /[\w$]/.test(bodyStr[i - 1])) continue;
+      const keyMatch = bodyStr.slice(i, i + 20).match(/^comics\s*:\s*\[/);
+      if (!keyMatch) continue;
+
+      const openArrIdx = i + keyMatch[0].length - 1;
+      const closeArrIdx = findMatchingDelim_(bodyStr, openArrIdx, '[', ']');
+      if (closeArrIdx === -1) continue;
+
+      const arrContent = bodyStr.slice(openArrIdx + 1, closeArrIdx);
+      let j = 0;
+      let arrQuote = null;
+      let arrEscaped = false;
+      while (j < arrContent.length) {
+        const ac = arrContent[j];
+        if (arrQuote) {
+          if (arrEscaped) {
+            arrEscaped = false;
+          } else if (ac === '\\') {
+            arrEscaped = true;
+          } else if (ac === arrQuote) {
+            arrQuote = null;
+          }
+          j++;
+          continue;
+        }
+        if (ac === '"' || ac === "'") {
+          arrQuote = ac;
+          j++;
+          continue;
+        }
+        if (ac === '{') {
+          const closeObjIdx = findMatchingDelim_(arrContent, j, '{', '}');
+          if (closeObjIdx === -1) break;
+          const objContent = arrContent.slice(j + 1, closeObjIdx);
+          const props = splitTopLevelComma_(objContent);
+          let comicId = null;
+          let title = null;
+          for (let p = 0; p < props.length; p++) {
+            const propMatch = props[p].match(/^\s*(?:([A-Za-z_$][A-Za-z0-9_$]*)|"([^"]*)"|'([^']*)')\s*:\s*([\s\S]*)$/);
+            if (!propMatch) continue;
+            const key = propMatch[1] || propMatch[2] || propMatch[3];
+            if (key === 'id') {
+              comicId = resolveNuxtValue_(propMatch[4], paramMap);
+            } else if (key === 'title') {
+              title = resolveNuxtValue_(propMatch[4], paramMap);
+            }
+          }
+          const cidStr = comicId === null ? '' : String(comicId).trim();
+          const titleStr = title === null ? '' : String(title).trim();
+          if (/^\d{5,8}$/.test(cidStr) && titleStr && !seenIds[cidStr]) {
+            seenIds[cidStr] = true;
+            rawChapters.push({ comicId: cidStr, title: titleStr });
+          }
+          j = closeObjIdx + 1;
+          continue;
+        }
+        j++;
+      }
+      i = closeArrIdx;
+    }
+
+    if (rawChapters.length > 0) break;
+  }
+
+  if (rawChapters.length === 0) {
+    // Fallback for non-NUXT or legacy HTML: only -w750.jpg chapter covers, never -w180 user avatars
+    const comicEntryRegex = /(\d{5,8}),"([^"]*?)","https:\\u002F\\u002F[^"]*?kkmh\.com\\u002Fimage\\u002F[^"]*?-w750\.jpg"/g;
+    let m;
+    while ((m = comicEntryRegex.exec(htmlStr)) !== null) {
+      if (!seenIds[m[1]]) {
+        seenIds[m[1]] = true;
+        rawChapters.push({ comicId: m[1], title: m[2] });
+      }
+    }
+  }
+
+  return rawChapters;
+}
+
 function resolveKuaikanChapterNumbers_(rawChapters, currentChap) {
   const resolved = [];
   const seenIds = {};
@@ -6056,13 +6524,8 @@ function getRawTrackerPendingChapters(targetTrackerId) {
         const topicId = cand.topicId;
         try {
           const html = resp.getContentText();
-          // Extract comic entries (comicId, title) including unnumbered latest chapters (only -w750.jpg chapter covers, never -w180 user avatars)
-          const rawChapters = [];
-          const comicEntryRegex = /(\d{5,8}),"([^"]*?)","https:\\u002F\\u002F[^"]*?kkmh\.com\\u002Fimage\\u002F[^"]*?-w750\.jpg"/g;
-          let m;
-          while ((m = comicEntryRegex.exec(html)) !== null) {
-            rawChapters.push({ comicId: m[1], title: m[2] });
-          }
+          // Extract comic entries (comicId, title) via safe __NUXT__ parser (fallback to -w750.jpg regex)
+          const rawChapters = extractKuaikanRawChaptersFromHtml_(html);
           const chapterMatches = resolveKuaikanChapterNumbers_(rawChapters, currentChap);
           const maxParsedNum = chapterMatches.length > 0 ? chapterMatches[chapterMatches.length - 1].chapterNum : 0;
           const kkKey = String(item.mangaid);

@@ -2,6 +2,14 @@ import * as React from "react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -19,6 +27,7 @@ import {
   QUEUE_STEPS,
   extractStepLinks,
   formatDuration,
+  formatGlossaryStatusDisplay,
   getChapterCount,
   getQueueCurrentStep,
   getQueueItemDate,
@@ -29,9 +38,19 @@ import {
   matchesStepFilter,
   resolveTypesetterName,
   parseQueueDate,
+  ACTOR_ROLE_OPTIONS,
+  getActorRoleShortLabel,
+  resolveActorAssigneeFilter,
+  resolveActorRoleStepFilter,
   resolveMangaName,
 } from "@/lib/utils"
-import { callGasApi, getActorName, setActorName } from "@/api/gasClient"
+import {
+  type QueueSortMode,
+  QUEUE_SORT_MODE_STORAGE_KEY,
+  normalizeQueueSortMode,
+  sortQueueItems,
+} from "@/lib/queueSort"
+import { callGasApi, getActorName, getActorRole, setActorName, setActorRole } from "@/api/gasClient"
 import { AuditLogModal } from "@/components/modals/AuditLogModal"
 import { useGitHubActionsStatus } from "@/lib/useGitHubActionsStatus"
 import { AutoOcrStatusBanner } from "@/components/ui/AutoOcrStatusBanner"
@@ -51,6 +70,9 @@ import {
   Play,
   History,
   UserCircle,
+  Flame,
+  ListOrdered,
+  Clock,
 } from "lucide-react"
 
 interface QueueViewProps {
@@ -86,10 +108,33 @@ export function QueueView({
   const [search, setSearch] = React.useState("")
   const [completionFilter, setCompletionFilter] = React.useState("incomplete")
   const [statusFilter, setStatusFilter] = React.useState<"all" | "กำลังทำ" | "รอเริ่ม" | "เสร็จแล้ว">("all")
-  const [stepFilter, setStepFilter] = React.useState("all")
+  const [actorRole, setActorRoleState] = React.useState(() => getActorRole())
+  const [stepFilter, setStepFilter] = React.useState(() =>
+    resolveActorRoleStepFilter(getActorRole())
+  )
   const [urgentFilter, setUrgentFilter] = React.useState("all")
-  const [assigneeFilter, setAssigneeFilter] = React.useState("all")
+  const [assigneeFilter, setAssigneeFilter] = React.useState(() =>
+    resolveActorAssigneeFilter(getActorName(), teamList)
+  )
+  const hasUserManuallyChangedAssigneeRef = React.useRef(false)
+  const hasAutoAppliedActorRef = React.useRef(assigneeFilter !== "all")
   const [showPublishPost, setShowPublishPost] = React.useState(true)
+  const [sortMode, setSortMode] = React.useState<QueueSortMode>(() => {
+    try {
+      return normalizeQueueSortMode(window.localStorage.getItem(QUEUE_SORT_MODE_STORAGE_KEY))
+    } catch {
+      return "by_series"
+    }
+  })
+
+  const handleSortModeChange = (next: QueueSortMode) => {
+    setSortMode(next)
+    try {
+      window.localStorage.setItem(QUEUE_SORT_MODE_STORAGE_KEY, next)
+    } catch {
+      // Ignore storage write failures (e.g. private browsing / quota exceeded)
+    }
+  }
   const { isAnyRunning, isKuaikanRunning, latestActiveRun } = useGitHubActionsStatus()
 
   const handleOcrQueueRefresh = async () => {
@@ -122,12 +167,46 @@ export function QueueView({
   const [auditTitle, setAuditTitle] = React.useState<string | undefined>(undefined)
   const [deletingIds, setDeletingIds] = React.useState<Set<string>>(new Set())
   const [actor, setActor] = React.useState(getActorName())
+  const [actorModalOpen, setActorModalOpen] = React.useState(false)
+  const [actorDraft, setActorDraft] = React.useState("")
+  const [actorRoleDraft, setActorRoleDraft] = React.useState("")
+  React.useEffect(() => {
+    if (!hasUserManuallyChangedAssigneeRef.current && !hasAutoAppliedActorRef.current) {
+      const matched = resolveActorAssigneeFilter(actor, teamList)
+      if (matched !== "all") {
+        setAssigneeFilter(matched)
+        hasAutoAppliedActorRef.current = true
+      }
+    }
+  }, [actor, teamList])
   const handleSetActor = () => {
-    const name = window.prompt("ชื่อผู้ใช้งาน (บันทึกในประวัติการแก้ไข):", actor || "")
-    if (name === null) return
-    setActorName(name)
-    setActor(name.trim())
+    setActorDraft(actor || "")
+    setActorRoleDraft(actorRole || "")
+    setActorModalOpen(true)
   }
+  const handleSaveActor = (e?: React.FormEvent) => {
+    if (e) e.preventDefault()
+    const trimmedName = actorDraft.trim()
+    const trimmedRole = actorRoleDraft.trim()
+    setActorName(trimmedName)
+    setActor(trimmedName)
+    setActorRole(trimmedRole)
+    setActorRoleState(trimmedRole)
+    hasUserManuallyChangedAssigneeRef.current = false
+    const matched = resolveActorAssigneeFilter(trimmedName, teamList)
+    setAssigneeFilter(matched)
+    hasAutoAppliedActorRef.current = matched !== "all"
+    const nextStep = resolveActorRoleStepFilter(trimmedRole)
+    setStepFilter(nextStep)
+    if (nextStep === "all") {
+      setShowPublishPost(true)
+    } else if (completionFilter === "complete") {
+      setCompletionFilter("incomplete")
+    }
+    setActorModalOpen(false)
+  }
+  const draftResolvedStep = resolveActorRoleStepFilter(actorRoleDraft)
+  const draftRoleShortLabel = getActorRoleShortLabel(actorRoleDraft)
   const openAudit = (qid?: string, title?: string) => {
     setAuditQid(qid)
     setAuditTitle(title)
@@ -301,6 +380,21 @@ export function QueueView({
   const publishPostCount = React.useMemo(() => {
     return queueStats.waitPublish + queueStats.waitPost
   }, [queueStats.waitPublish, queueStats.waitPost])
+
+  // Count incomplete urgent tasks for the 1-click urgent filter badge
+  const urgentCount = React.useMemo(() => {
+    const mangaMap = new Map<string, any>()
+    for (const m of mangaList || []) {
+      if (m.mangaid != null) mangaMap.set(String(m.mangaid), m)
+    }
+    let count = 0
+    for (const q of queueList) {
+      if (isStepDone(q.poststatus)) continue
+      const manga = q.mangaid != null ? mangaMap.get(String(q.mangaid)) : undefined
+      if (isUrgentManga(manga)) count += 1
+    }
+    return count
+  }, [queueList, mangaList])
 
   // Filtered Queue
   const filteredQueue = React.useMemo(() => {
@@ -537,21 +631,7 @@ export function QueueView({
       return true
     })
 
-    // If stepFilter is "all" and showPublishPost is enabled, sort publish & post tasks to the very bottom
-    if (stepFilter === "all" && showPublishPost) {
-      result.sort((a, b) => {
-        const stepA = getQueueCurrentStep(a)
-        const stepB = getQueueCurrentStep(b)
-        const isPubPostA = stepA === "publish" || stepA === "post"
-        const isPubPostB = stepB === "publish" || stepB === "post"
-        if (isPubPostA !== isPubPostB) {
-          return isPubPostA ? 1 : -1 // Push publish & post to bottom
-        }
-        return 0
-      })
-    }
-
-    return result
+    return sortQueueItems(result, sortMode, mangaList, stepFilter === "all" && showPublishPost)
   }, [
     queueList,
     mangaList,
@@ -564,6 +644,7 @@ export function QueueView({
     assigneeFilter,
     urgentFilter,
     showPublishPost,
+    sortMode,
     defaultTypesetterName,
   ])
 
@@ -931,8 +1012,18 @@ export function QueueView({
               </>
             )}
           </Button>
-          <Button variant="outline" onClick={handleSetActor} title="ตั้งชื่อผู้ใช้งานสำหรับบันทึกประวัติ">
-            <UserCircle className="h-4 w-4" /> {actor || "ตั้งชื่อผู้ใช้"}
+          <Button
+            variant="outline"
+            onClick={handleSetActor}
+            title="ตั้งค่าชื่อเครื่องและตำแหน่งประจำเครื่อง"
+          >
+            <UserCircle className="h-4 w-4" />
+            <span>{actor || "ตั้งชื่อผู้ใช้"}</span>
+            {actorRole && (
+              <span className="text-xs font-medium text-indigo-300/90">
+                • {getActorRoleShortLabel(actorRole) || actorRole}
+              </span>
+            )}
           </Button>
           <Button variant="outline" onClick={() => openAudit()}>
             <History className="h-4 w-4" /> ประวัติการแก้ไข
@@ -1058,15 +1149,23 @@ export function QueueView({
           </select>
 
           <div className="flex gap-2">
-            <select
-              className="flex h-10 w-full rounded-lg border border-[#26334d] bg-[#0b1120] px-2.5 py-2 text-sm text-slate-100"
-              value={urgentFilter}
-              onChange={(e) => setUrgentFilter(e.target.value)}
+            <Button
+              type="button"
+              variant={urgentFilter === "urgent" ? "secondary" : "outline"}
+              onClick={() =>
+                setUrgentFilter((prev) => (prev === "urgent" ? "all" : "urgent"))
+              }
+              aria-pressed={urgentFilter === "urgent"}
+              className={`h-10 w-full px-2.5 text-xs font-semibold gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                urgentFilter === "urgent"
+                  ? "bg-orange-600 hover:bg-orange-700 text-white border-orange-500 shadow-sm"
+                  : "border-orange-500/40 bg-orange-950/20 text-orange-300 hover:bg-orange-900/30"
+              }`}
+              title="คลิกเพื่อกรองเฉพาะงานด่วน"
             >
-              <option value="all">ความด่วน: ทั้งหมด</option>
-              <option value="urgent">🔥 งานด่วน</option>
-              <option value="normal">งานปกติ</option>
-            </select>
+              <Flame className="h-4 w-4 shrink-0" />
+              <span>เฉพาะงานด่วน ({urgentCount})</span>
+            </Button>
           </div>
         </div>
 
@@ -1076,7 +1175,10 @@ export function QueueView({
               <SearchableSelect
                 options={assigneeOptions}
                 value={assigneeFilter}
-                onChange={(v) => setAssigneeFilter(v || "all")}
+                onChange={(v) => {
+                  hasUserManuallyChangedAssigneeRef.current = true
+                  setAssigneeFilter(v || "all")
+                }}
                 placeholder="ทีมงาน: ทั้งหมด"
                 searchPlaceholder="ค้นหาทีมงาน..."
               />
@@ -1147,6 +1249,38 @@ export function QueueView({
                 </>
               )}
             </Button>
+
+            {/* Sort Mode Segmented Toggle: ตามเรื่อง (1, 2, 3) vs Timeline (มาก่อนทำก่อน) */}
+            <div
+              className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-[#26334d] bg-[#0b1120] p-1"
+              role="group"
+              aria-label="โหมดการเรียงคิวงาน"
+            >
+              {(
+                [
+                  { value: "by_series", label: "ตามเรื่อง (1, 2, 3)", Icon: ListOrdered },
+                  { value: "timeline", label: "Timeline (มาก่อนทำก่อน)", Icon: Clock },
+                ] as const
+              ).map(({ value, label, Icon }) => {
+                const isActive = sortMode === value
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => handleSortModeChange(value)}
+                    className={`inline-flex h-8 items-center gap-1.5 px-2.5 rounded-md text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
+                      isActive
+                        ? "bg-indigo-600 text-white shadow-sm"
+                        : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/70"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span>{label}</span>
+                  </button>
+                )
+              })}
+            </div>
           </div>
 
           {/* Bulk Action Controls */}
@@ -1513,6 +1647,24 @@ export function QueueView({
                           </div>
                         )}
                       </div>
+                      {(() => {
+                        const glossaryDisplay = formatGlossaryStatusDisplay(q.glossarystatus, q.glossarytime, q.translatestatus);
+                        if (!glossaryDisplay) return null;
+                        const glossaryClass =
+                          glossaryDisplay.tone === "pending"
+                            ? "text-amber-400/90"
+                            : glossaryDisplay.tone === "running"
+                            ? "text-sky-400/90"
+                            : "text-emerald-400/80";
+                        return (
+                          <div
+                            className={`text-[11px] mt-0.5 truncate max-w-[140px] ${glossaryClass}`}
+                            title={glossaryDisplay.text}
+                          >
+                            {glossaryDisplay.text}
+                          </div>
+                        );
+                      })()}
                       {renderStepLinks(q.worklink, "แปล")}
                     </TableCell>
 
@@ -1670,6 +1822,84 @@ export function QueueView({
           </TableBody>
         </Table>
       </Card>
+
+      <Dialog open={actorModalOpen} onOpenChange={setActorModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>ตั้งค่าชื่อเครื่อง & ตำแหน่งประจำเครื่อง</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSaveActor} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="actor-name-input">
+                ชื่อเครื่อง / ชื่อผู้ใช้งาน (บันทึกในประวัติการแก้ไข และฟีลเตอร์ทีมงานอัตโนมัติ)
+              </Label>
+              <Input
+                id="actor-name-input"
+                value={actorDraft}
+                onChange={(e) => setActorDraft(e.target.value)}
+                placeholder="เช่น Kikkuk, Tilly, หรือชื่อทีมงาน"
+                autoFocus
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="actor-role-select">
+                ตำแหน่งประจำเครื่อง (เลือกฟีลเตอร์ขั้นตอนอัตโนมัติเมื่อรีโหลด)
+              </Label>
+              <select
+                id="actor-role-select"
+                className="flex h-10 w-full rounded-lg border border-[#26334d] bg-[#0b1120] px-3 py-2 text-sm text-slate-100 cursor-pointer"
+                value={actorRoleDraft}
+                onChange={(e) => setActorRoleDraft(e.target.value)}
+              >
+                {ACTOR_ROLE_OPTIONS.map((opt) => (
+                  <option key={opt.value || "__empty__"} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <p className="rounded-lg border border-[#26334d] bg-[#0b1120]/70 px-3 py-2 text-xs text-slate-300">
+                {draftResolvedStep === "all" ? (
+                  <>
+                    เมื่อบันทึกหรือรีโหลดหน้า ระบบจะแสดงขั้นตอน:{" "}
+                    <span className="font-semibold text-indigo-300">ทั้งหมด</span>
+                  </>
+                ) : (
+                  <>
+                    เมื่อบันทึกหรือรีโหลดหน้า ระบบจะเลือกฟีลเตอร์ขั้นตอน:{" "}
+                    <span className="font-semibold text-indigo-300">
+                      {draftRoleShortLabel || actorRoleDraft}
+                    </span>{" "}
+                    <span className="text-slate-400">({draftResolvedStep})</span> อัตโนมัติ
+                  </>
+                )}
+              </p>
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button
+                type="button"
+                variant="ghost"
+                className="text-slate-400 hover:text-rose-300 sm:mr-auto"
+                onClick={() => {
+                  setActorDraft("")
+                  setActorRoleDraft("")
+                }}
+              >
+                ล้างค่า
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setActorModalOpen(false)}
+              >
+                ยกเลิก
+              </Button>
+              <Button type="submit">บันทึก</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <AuditLogModal open={auditOpen} onClose={() => setAuditOpen(false)} queueId={auditQid} title={auditTitle} />
 
