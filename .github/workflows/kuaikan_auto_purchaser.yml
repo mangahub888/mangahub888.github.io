@@ -37,7 +37,7 @@ permissions:
 
 jobs:
   kuaikan-playwright-purchase:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 180
 
     steps:
@@ -55,6 +55,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+          sudo rm -f /etc/apt/sources.list.d/microsoft*.list /etc/apt/sources.list.d/microsoft*.sources
           playwright install --with-deps chromium
 
       - name: Run KuaiKan Playwright Purchaser

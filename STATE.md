@@ -1,7 +1,7 @@
 # Workspace State
 
-- **Active Ticket:** `tickets/0058-auto-step-filter-by-actor-role.md`
+- **Active Ticket:** `tickets/0059-fix-playwright-ubuntu-apt-403.md`
 - **Status:** done
 - **Owner:** @coordinator
-- **Current Phase:** Completed — Cross-Model `/interrogate` Clean (`@verifier2` `ship`, `@interrogator` 0 findings) & Committed
-- **Updated:** 2026-12-20
+- **Current Phase:** Committed locally on `main` (`@verifier` verdict: `ship`); awaiting user confirmation to push and trigger remote check
+- **Updated:** 2026-12-21

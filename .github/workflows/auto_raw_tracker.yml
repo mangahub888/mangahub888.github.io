@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   stitch-and-upload:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 360 # รองรับการรันสูงสุด 6 ชั่วโมง
 
     steps:
@@ -40,6 +40,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install onnxruntime gdown
+          sudo rm -f /etc/apt/sources.list.d/microsoft*.list /etc/apt/sources.list.d/microsoft*.sources
           playwright install --with-deps chromium
 
       - name: Run Auto Raw Pipeline
