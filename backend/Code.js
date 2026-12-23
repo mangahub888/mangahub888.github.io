@@ -59,6 +59,11 @@ const CHAPLY_TIMELINE_SHEET_NAME = 'Chaply_Timeline_Summary';
 const TELEGRAM_BOT_TOKEN = getSecretProperty('TELEGRAM_BOT_TOKEN', '');
 const TELEGRAM_CHAT_ID = getSecretProperty('TELEGRAM_CHAT_ID', '');
 
+// --- LINE MESSAGING API CONFIGURATION ---
+const LINE_CHANNEL_ACCESS_TOKEN = getSecretProperty('LINE_CHANNEL_ACCESS_TOKEN', '');
+const LINE_GROUP_ID = getSecretProperty('LINE_GROUP_ID', '');
+const LINE_CHANNEL_SECRET = getSecretProperty('LINE_CHANNEL_SECRET', '');
+
 // --- AUTO UPDATE CONFIGURATION ---
 const AUTO_UPDATE_API_URL = 'https://nonstoptoon.pages.dev/api/autoupdate';
 const AUTO_UPDATE_SECRET = getSecretProperty('AUTO_UPDATE_SECRET', '');
@@ -90,14 +95,20 @@ function seedSecretsToScriptProperties(overrides) {
     'FINANCIAL_PASSCODE',
     'TELEGRAM_BOT_TOKEN',
     'TELEGRAM_CHAT_ID',
-    'AUTO_UPDATE_SECRET'
+    'AUTO_UPDATE_SECRET',
+    'LINE_CHANNEL_ACCESS_TOKEN',
+    'LINE_GROUP_ID',
+    'LINE_CHANNEL_SECRET'
   ];
   const currentFallbacks = {
     ACCESS_PASSCODE: ACCESS_PASSCODE,
     FINANCIAL_PASSCODE: FINANCIAL_PASSCODE,
     TELEGRAM_BOT_TOKEN: TELEGRAM_BOT_TOKEN,
     TELEGRAM_CHAT_ID: TELEGRAM_CHAT_ID,
-    AUTO_UPDATE_SECRET: AUTO_UPDATE_SECRET
+    AUTO_UPDATE_SECRET: AUTO_UPDATE_SECRET,
+    LINE_CHANNEL_ACCESS_TOKEN: LINE_CHANNEL_ACCESS_TOKEN,
+    LINE_GROUP_ID: LINE_GROUP_ID,
+    LINE_CHANNEL_SECRET: LINE_CHANNEL_SECRET
   };
 
   const seeded = {};
@@ -135,7 +146,11 @@ function getSecretsStatus() {
     'TELEGRAM_BOT_TOKEN',
     'TELEGRAM_CHAT_ID',
     'AUTO_UPDATE_SECRET',
-    'GITHUB_TOKEN'
+    'GITHUB_TOKEN',
+    'LINE_CHANNEL_ACCESS_TOKEN',
+    'LINE_GROUP_ID',
+    'LINE_CHANNEL_SECRET',
+    'LINE_LAST_SEEN_GROUP_ID'
   ];
   const status = {};
   keys.forEach(function(k) {
@@ -212,6 +227,12 @@ function doPost(e) {
     }
 
     const contents = JSON.parse(e.postData.contents);
+
+    // 0. Check if this is a LINE Messaging API Webhook update
+    if (Array.isArray(contents.events)) {
+      handleLineWebhookEvents(contents.events);
+      return createJsonResponse({ ok: true });
+    }
 
     // 1. Check if this is a Telegram Bot Webhook update
     if (contents.message) {
@@ -1967,6 +1988,29 @@ function addQueue(queueData) {
       }
     } catch (e) {
       console.error('Error in addQueue notification:', e);
+    }
+
+    try {
+      if (queueData && queueData.source === 'raw_tracker') {
+        const mangaName = manga ? manga.manganame : 'มังงะไม่ทราบชื่อ';
+        const isUrgent = Boolean(manga && (manga.isurgent === true || String(manga.isurgent).toLowerCase() === 'true' || manga.isurgent === 1 || String(manga.isurgent) === '1'));
+        const urgencyLabel = isUrgent ? '🔥 ด่วน' : 'ปกติ';
+        const assignedTranslator = (queueData.translatorname && String(queueData.translatorname).trim() !== '')
+          ? String(queueData.translatorname).trim()
+          : (manga && manga.lockedtranslator && String(manga.lockedtranslator).trim() !== '')
+            ? String(manga.lockedtranslator).trim()
+            : 'เร';
+        const lineMessage = [
+          '🆕 มีตอนใหม่เข้าคิวแล้ว!',
+          `เรื่อง: ${mangaName}`,
+          `ตอนที่: ${queueData.chapter}`,
+          `ความเร่งด่วน: ${urgencyLabel}`,
+          `นักแปลที่จองไว้: ${assignedTranslator}`
+        ].join('\n');
+        sendLineNotification(lineMessage);
+      }
+    } catch (lineErr) {
+      console.error('Error in addQueue LINE notification:', lineErr);
     }
 
     invalidateCache(['workQueue', 'mangaList']);
@@ -4405,6 +4449,167 @@ function setTelegramWebhook() {
   const response = UrlFetchApp.fetch(url);
   Logger.log(response.getContentText());
   return response.getContentText();
+}
+
+function sendLineNotification(message) {
+  const token = getSecretProperty('LINE_CHANNEL_ACCESS_TOKEN', LINE_CHANNEL_ACCESS_TOKEN);
+  const groupId = getSecretProperty('LINE_GROUP_ID', LINE_GROUP_ID);
+  if (!token || !groupId) {
+    Logger.log('LINE notification skipped: missing LINE_CHANNEL_ACCESS_TOKEN or LINE_GROUP_ID');
+    return false;
+  }
+  const plainText = String(message || '').replace(/<[^>]*>/g, '').slice(0, 5000);
+  if (!plainText) return false;
+  try {
+    const response = UrlFetchApp.fetch('https://api.line.me/v2/bot/message/push', {
+      method: 'post',
+      contentType: 'application/json',
+      headers: {
+        Authorization: 'Bearer ' + token
+      },
+      payload: JSON.stringify({
+        to: groupId,
+        messages: [{ type: 'text', text: plainText }]
+      }),
+      muteHttpExceptions: true
+    });
+    const code = response.getResponseCode();
+    if (code >= 300) {
+      Logger.log('LINE push failed: HTTP ' + code + ' ' + response.getContentText());
+      return false;
+    }
+    return true;
+  } catch (err) {
+    Logger.log('LINE push error: ' + err);
+    return false;
+  }
+}
+
+function replyLineMessage(replyToken, message) {
+  const token = getSecretProperty('LINE_CHANNEL_ACCESS_TOKEN', LINE_CHANNEL_ACCESS_TOKEN);
+  if (!token || !replyToken) return false;
+  const plainText = String(message || '').replace(/<[^>]*>/g, '').slice(0, 5000);
+  if (!plainText) return false;
+  try {
+    const response = UrlFetchApp.fetch('https://api.line.me/v2/bot/message/reply', {
+      method: 'post',
+      contentType: 'application/json',
+      headers: {
+        Authorization: 'Bearer ' + token
+      },
+      payload: JSON.stringify({
+        replyToken: replyToken,
+        messages: [{ type: 'text', text: plainText }]
+      }),
+      muteHttpExceptions: true
+    });
+    const code = response.getResponseCode();
+    if (code >= 300) {
+      Logger.log('LINE reply failed: HTTP ' + code + ' ' + response.getContentText());
+      return false;
+    }
+    return true;
+  } catch (err) {
+    Logger.log('LINE reply error: ' + err);
+    return false;
+  }
+}
+
+function getLineUrgentStepMessage(mode) {
+  const isDone = function(s) {
+    return ['เสร็จแล้ว', 'skipped', 'ข้าม', 'skip'].indexOf(String(s || '').trim().toLowerCase()) !== -1;
+  };
+  const mangaList = getMangaList();
+  const urgentMap = {};
+  (Array.isArray(mangaList) ? mangaList : []).forEach(function(m) {
+    if (m && (m.isurgent === true || String(m.isurgent).toLowerCase() === 'true' || m.isurgent === 1 || String(m.isurgent) === '1')) {
+      urgentMap[String(m.mangaid)] = m;
+    }
+  });
+  const queue = getWorkQueue();
+  const items = [];
+  if (mode === 'trans') {
+    (Array.isArray(queue) ? queue : []).forEach(function(q) {
+      if (q && urgentMap[String(q.mangaid)] && !isDone(q.poststatus) && !isDone(q.translatestatus)) {
+        items.push(q);
+      }
+    });
+    if (items.length === 0) return '✅ ไม่มีงานด่วนที่ค้างแปลครับ';
+  } else if (mode === 'tl') {
+    const ready = [];
+    const waiting = [];
+    (Array.isArray(queue) ? queue : []).forEach(function(q) {
+      if (q && urgentMap[String(q.mangaid)] && !isDone(q.poststatus) && !isDone(q.typesetstatus)) {
+        if (isDone(q.translatestatus)) {
+          ready.push(q);
+        } else {
+          waiting.push(q);
+        }
+      }
+    });
+    ready.forEach(function(q) { items.push(q); });
+    waiting.forEach(function(q) { items.push(q); });
+    if (items.length === 0) return '✅ ไม่มีงานด่วนที่ค้างลงคำครับ';
+    var readyCount = ready.length;
+  } else {
+    return '';
+  }
+
+  const header = mode === 'trans'
+    ? ('🔥 งานด่วนค้างแปล (' + items.length + ' ตอน)\n\n')
+    : ('🔥 งานด่วนค้างลงคำ (' + items.length + ' ตอน | พร้อมลงคำ ' + readyCount + ' ตอน)\n\n');
+
+  const lines = items.map(function(q, i) {
+    const m = urgentMap[String(q.mangaid)];
+    const mangaName = String(m.manganame || q.manganame || ('Manga #' + q.mangaid)).trim();
+    const translator = String(q.translatorname || '').trim() || String(m.lockedtranslator || '').trim() || 'เร';
+    if (mode === 'trans') {
+      return (i + 1) + '. ' + mangaName + ' ตอนที่ ' + q.chapter + '\n   • สถานะ: ' + (q.translatestatus || 'รอเริ่ม') + ' | นักแปล: ' + translator;
+    }
+    const isReady = isDone(q.translatestatus);
+    const typesetStatus = String(q.typesetstatus || '').trim() || 'รอเริ่ม';
+    const typesetter = String(q.typesettername || '').trim() || String(m.lockedtypesetter || '').trim() || 'Tilly';
+    const readyTag = isReady ? '✅ พร้อมลงคำ' : ('⏳ รอแปล: ' + (q.translatestatus || 'รอเริ่ม'));
+    return (i + 1) + '. ' + mangaName + ' ตอนที่ ' + q.chapter + '\n   • สถานะลงคำ: ' + typesetStatus + ' (' + readyTag + ') | นักลงคำที่จองไว้: ' + typesetter;
+  });
+
+  const maxLen = 4750;
+  let text = header;
+  for (let i = 0; i < lines.length; i++) {
+    const line = (i > 0 ? '\n' : '') + lines[i];
+    const remainingAfter = lines.length - i - 1;
+    const footerReserve = remainingAfter > 0 ? ('\n...และอีก ' + remainingAfter + ' ตอน').length : 0;
+    if (text.length + line.length + footerReserve > maxLen) {
+      const remaining = lines.length - i;
+      text += '\n...และอีก ' + remaining + ' ตอน';
+      break;
+    }
+    text += line;
+  }
+  return text.length > maxLen ? text.slice(0, maxLen) : text;
+}
+
+function handleLineWebhookEvents(events) {
+  if (!Array.isArray(events)) return;
+  const props = PropertiesService.getScriptProperties();
+  events.forEach(function(ev) {
+    const gid = ev && ev.source && ev.source.groupId ? String(ev.source.groupId).trim() : '';
+    if (gid) {
+      props.setProperty('LINE_LAST_SEEN_GROUP_ID', gid);
+      Logger.log('LINE_GROUP_ID: ' + gid);
+    }
+    if (ev && ev.type === 'message' && ev.message && ev.message.type === 'text' && ev.replyToken) {
+      const cmd = String(ev.message.text || '').trim().toLowerCase().split(/\s+/)[0];
+      if (cmd === '/groupid' || cmd === '/id') {
+        const replyText = gid ? ('LINE_GROUP_ID: ' + gid) : 'ไม่พบ Group ID (กรุณาส่งคำสั่งนี้ในแชทกลุ่ม)';
+        replyLineMessage(ev.replyToken, replyText);
+      } else if (cmd === '/urgent-trans') {
+        replyLineMessage(ev.replyToken, getLineUrgentStepMessage('trans'));
+      } else if (cmd === '/urgent-tl') {
+        replyLineMessage(ev.replyToken, getLineUrgentStepMessage('tl'));
+      }
+    }
+  });
 }
 
 // ==========================================
@@ -7773,7 +7978,8 @@ function uploadChapterStitchedPart(payload) {
             worklink: workLink,
             note: payload.note || ('KuaiKan VIP Concat รวมเป็น ' + totalParts + ' หน้า ลง แปลจนเมื่อย'),
             extractstatus: payload.extractstatus || 'skip',
-            extractorname: 'kikkuk'
+            extractorname: 'kikkuk',
+            source: 'raw_tracker'
           });
         }
 
@@ -7977,7 +8183,8 @@ function downloadKuaikanChapterToDrive(payload) {
             worklink: workLink,
             note: (payload && payload.note) || ('Auto KuaiKan VIP DL (ตอน: ' + (testRes ? testRes.title : chapter) + ') ลง แปลจนเมื่อย'),
             extractstatus: (payload && payload.extractstatus) || 'skip',
-            extractorname: 'kikkuk'
+            extractorname: 'kikkuk',
+            source: 'raw_tracker'
           });
         }
 
