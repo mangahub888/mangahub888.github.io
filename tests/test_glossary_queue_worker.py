@@ -713,14 +713,23 @@ class TestAdaptiveDelayAndCooldown(unittest.TestCase):
         }
 
     def test_compute_adaptive_delay_seconds_tiers_and_flags(self) -> None:
-        # Default base_delay=300, adaptive=True
-        self.assertEqual(local_worker.compute_adaptive_delay_seconds(10), 60)
-        self.assertEqual(local_worker.compute_adaptive_delay_seconds(5), 60)
-        self.assertEqual(local_worker.compute_adaptive_delay_seconds(4), 180)
-        self.assertEqual(local_worker.compute_adaptive_delay_seconds(2), 180)
-        self.assertEqual(local_worker.compute_adaptive_delay_seconds(1), 300)
-        self.assertEqual(local_worker.compute_adaptive_delay_seconds(0), 300)
-        self.assertEqual(local_worker.compute_adaptive_delay_seconds(-1), 300)
+        # Default base_delay=30, adaptive=True
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(10), 30)
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(5), 30)
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(4), 30)
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(2), 30)
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(1), 30)
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(0), 30)
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(-1), 30)
+
+        # Explicit base_delay=300, adaptive=True
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(10, base_delay_seconds=300), 60)
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(5, base_delay_seconds=300), 60)
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(4, base_delay_seconds=300), 180)
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(2, base_delay_seconds=300), 180)
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(1, base_delay_seconds=300), 300)
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(0, base_delay_seconds=300), 300)
+        self.assertEqual(local_worker.compute_adaptive_delay_seconds(-1, base_delay_seconds=300), 300)
 
         # Custom base_delay=120 caps tiers appropriately
         self.assertEqual(local_worker.compute_adaptive_delay_seconds(5, base_delay_seconds=120), 60)
@@ -751,7 +760,7 @@ class TestAdaptiveDelayAndCooldown(unittest.TestCase):
             patch("sys.argv", ["local_worker", "--dry-run"]),
         ):
             local_worker.main()
-        self.assertIn("delay=300s", logged[0])
+        self.assertIn("delay=30s", logged[0])
         self.assertIn("adaptive=ON", logged[0])
 
         logged.clear()
@@ -762,7 +771,7 @@ class TestAdaptiveDelayAndCooldown(unittest.TestCase):
             patch("sys.argv", ["local_worker", "--dry-run", "--no-adaptive-delay"]),
         ):
             local_worker.main()
-        self.assertIn("delay=300s", logged[0])
+        self.assertIn("delay=30s", logged[0])
         self.assertIn("adaptive=OFF", logged[0])
 
     def test_glossary_runs_immediately_during_active_translate_cooldown(self) -> None:

@@ -1,7 +1,7 @@
 # Workspace State
 
-- **Active Ticket:** `tickets/0059-fix-playwright-ubuntu-apt-403.md`
+- **Active Ticket:** `tickets/0062-reduce-translator-worker-cooldown-30s.md`
 - **Status:** done
 - **Owner:** @coordinator
-- **Current Phase:** Committed locally on `main` (`@verifier` verdict: `ship`); awaiting user confirmation to push and trigger remote check
-- **Updated:** 2026-12-21
+- **Current Phase:** Applied & verified (`26/26` unit tests pass); awaiting user decision on re-registering/restarting `MangaHub-LocalTranslationWorker` scheduled task
+- **Updated:** 2026-12-24

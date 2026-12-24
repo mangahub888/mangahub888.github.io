@@ -340,7 +340,7 @@ def _is_done_status(val: Any) -> bool:
 
 def compute_adaptive_delay_seconds(
     remaining_translate: int,
-    base_delay_seconds: int = 300,
+    base_delay_seconds: int = 30,
     adaptive: bool = True,
 ) -> int:
     """Computes post-chapter cooldown seconds based on remaining translate queue depth."""
@@ -658,7 +658,7 @@ def main() -> None:
     parser.add_argument("--provider", default="antigravity", help="Translator provider (default: antigravity)")
     parser.add_argument("--status", default="รอแปล", help="Target extractstatus to poll (default: รอแปล)")
     parser.add_argument("--lock-status", default="", help="Optional intermediate lock status for multi-machine setups (e.g. กำลังทำ)")
-    parser.add_argument("--delay-seconds", type=int, default=300, help="Base delay in seconds between chapters (default: 300)")
+    parser.add_argument("--delay-seconds", type=int, default=30, help="Base delay in seconds between chapters (default: 30)")
     parser.add_argument("--no-adaptive-delay", action="store_true", help="Disable queue-depth adaptive delay (always wait full --delay-seconds)")
     parser.add_argument("--poll-interval", type=int, default=30, help="Poll interval in seconds when idle (default: 30)")
     parser.add_argument("--output-dir", default="./translated_output", help="Local output directory")
