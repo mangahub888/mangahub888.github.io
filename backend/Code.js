@@ -570,6 +570,9 @@ function doPost(e) {
       case 'GET_PROJECT_IDEAS_DATA':
         result = getProjectIdeasData();
         break;
+      case 'SEND_TELEGRAM_DIGEST':
+        result = sendTelegramDigestMessages(payload);
+        break;
 
       // --- MANGA OCR (6-HOUR AUTOMATION + AUTO .MTP) & AUTO EXPORT PSD ---
       case 'TRIGGER_MANGA_OCR':
@@ -4250,7 +4253,7 @@ function verifyFinancialPasscode(pass) {
 /**
  * Send notification to Telegram
  */
-function sendTelegramNotification(message) {
+function sendTelegramNotification(message, disablePreview, plainText) {
   if (!TELEGRAM_BOT_TOKEN || TELEGRAM_BOT_TOKEN === 'YOUR_BOT_TOKEN_HERE') {
     return;
   }
@@ -4258,9 +4261,14 @@ function sendTelegramNotification(message) {
   const url = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`;
   const payload = {
     'chat_id': TELEGRAM_CHAT_ID,
-    'text': message,
-    'parse_mode': 'HTML'
+    'text': message
   };
+  if (!plainText) {
+    payload['parse_mode'] = 'HTML';
+  }
+  if (disablePreview) {
+    payload['disable_web_page_preview'] = true;
+  }
   
   const options = {
     'method': 'post',
@@ -4274,6 +4282,28 @@ function sendTelegramNotification(message) {
   } catch (e) {
     console.error('Telegram notification failed:', e);
   }
+}
+
+/**
+ * Send one or more pre-formatted plain-text Telegram digest chunks.
+ */
+function sendTelegramDigestMessages(payload) {
+  const messages = payload && Array.isArray(payload.messages) ? payload.messages : [];
+  if (!messages.length) {
+    throw new Error('Missing or empty payload.messages array');
+  }
+  if (!TELEGRAM_BOT_TOKEN || TELEGRAM_BOT_TOKEN === 'YOUR_BOT_TOKEN_HERE' || !TELEGRAM_CHAT_ID) {
+    throw new Error('Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID in Script Properties');
+  }
+
+  let sent = 0;
+  for (let i = 0; i < messages.length; i++) {
+    const text = String(messages[i] || '').trim();
+    if (!text) continue;
+    sendTelegramNotification(text, true, true);
+    sent++;
+  }
+  return { sent: sent, total: messages.length };
 }
 
 function getMangaNameById(mangaId) {
