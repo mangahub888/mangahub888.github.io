@@ -7356,6 +7356,7 @@ function getKuaikanAuthStatus() {
     vipInfo: session.vipInfo || null,
     user: session.user || null,
     walletDetails: session.walletDetails || null,
+    walletSync: session.walletSync || null,
     cookie: session.cookie || '',
     cookiePreview: session.cookie.substring(0, 20) + '...',
     coinBalance: session.coinBalance !== undefined ? session.coinBalance : null,
@@ -7415,6 +7416,17 @@ function checkKuaikanWalletStatus() {
     return { loggedIn: false, message: 'ยังไม่ได้เชื่อมต่อบัญชี KuaiKan' };
   }
 
+  const nowIso = new Date().toISOString();
+  let walletSync = {
+    ok: false,
+    checkedAt: nowIso,
+    httpStatus: null,
+    apiCode: null,
+    error: '',
+    accountKeys: [],
+    source: 'h5_list'
+  };
+
   try {
     // 1. ตรวจสอบยอดเหรียญ KK Coins และยอดเหรียญคงเหลือจาก API จริงของ KuaiKan
     const rechargeUrl = 'https://www.kuaikanmanhua.com/v2/kb/recharge_good/pc/h5_list';
@@ -7428,23 +7440,44 @@ function checkKuaikanWalletStatus() {
       }
     });
 
-    if (rechargeRes.getResponseCode() === 200) {
-      const rData = JSON.parse(rechargeRes.getContentText());
-      if (rData && rData.data && rData.data.user_account) {
-        const acc = rData.data.user_account;
-        const nonIos = parseFloat(acc.non_ios_balance) || 0;
-        const present = parseFloat(acc.latest_present_balance) || 0;
-        const ios = parseFloat(acc.ios_balance) || 0;
-        session.coinBalance = nonIos + present;
-        if (session.coinAlert && typeof session.coinAlert === 'object') {
-          session.coinAlert.currentBalance = session.coinBalance;
+    walletSync.httpStatus = rechargeRes.getResponseCode();
+    if (walletSync.httpStatus !== 200) {
+      walletSync.error = 'HTTP ' + walletSync.httpStatus;
+    } else {
+      let rData = null;
+      let parseFailed = false;
+      try {
+        rData = JSON.parse(rechargeRes.getContentText());
+      } catch (parseErr) {
+        parseFailed = true;
+        walletSync.error = 'Invalid JSON response';
+      }
+      if (!parseFailed) {
+        walletSync.apiCode = rData && rData.code !== undefined ? rData.code : null;
+        if (rData && rData.data && rData.data.user_account) {
+          const acc = rData.data.user_account;
+          walletSync.accountKeys = Object.keys(acc);
+          const nonIos = parseFloat(acc.non_ios_balance) || 0;
+          const presentRaw = acc.latest_present_balance !== undefined && acc.latest_present_balance !== null ? acc.latest_present_balance : acc.present_balance;
+          const present = parseFloat(presentRaw) || 0;
+          const ios = parseFloat(acc.ios_balance) || 0;
+          session.coinBalance = nonIos + present;
+          if (session.coinAlert && typeof session.coinAlert === 'object') {
+            session.coinAlert.currentBalance = session.coinBalance;
+          }
+          session.walletDetails = {
+            nonIosBalance: nonIos,
+            presentBalance: present,
+            iosBalance: ios,
+            totalAvailable: nonIos + present
+          };
+          walletSync.ok = true;
+          walletSync.error = '';
+        } else {
+          walletSync.error = (rData && (rData.message || rData.msg))
+            ? ('API ' + (walletSync.apiCode !== null ? walletSync.apiCode + ': ' : '') + String(rData.message || rData.msg))
+            : 'Missing data.user_account';
         }
-        session.walletDetails = {
-          nonIosBalance: nonIos,
-          presentBalance: present,
-          iosBalance: ios,
-          totalAvailable: nonIos + present
-        };
       }
     }
 
@@ -7546,11 +7579,20 @@ function checkKuaikanWalletStatus() {
         session.coinAlert.vipRequired = false;
       }
     }
+    session.walletSync = walletSync;
     session.updatedAt = new Date().toISOString();
 
     PropertiesService.getScriptProperties().setProperty(KUAIKAN_PROP_KEY, JSON.stringify(session));
   } catch (err) {
     console.warn('checkKuaikanWalletStatus fetch error:', err);
+    walletSync.ok = false;
+    walletSync.error = String(err && err.message ? err.message : err);
+    try {
+      session.walletSync = walletSync;
+      PropertiesService.getScriptProperties().setProperty(KUAIKAN_PROP_KEY, JSON.stringify(session));
+    } catch (persistErr) {
+      console.warn('checkKuaikanWalletStatus persist error:', persistErr);
+    }
   }
 
   return getKuaikanAuthStatus();

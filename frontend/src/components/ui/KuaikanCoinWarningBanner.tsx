@@ -31,6 +31,7 @@ export function KuaikanCoinWarningBanner({
   const {
     hasAlert,
     alertInfo,
+    sessionData,
     coinBalance,
     walletDetails,
     checkingWallet,
@@ -38,6 +39,8 @@ export function KuaikanCoinWarningBanner({
     dismissAlert,
     checkWallet,
   } = useKuaikanCoinAlert()
+
+  const walletSync = sessionData?.walletSync
 
   const currentAlert = overrideAlert !== undefined ? overrideAlert : alertInfo
   const isVisible = Boolean(
@@ -158,6 +161,11 @@ export function KuaikanCoinWarningBanner({
                   {walletBreakdown}
                 </p>
               )}
+              {walletSync && walletSync.ok === false && (
+                <p className="text-[11px] text-rose-300 mt-1 font-medium">
+                  ซิงค์ยอดล่าสุดไม่สำเร็จ: {walletSync.error || "ไม่ทราบสาเหตุ"} — กำลังแสดงยอดแคชเดิม
+                </p>
+              )}
             </div>
           </div>
 
@@ -244,6 +252,11 @@ export function KuaikanCoinWarningBanner({
               {walletBreakdown && (
                 <p className="truncate text-[10px] text-amber-200/85 mt-0.5 font-medium">
                   {walletBreakdown}
+                </p>
+              )}
+              {walletSync && walletSync.ok === false && (
+                <p className="truncate text-[10px] text-rose-300 mt-0.5 font-medium">
+                  ซิงค์ยอดล่าสุดไม่สำเร็จ: {walletSync.error || "ไม่ทราบสาเหตุ"} — กำลังแสดงยอดแคชเดิม
                 </p>
               )}
             </div>
@@ -361,6 +374,11 @@ export function KuaikanCoinWarningBanner({
             {walletBreakdown && (
               <p className="text-[11px] sm:text-xs text-amber-200/85 mt-0.5 font-medium">
                 {walletBreakdown}
+              </p>
+            )}
+            {walletSync && walletSync.ok === false && (
+              <p className="text-[11px] sm:text-xs text-rose-300 mt-0.5 font-medium">
+                ซิงค์ยอดล่าสุดไม่สำเร็จ: {walletSync.error || "ไม่ทราบสาเหตุ"} — กำลังแสดงยอดแคชเดิม
               </p>
             )}
           </div>

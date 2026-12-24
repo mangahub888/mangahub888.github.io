@@ -31,6 +31,16 @@ export interface KuaikanWalletDetails {
   totalAvailable?: number
 }
 
+export interface KuaikanWalletSyncStatus {
+  ok: boolean
+  checkedAt?: string
+  httpStatus?: number | null
+  apiCode?: number | string | null
+  error?: string
+  accountKeys?: string[]
+  source?: string
+}
+
 export interface KuaikanSessionAuthResponse {
   loggedIn: boolean
   isVip?: boolean
@@ -44,6 +54,7 @@ export interface KuaikanSessionAuthResponse {
   message?: string
   user?: any
   walletDetails?: KuaikanWalletDetails | null
+  walletSync?: KuaikanWalletSyncStatus | null
 }
 
 const STORAGE_COIN_ALERT_KEY = "mangahub_kuaikan_coin_alert"
@@ -280,7 +291,9 @@ export function useKuaikanCoinAlert() {
       if (res) {
         lastAutoWalletSyncAt = Date.now()
         queryClient.setQueryData(["kuaikanSessionAuth", passcode], res)
-        if (isSessionWalletHealthy(res)) {
+        if (res.walletSync && res.walletSync.ok === false) {
+          toast.error(`ซิงค์ยอด KuaiKan ไม่สำเร็จ (แสดงยอดแคชเดิม): ${res.walletSync.error || "ไม่ทราบสาเหตุ"}`)
+        } else if (isSessionWalletHealthy(res)) {
           await dismissAlert()
           toast.success(`ตรวจสอบสำเร็จ: ยอดเหรียญ KuaiKan คงเหลือ ${res.coinBalance} KK币`)
         } else if (res.insufficientCoins || (res.coinAlert && res.coinAlert.hasAlert && !res.coinAlert.dismissed)) {
