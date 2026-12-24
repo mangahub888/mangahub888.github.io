@@ -77,6 +77,8 @@ export function notifyCoinAlertChange(alert: KuaikanCoinAlertInfo | null) {
  */
 export const KUAIKAN_LOW_COIN_THRESHOLD = 3000
 export const KUAIKAN_LOW_VIP_DAYS_THRESHOLD = 7
+const AUTO_WALLET_SYNC_INTERVAL_MS = 5 * 60 * 1000
+let lastAutoWalletSyncAt = 0
 
 export function computeVipRemainingDays(vipInfo?: KuaikanVipInfo | null, isVip?: boolean): number | null {
   const rawExpiredAt = (vipInfo as any)?.raw?.vip_expired_at
@@ -100,6 +102,20 @@ export function computeVipRemainingDays(vipInfo?: KuaikanVipInfo | null, isVip?:
     return 0
   }
   return null
+}
+
+export function isSessionWalletHealthy(session?: KuaikanSessionAuthResponse | null): boolean {
+  if (!session?.loggedIn) return false
+  if (session.insufficientCoins) return false
+  if (session.coinAlert && session.coinAlert.hasAlert && !session.coinAlert.dismissed) return false
+  const bal = typeof session.coinBalance === "number" ? session.coinBalance : null
+  const vipDays = computeVipRemainingDays(session.vipInfo, session.isVip)
+  return (
+    bal !== null &&
+    bal >= KUAIKAN_LOW_COIN_THRESHOLD &&
+    vipDays !== null &&
+    vipDays >= KUAIKAN_LOW_VIP_DAYS_THRESHOLD
+  )
 }
 
 export function useKuaikanCoinAlert() {
@@ -128,7 +144,18 @@ export function useKuaikanCoinAlert() {
     queryKey: ["kuaikanSessionAuth", passcode],
     queryFn: async () => {
       try {
-        const res = await callGasApi<KuaikanSessionAuthResponse>("GET_KUAIKAN_SESSION")
+        let res: KuaikanSessionAuthResponse | undefined
+        if (Date.now() - lastAutoWalletSyncAt >= AUTO_WALLET_SYNC_INTERVAL_MS) {
+          lastAutoWalletSyncAt = Date.now()
+          try {
+            res = await callGasApi<KuaikanSessionAuthResponse>("CHECK_KUAIKAN_WALLET")
+          } catch (err) {
+            console.warn("auto sync kuaikan wallet error:", err)
+          }
+        }
+        if (!res) {
+          res = await callGasApi<KuaikanSessionAuthResponse>("GET_KUAIKAN_SESSION")
+        }
         if (res) {
           // If backend has active coin alert
           if (res.coinAlert && res.coinAlert.hasAlert && !res.coinAlert.dismissed) {
@@ -142,6 +169,8 @@ export function useKuaikanCoinAlert() {
               dismissed: false,
             }
             notifyCoinAlertChange(fallbackAlert)
+          } else if (isSessionWalletHealthy(res)) {
+            notifyCoinAlertChange(null)
           } else if (res.coinAlert && res.coinAlert.dismissed) {
             // Respect dismissed status
             setCachedCoinAlert(res.coinAlert)
@@ -160,7 +189,8 @@ export function useKuaikanCoinAlert() {
 
   // Computed alert state
   const effectiveAlert: KuaikanCoinAlertInfo | null = React.useMemo(() => {
-    if (localAlert && localAlert.hasAlert && !localAlert.dismissed) {
+    const backendHealthy = isSessionWalletHealthy(sessionData)
+    if (!backendHealthy && localAlert && localAlert.hasAlert && !localAlert.dismissed) {
       return localAlert
     }
     if (sessionData?.coinAlert && sessionData.coinAlert.hasAlert && !sessionData.coinAlert.dismissed) {
@@ -173,6 +203,9 @@ export function useKuaikanCoinAlert() {
         currentBalance: sessionData.coinBalance !== undefined ? sessionData.coinBalance : 0,
         timestamp: sessionData.updatedAt || new Date().toISOString(),
       }
+    }
+    if (backendHealthy) {
+      return null
     }
     // Always warn when coins < 3000 or VIP remaining days < 7 (do not let stale dismissed flags hide it)
     if (sessionData?.loggedIn) {
@@ -236,13 +269,14 @@ export function useKuaikanCoinAlert() {
   const checkWallet = React.useCallback(async () => {
     setCheckingWallet(true)
     try {
-      const res = await callGasApi<any>("CHECK_KUAIKAN_WALLET")
+      const res = await callGasApi<KuaikanSessionAuthResponse>("CHECK_KUAIKAN_WALLET")
       if (res) {
-        queryClient.invalidateQueries({ queryKey: ["kuaikanSessionAuth"] })
-        if (res.coinBalance !== undefined && res.coinBalance > 0 && !res.insufficientCoins) {
-          dismissAlert()
+        lastAutoWalletSyncAt = Date.now()
+        queryClient.setQueryData(["kuaikanSessionAuth", passcode], res)
+        if (isSessionWalletHealthy(res)) {
+          await dismissAlert()
           toast.success(`ตรวจสอบสำเร็จ: ยอดเหรียญ KuaiKan คงเหลือ ${res.coinBalance} KK币`)
-        } else if (res.insufficientCoins || (res.coinAlert && res.coinAlert.hasAlert)) {
+        } else if (res.insufficientCoins || (res.coinAlert && res.coinAlert.hasAlert && !res.coinAlert.dismissed)) {
           toast.warning("ยอดเหรียญ KuaiKan ยังคงไม่เพียงพอ กรุณาเติมเหรียญ")
         } else {
           toast.info("อัปเดตสถานะบัญชี KuaiKan เรียบร้อยแล้ว")
@@ -253,7 +287,7 @@ export function useKuaikanCoinAlert() {
     } finally {
       setCheckingWallet(false)
     }
-  }, [queryClient, dismissAlert])
+  }, [queryClient, dismissAlert, passcode])
 
   // Trigger alert programmatically (e.g. from chapter fetch failure)
   const triggerAlert = React.useCallback(

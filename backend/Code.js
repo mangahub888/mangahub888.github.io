@@ -7239,6 +7239,14 @@ function checkKuaikanWalletStatus() {
       }
     }
 
+    if (session.isVip) {
+      session.vipRequired = false;
+      if (session.coinAlert && session.coinAlert.vipRequired) {
+        session.coinAlert.vipRequired = false;
+      }
+    }
+    session.updatedAt = new Date().toISOString();
+
     PropertiesService.getScriptProperties().setProperty(KUAIKAN_PROP_KEY, JSON.stringify(session));
   } catch (err) {
     console.warn('checkKuaikanWalletStatus fetch error:', err);
