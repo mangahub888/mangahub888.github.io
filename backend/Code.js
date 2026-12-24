@@ -4589,6 +4589,294 @@ function getLineUrgentStepMessage(mode) {
   return text.length > maxLen ? text.slice(0, maxLen) : text;
 }
 
+function getLineAskMangaMessage(query) {
+  const qTrim = String(query || '').trim();
+  if (!qTrim) {
+    return 'วิธีใช้: /ask <ชื่อเรื่องสั้นๆ>\nเช่น /ask ข้าคือจอมวายร้าย';
+  }
+  const normalize = function(s) {
+    return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  };
+  const compact = function(s) {
+    return String(s || '').toLowerCase().replace(/\s+/g, '');
+  };
+  const qNorm = normalize(qTrim);
+  const qComp = compact(qTrim);
+
+  const mangaList = getMangaList();
+  const exactMatches = [];
+  const startsMatches = [];
+  const subMatches = [];
+
+  (Array.isArray(mangaList) ? mangaList : []).forEach(function(m) {
+    if (!m) return;
+    const fields = [m.manganame, m.alternativename, m.engname, m.thainame];
+    let bestTier = 0;
+    for (let i = 0; i < fields.length; i++) {
+      const val = fields[i];
+      if (!val) continue;
+      const fNorm = normalize(val);
+      const fComp = compact(val);
+      if (!fNorm && !fComp) continue;
+      if (fNorm === qNorm || fComp === qComp) {
+        bestTier = 1;
+        break;
+      }
+      if ((qNorm && fNorm.indexOf(qNorm) === 0) || (qComp && fComp.indexOf(qComp) === 0)) {
+        if (bestTier === 0 || bestTier > 2) bestTier = 2;
+      } else if ((qNorm && fNorm.indexOf(qNorm) !== -1) || (qComp && fComp.indexOf(qComp) !== -1)) {
+        if (bestTier === 0) bestTier = 3;
+      }
+    }
+    if (bestTier === 1) exactMatches.push(m);
+    else if (bestTier === 2) startsMatches.push(m);
+    else if (bestTier === 3) subMatches.push(m);
+  });
+
+  const matches = exactMatches.length > 0
+    ? exactMatches
+    : (startsMatches.length > 0 ? startsMatches : subMatches);
+
+  if (matches.length === 0) {
+    return '❌ ไม่พบเรื่องที่ตรงกับ "' + qTrim + '" ครับ';
+  }
+  if (matches.length > 1) {
+    const shown = matches.slice(0, 10).map(function(m, i) {
+      return (i + 1) + '. ' + String(m.manganame || ('Manga #' + m.mangaid)).trim();
+    }).join('\n');
+    const extra = matches.length > 10 ? ('\n...และอีก ' + (matches.length - 10) + ' เรื่อง') : '';
+    return '🔎 พบหลายเรื่องที่ตรงกับ "' + qTrim + '" (' + matches.length + ' เรื่อง)\n' + shown + extra + '\n\nกรุณาพิมพ์ชื่อให้เจาะจงขึ้นครับ';
+  }
+
+  const manga = matches[0];
+  const mangaName = String(manga.manganame || ('Manga #' + manga.mangaid)).trim();
+  const isUrgent = manga.isurgent === true || String(manga.isurgent).toLowerCase() === 'true' || manga.isurgent === 1 || String(manga.isurgent) === '1';
+
+  const queue = getWorkQueue();
+  const rows = (Array.isArray(queue) ? queue : []).filter(function(q) {
+    return q && String(q.mangaid) === String(manga.mangaid);
+  });
+  if (rows.length === 0) {
+    return '📖 ' + mangaName + '\nยังไม่มีรายการตอนในคิวงานครับ';
+  }
+
+  const isDone = function(s) {
+    return ['เสร็จแล้ว', 'skipped', 'ข้าม', 'skip'].indexOf(String(s || '').trim().toLowerCase()) !== -1;
+  };
+  const parseChapterNum = function(val) {
+    const num = parseFloat(String(val || '').replace(/[^\d.]/g, ''));
+    return isNaN(num) ? NaN : num;
+  };
+
+  rows.sort(function(a, b) {
+    const numA = parseChapterNum(a.chapter);
+    const numB = parseChapterNum(b.chapter);
+    const aValid = !isNaN(numA);
+    const bValid = !isNaN(numB);
+    if (aValid && bValid && numA !== numB) return numA - numB;
+    if (aValid !== bValid) return aValid ? -1 : 1;
+    return String(a.chapter || '').localeCompare(String(b.chapter || ''));
+  });
+
+  const doneRows = [];
+  const pendingRows = [];
+  rows.forEach(function(q) {
+    if (isDone(q.poststatus)) doneRows.push(q);
+    else pendingRows.push(q);
+  });
+
+  const intSet = {};
+  const doneInts = [];
+  const otherSet = {};
+  const doneOthers = [];
+  doneRows.forEach(function(q) {
+    const rawStr = String(q.chapter || '').trim();
+    const num = parseChapterNum(rawStr);
+    if (!isNaN(num) && Math.floor(num) === num && /^\d+$/.test(rawStr)) {
+      if (!intSet[num]) {
+        intSet[num] = true;
+        doneInts.push(num);
+      }
+    } else if (rawStr && !otherSet[rawStr]) {
+      otherSet[rawStr] = true;
+      doneOthers.push(rawStr);
+    }
+  });
+  doneInts.sort(function(a, b) { return a - b; });
+
+  const doneParts = [];
+  if (doneInts.length > 0) {
+    let rangeStart = doneInts[0];
+    let rangeEnd = doneInts[0];
+    for (let i = 1; i < doneInts.length; i++) {
+      if (doneInts[i] === rangeEnd + 1) {
+        rangeEnd = doneInts[i];
+      } else {
+        doneParts.push(rangeStart === rangeEnd ? String(rangeStart) : (rangeStart + '-' + rangeEnd));
+        rangeStart = doneInts[i];
+        rangeEnd = doneInts[i];
+      }
+    }
+    doneParts.push(rangeStart === rangeEnd ? String(rangeStart) : (rangeStart + '-' + rangeEnd));
+  }
+  doneOthers.forEach(function(label) { doneParts.push(label); });
+
+  const headerLines = [
+    '📖 ' + mangaName + (isUrgent ? ' 🔥 ด่วน' : ''),
+    doneParts.length > 0
+      ? ('✅ ตอนที่ ' + doneParts.join(', ') + ' เสร็จแล้ว')
+      : '⏳ ยังไม่มีตอนที่โพสต์เสร็จในคิว'
+  ];
+
+  if (pendingRows.length === 0) {
+    headerLines.push('🎉 ทุกตอนในคิวเสร็จสมบูรณ์แล้วครับ');
+    return headerLines.join('\n');
+  }
+
+  const header = headerLines.join('\n') + '\n';
+  const defaultTranslator = String(manga.lockedtranslator || '').trim() || 'เร';
+  const defaultTypesetter = String(manga.lockedtypesetter || '').trim() || 'Tilly';
+
+  const getCurrentStep = function(q) {
+    if (!isDone(q.uploadstatus)) return 'อัป Raw (' + (q.uploadstatus || 'รอเริ่ม') + ')';
+    if (!isDone(q.extractstatus)) return 'ดึงคำ (' + (q.extractstatus || 'รอเริ่ม') + ')';
+    if (!isDone(q.ocrstatus)) return 'OCR (' + (q.ocrstatus || 'รอเริ่ม') + ')';
+    if (!isDone(q.translatestatus)) return 'แปล (' + (q.translatestatus || 'รอเริ่ม') + ')';
+    if (!isDone(q.psdstatus)) return 'ทำ PSD (' + (q.psdstatus || 'รอเริ่ม') + ')';
+    if (!isDone(q.typesetstatus)) return 'ลงคำ (' + (q.typesetstatus || 'รอเริ่ม') + ')';
+    if (!isDone(q.publishstatus)) return 'อัปเว็บ/Publish (' + (q.publishstatus || 'รอเริ่ม') + ')';
+    if (!isDone(q.poststatus)) return 'โพสต์ (' + (q.poststatus || 'รอเริ่ม') + ')';
+    return 'เสร็จแล้ว';
+  };
+
+  const pendingLines = pendingRows.map(function(q) {
+    const chLabel = String(q.chapter || '').trim();
+    const translator = String(q.translatorname || '').trim() || defaultTranslator;
+    const typesetter = String(q.typesettername || '').trim() || defaultTypesetter;
+    return '• ตอนที่ ' + chLabel + ' | ผู้แปล: ' + translator + ' | ผู้ลงคำ: ' + typesetter + ' | ขั้นตอนปัจจุบัน: ' + getCurrentStep(q);
+  });
+
+  const maxLen = 4750;
+  let text = header;
+  for (let i = 0; i < pendingLines.length; i++) {
+    const line = (i > 0 ? '\n' : '') + pendingLines[i];
+    const remainingAfter = pendingLines.length - i - 1;
+    const footerReserve = remainingAfter > 0 ? ('\n...และอีก ' + remainingAfter + ' ตอน').length : 0;
+    if (text.length + line.length + footerReserve > maxLen) {
+      const remaining = pendingLines.length - i;
+      text += '\n...และอีก ' + remaining + ' ตอน';
+      break;
+    }
+    text += line;
+  }
+  return text.length > maxLen ? text.slice(0, maxLen) : text;
+}
+
+function getLineUrgentByPersonMessage(role, nameQuery) {
+  const qTrim = String(nameQuery || '').trim();
+  if (role === 'tl') {
+    if (!qTrim) return 'วิธีใช้: /tl <ชื่อนักแปล>\nเช่น /tl pratchaya';
+  } else if (role === 'cl') {
+    if (!qTrim) return 'วิธีใช้: /cl <ชื่อนักลงคำ>\nเช่น /cl tilly';
+  } else {
+    return '';
+  }
+
+  const normalize = function(s) {
+    return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  };
+  const compact = function(s) {
+    return String(s || '').toLowerCase().replace(/\s+/g, '');
+  };
+  const isDone = function(s) {
+    return ['เสร็จแล้ว', 'skipped', 'ข้าม', 'skip'].indexOf(String(s || '').trim().toLowerCase()) !== -1;
+  };
+  const qNorm = normalize(qTrim);
+  const qComp = compact(qTrim);
+
+  const mangaList = getMangaList();
+  const urgentMap = {};
+  (Array.isArray(mangaList) ? mangaList : []).forEach(function(m) {
+    if (m && (m.isurgent === true || String(m.isurgent).toLowerCase() === 'true' || m.isurgent === 1 || String(m.isurgent) === '1')) {
+      urgentMap[String(m.mangaid)] = m;
+    }
+  });
+
+  const queue = getWorkQueue();
+  const items = [];
+  let readyCount = 0;
+
+  if (role === 'tl') {
+    (Array.isArray(queue) ? queue : []).forEach(function(q) {
+      if (!q) return;
+      const m = urgentMap[String(q.mangaid)];
+      if (!m || isDone(q.poststatus) || isDone(q.translatestatus)) return;
+      const person = String(q.translatorname || '').trim() || String(m.lockedtranslator || '').trim() || 'เร';
+      const pNorm = normalize(person);
+      const pComp = compact(person);
+      if ((qNorm && pNorm.indexOf(qNorm) !== -1) || (qComp && pComp.indexOf(qComp) !== -1)) {
+        items.push({ q: q, m: m, person: person });
+      }
+    });
+    if (items.length === 0) {
+      return '✅ ไม่พบงานด่วนค้างแปลของ "' + qTrim + '" ครับ';
+    }
+  } else {
+    const ready = [];
+    const waiting = [];
+    (Array.isArray(queue) ? queue : []).forEach(function(q) {
+      if (!q) return;
+      const m = urgentMap[String(q.mangaid)];
+      if (!m || isDone(q.poststatus) || isDone(q.typesetstatus)) return;
+      const person = String(q.typesettername || '').trim() || String(m.lockedtypesetter || '').trim() || 'Tilly';
+      const pNorm = normalize(person);
+      const pComp = compact(person);
+      if ((qNorm && pNorm.indexOf(qNorm) !== -1) || (qComp && pComp.indexOf(qComp) !== -1)) {
+        if (isDone(q.translatestatus)) {
+          ready.push({ q: q, m: m, person: person, isReady: true });
+        } else {
+          waiting.push({ q: q, m: m, person: person, isReady: false });
+        }
+      }
+    });
+    readyCount = ready.length;
+    ready.forEach(function(it) { items.push(it); });
+    waiting.forEach(function(it) { items.push(it); });
+    if (items.length === 0) {
+      return '✅ ไม่พบงานด่วนค้างลงคำของ "' + qTrim + '" ครับ';
+    }
+  }
+
+  const header = role === 'tl'
+    ? ('🔥 งานด่วนค้างแปลของ ' + qTrim + ' (' + items.length + ' ตอน)\n\n')
+    : ('🔥 งานด่วนค้างลงคำของ ' + qTrim + ' (' + items.length + ' ตอน | พร้อมลงคำ ' + readyCount + ' ตอน)\n\n');
+
+  const lines = items.map(function(it, i) {
+    const mangaName = String(it.m.manganame || it.q.manganame || ('Manga #' + it.q.mangaid)).trim();
+    if (role === 'tl') {
+      return (i + 1) + '. ' + mangaName + ' ตอนที่ ' + it.q.chapter + '\n   • สถานะแปล: ' + (it.q.translatestatus || 'รอเริ่ม') + ' | นักแปล: ' + it.person;
+    }
+    const typesetStatus = String(it.q.typesetstatus || '').trim() || 'รอเริ่ม';
+    const readyTag = it.isReady ? '✅ พร้อมลงคำ' : ('⏳ รอแปล: ' + (it.q.translatestatus || 'รอเริ่ม'));
+    return (i + 1) + '. ' + mangaName + ' ตอนที่ ' + it.q.chapter + '\n   • สถานะลงคำ: ' + typesetStatus + ' (' + readyTag + ') | นักลงคำ: ' + it.person;
+  });
+
+  const maxLen = 4750;
+  let text = header;
+  for (let i = 0; i < lines.length; i++) {
+    const line = (i > 0 ? '\n' : '') + lines[i];
+    const remainingAfter = lines.length - i - 1;
+    const footerReserve = remainingAfter > 0 ? ('\n...และอีก ' + remainingAfter + ' ตอน').length : 0;
+    if (text.length + line.length + footerReserve > maxLen) {
+      const remaining = lines.length - i;
+      text += '\n...และอีก ' + remaining + ' ตอน';
+      break;
+    }
+    text += line;
+  }
+  return text.length > maxLen ? text.slice(0, maxLen) : text;
+}
+
 function handleLineWebhookEvents(events) {
   if (!Array.isArray(events)) return;
   const props = PropertiesService.getScriptProperties();
@@ -4599,7 +4887,11 @@ function handleLineWebhookEvents(events) {
       Logger.log('LINE_GROUP_ID: ' + gid);
     }
     if (ev && ev.type === 'message' && ev.message && ev.message.type === 'text' && ev.replyToken) {
-      const cmd = String(ev.message.text || '').trim().toLowerCase().split(/\s+/)[0];
+      const rawText = String(ev.message.text || '').trim();
+      const wsIdx = rawText.search(/\s/);
+      const firstToken = wsIdx === -1 ? rawText : rawText.slice(0, wsIdx);
+      const argText = wsIdx === -1 ? '' : rawText.slice(wsIdx).trim();
+      const cmd = firstToken.split('@')[0].toLowerCase();
       if (cmd === '/groupid' || cmd === '/id') {
         const replyText = gid ? ('LINE_GROUP_ID: ' + gid) : 'ไม่พบ Group ID (กรุณาส่งคำสั่งนี้ในแชทกลุ่ม)';
         replyLineMessage(ev.replyToken, replyText);
@@ -4607,6 +4899,12 @@ function handleLineWebhookEvents(events) {
         replyLineMessage(ev.replyToken, getLineUrgentStepMessage('trans'));
       } else if (cmd === '/urgent-tl') {
         replyLineMessage(ev.replyToken, getLineUrgentStepMessage('tl'));
+      } else if (cmd === '/ask') {
+        replyLineMessage(ev.replyToken, getLineAskMangaMessage(argText));
+      } else if (cmd === '/tl') {
+        replyLineMessage(ev.replyToken, getLineUrgentByPersonMessage('tl', argText));
+      } else if (cmd === '/cl') {
+        replyLineMessage(ev.replyToken, getLineUrgentByPersonMessage('cl', argText));
       }
     }
   });
@@ -7138,6 +7436,9 @@ function checkKuaikanWalletStatus() {
         const present = parseFloat(acc.latest_present_balance) || 0;
         const ios = parseFloat(acc.ios_balance) || 0;
         session.coinBalance = nonIos + present;
+        if (session.coinAlert && typeof session.coinAlert === 'object') {
+          session.coinAlert.currentBalance = session.coinBalance;
+        }
         session.walletDetails = {
           nonIosBalance: nonIos,
           presentBalance: present,

@@ -53,10 +53,10 @@ export function KuaikanCoinWarningBanner({
   const chapterTitle = currentAlert.chapterTitle || ""
   const requiredCoins = currentAlert.requiredCoins ?? 58
   const balance =
-    currentAlert.currentBalance !== undefined && currentAlert.currentBalance !== null
-      ? currentAlert.currentBalance
-      : coinBalance !== null
+    coinBalance !== null && coinBalance !== undefined
       ? coinBalance
+      : currentAlert.currentBalance !== undefined && currentAlert.currentBalance !== null
+      ? currentAlert.currentBalance
       : 0
 
   const isVipRequired = Boolean(
