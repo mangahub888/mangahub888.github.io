@@ -32,6 +32,7 @@ export function KuaikanCoinWarningBanner({
     hasAlert,
     alertInfo,
     coinBalance,
+    walletDetails,
     checkingWallet,
     dismissing,
     dismissAlert,
@@ -58,6 +59,31 @@ export function KuaikanCoinWarningBanner({
       : currentAlert.currentBalance !== undefined && currentAlert.currentBalance !== null
       ? currentAlert.currentBalance
       : 0
+
+  const walletBreakdown = (() => {
+    if (
+      typeof walletDetails !== "object" ||
+      walletDetails === null ||
+      Array.isArray(walletDetails)
+    ) {
+      return null
+    }
+    const parseFinite = (v: unknown): number | null => {
+      if (typeof v === "number") return Number.isFinite(v) ? v : null
+      if (typeof v === "string" && v.trim() !== "") {
+        const n = Number(v)
+        return Number.isFinite(n) ? n : null
+      }
+      return null
+    }
+    const nonIos = parseFinite(walletDetails.nonIosBalance)
+    const present = parseFinite(walletDetails.presentBalance)
+    const ios = parseFinite(walletDetails.iosBalance)
+    if (nonIos === null || present === null) return null
+    const parts = [`Web/Non-iOS: ${nonIos}`, `โบนัส: ${present}`]
+    if (ios !== null && ios > 0) parts.push(`iOS: ${ios}`)
+    return parts.join(" · ")
+  })()
 
   const isVipRequired = Boolean(
     currentAlert.vipRequired ||
@@ -127,6 +153,11 @@ export function KuaikanCoinWarningBanner({
                   </>
                 )}
               </p>
+              {walletBreakdown && (
+                <p className="text-[11px] text-amber-200/85 mt-1 font-medium">
+                  {walletBreakdown}
+                </p>
+              )}
             </div>
           </div>
 
@@ -198,16 +229,23 @@ export function KuaikanCoinWarningBanner({
             ) : (
               <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0" />
             )}
-            <div className="truncate text-xs">
-              <span className={`font-bold mr-1.5 ${isVipRequired ? "text-purple-300" : "text-rose-300"}`}>
-                {isVipRequired ? "👑 VIP Required:" : "⚠️ เหรียญ KuaiKan หมด:"}
-              </span>
-              <span className="text-slate-200">
-                {comicTitle ? `ตอน ${chapterTitle || ""} (${comicTitle}) ` : ""}
-                {isVipRequired
-                  ? `ตอนติด VIP Early Access (บัญชีมี ${balance} KK币 แต่ VIP หมดอายุ)`
-                  : `ต้องการ ${requiredCoins} KK币 (มียอดคงเหลือ ${balance} KK币)`}
-              </span>
+            <div className="min-w-0">
+              <div className="truncate text-xs">
+                <span className={`font-bold mr-1.5 ${isVipRequired ? "text-purple-300" : "text-rose-300"}`}>
+                  {isVipRequired ? "👑 VIP Required:" : "⚠️ เหรียญ KuaiKan หมด:"}
+                </span>
+                <span className="text-slate-200">
+                  {comicTitle ? `ตอน ${chapterTitle || ""} (${comicTitle}) ` : ""}
+                  {isVipRequired
+                    ? `ตอนติด VIP Early Access (บัญชีมี ${balance} KK币 แต่ VIP หมดอายุ)`
+                    : `ต้องการ ${requiredCoins} KK币 (มียอดคงเหลือ ${balance} KK币)`}
+                </span>
+              </div>
+              {walletBreakdown && (
+                <p className="truncate text-[10px] text-amber-200/85 mt-0.5 font-medium">
+                  {walletBreakdown}
+                </p>
+              )}
             </div>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -320,6 +358,11 @@ export function KuaikanCoinWarningBanner({
                 </>
               )}
             </p>
+            {walletBreakdown && (
+              <p className="text-[11px] sm:text-xs text-amber-200/85 mt-0.5 font-medium">
+                {walletBreakdown}
+              </p>
+            )}
           </div>
         </div>
 

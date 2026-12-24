@@ -24,6 +24,13 @@ export interface KuaikanVipInfo {
   raw?: any
 }
 
+export interface KuaikanWalletDetails {
+  nonIosBalance: number
+  presentBalance: number
+  iosBalance: number
+  totalAvailable?: number
+}
+
 export interface KuaikanSessionAuthResponse {
   loggedIn: boolean
   isVip?: boolean
@@ -36,7 +43,7 @@ export interface KuaikanSessionAuthResponse {
   coinAlert?: KuaikanCoinAlertInfo | null
   message?: string
   user?: any
-  walletDetails?: any
+  walletDetails?: KuaikanWalletDetails | null
 }
 
 const STORAGE_COIN_ALERT_KEY = "mangahub_kuaikan_coin_alert"
@@ -321,6 +328,7 @@ export function useKuaikanCoinAlert() {
     vipInfo: sessionData?.vipInfo || null,
     isVip: Boolean(sessionData?.isVip || sessionData?.vipInfo?.isVip),
     coinBalance: sessionData?.coinBalance ?? effectiveAlert?.currentBalance ?? null,
+    walletDetails: sessionData?.walletDetails ?? null,
     isLoading: loadingSession || fetchingSession,
     checkingWallet,
     dismissing,
