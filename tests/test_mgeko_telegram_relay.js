@@ -292,3 +292,128 @@ runTest('createMgekoDailyDigestTrigger deletes old matching triggers and creates
     schedule: 'daily 00:00 Asia/Bangkok'
   });
 });
+
+runTest('isTelegramPhotoFallbackError_ matches only HTTP 400 photo/media errors', () => {
+  const ctx = loadGasContext();
+  assert.strictEqual(ctx.isTelegramPhotoFallbackError_(400, 'Bad Request: wrong file identifier/HTTP URL specified'), true);
+  assert.strictEqual(ctx.isTelegramPhotoFallbackError_(400, 'Bad Request: failed to get HTTP URL content'), true);
+  assert.strictEqual(ctx.isTelegramPhotoFallbackError_(400, 'Bad Request: PHOTO_INVALID_DIMENSIONS'), true);
+  assert.strictEqual(ctx.isTelegramPhotoFallbackError_(400, 'Bad Request: chat not found'), false);
+  assert.strictEqual(ctx.isTelegramPhotoFallbackError_(400, 'Bad Request: chat_id is empty'), false);
+  assert.strictEqual(ctx.isTelegramPhotoFallbackError_(403, 'Forbidden: bot was blocked by the user'), false);
+  assert.strictEqual(ctx.isTelegramPhotoFallbackError_(401, 'Unauthorized'), false);
+  assert.strictEqual(ctx.isTelegramPhotoFallbackError_(429, 'Too Many Requests: failed to get HTTP URL content'), false);
+});
+
+runTest('sendTelegramPhoto returns ok:true, truncates caption <= 1024, and omits parse_mode in plainText', () => {
+  const calls = [];
+  const ctx = loadGasContext({
+    props: {
+      TELEGRAM_BOT_TOKEN: 'TEST_TOKEN_123',
+      TELEGRAM_CHAT_ID: 'CHAT_456'
+    },
+    fetchImpl: (url, opts) => {
+      calls.push({ url, opts });
+      return makeResponse(200, { ok: true, result: { message_id: 77 } });
+    }
+  });
+
+  const longCaption = 'A'.repeat(1200);
+  const res = plain(ctx.sendTelegramPhoto('https://img.example/c.jpg', longCaption, true, true));
+  assert.deepStrictEqual(res, { ok: true, statusCode: 200, messageId: 77 });
+  assert.strictEqual(calls.length, 1);
+  assert.ok(calls[0].url.endsWith('/sendPhoto'));
+  const body = JSON.parse(calls[0].opts.payload);
+  assert.strictEqual(body.chat_id, 'CHAT_456');
+  assert.strictEqual(body.photo, 'https://img.example/c.jpg');
+  assert.strictEqual(body.caption.length, 1024);
+  assert.ok(body.caption.endsWith('…'));
+  assert.strictEqual(body.parse_mode, undefined);
+});
+
+runTest('sendTelegramPhoto redacts token and returns retryAfter on HTTP 429', () => {
+  const token = 'SECRET_PHOTO_TOK_777';
+  const ctx = loadGasContext({
+    props: {
+      TELEGRAM_BOT_TOKEN: token,
+      TELEGRAM_CHAT_ID: 'CHAT_456'
+    },
+    fetchImpl: () => makeResponse(429, {
+      ok: false,
+      description: `Too Many Requests ${token}`,
+      parameters: { retry_after: 12 }
+    })
+  });
+
+  const res = plain(ctx.sendTelegramPhoto('https://img.example/c.jpg', 'cap', true, false));
+  assert.strictEqual(res.ok, false);
+  assert.strictEqual(res.statusCode, 429);
+  assert.strictEqual(res.retryAfter, 12);
+  assert.ok(res.error.includes('retry_after=12'));
+  assert.ok(!res.error.includes(token));
+
+  assert.throws(
+    () => ctx.sendTelegramPhoto('https://img.example/c.jpg', 'cap', true, true),
+    (err) => err.message.includes('retry_after=12') && !err.message.includes(token)
+  );
+});
+
+runTest('sendTelegramDigestMessages items mode sends photo, falls back on photo 400, and handles empty photo', () => {
+  const calls = [];
+  const sleeps = [];
+  const ctx = loadGasContext({
+    props: {
+      TELEGRAM_BOT_TOKEN: 'TEST_TOKEN_123',
+      TELEGRAM_CHAT_ID: 'CHAT_456'
+    },
+    sleepImpl: (ms) => sleeps.push(ms),
+    fetchImpl: (url, opts) => {
+      calls.push({ url, payload: JSON.parse(opts.payload) });
+      if (url.endsWith('/sendPhoto') && calls.length === 2) {
+        return makeResponse(400, { ok: false, description: 'Bad Request: failed to get HTTP URL content' });
+      }
+      return makeResponse(200, { ok: true, result: { message_id: calls.length } });
+    }
+  });
+
+  const res = plain(ctx.sendTelegramDigestMessages({
+    items: [
+      { photo: 'https://img.example/1.jpg', caption: 'Title 1' },
+      { photo: 'https://img.example/bad.webp', caption: 'Title 2' },
+      { photo: '', caption: 'Title 3' }
+    ]
+  }));
+  assert.deepStrictEqual(res, { sent: 3, total: 3, photos: 1, fallbacks: 2 });
+  assert.deepStrictEqual(sleeps, [500, 500]);
+  assert.strictEqual(calls.length, 4);
+  assert.ok(calls[0].url.endsWith('/sendPhoto'));
+  assert.ok(calls[1].url.endsWith('/sendPhoto'));
+  assert.ok(calls[2].url.endsWith('/sendMessage'));
+  assert.strictEqual(calls[2].payload.text, 'Title 2');
+  assert.ok(calls[3].url.endsWith('/sendMessage'));
+  assert.strictEqual(calls[3].payload.text, 'Title 3');
+});
+
+runTest('sendTelegramDigestMessages items mode fails fast on chat not found and rejects empty items', () => {
+  const calls = [];
+  const ctx = loadGasContext({
+    props: {
+      TELEGRAM_BOT_TOKEN: 'TEST_TOKEN_123',
+      TELEGRAM_CHAT_ID: 'CHAT_456'
+    },
+    fetchImpl: (url) => {
+      calls.push(url);
+      return makeResponse(400, { ok: false, description: 'Bad Request: chat not found' });
+    }
+  });
+
+  assert.throws(
+    () => ctx.sendTelegramDigestMessages({ items: [{ photo: 'https://img.example/1.jpg', caption: 'Title 1' }] }),
+    /chat not found/
+  );
+  assert.strictEqual(calls.length, 1);
+  assert.ok(calls[0].endsWith('/sendPhoto'));
+
+  assert.throws(() => ctx.sendTelegramDigestMessages({ items: [] }), /non-empty items array/);
+  assert.throws(() => ctx.sendTelegramDigestMessages({ items: [{ photo: 'https://img.example/1.jpg', caption: '   ' }] }), /non-empty items array/);
+});

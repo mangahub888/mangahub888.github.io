@@ -4335,9 +4335,147 @@ function sendTelegramNotification(message, disablePreview, plainText, throwOnErr
 }
 
 /**
- * Send one or more pre-formatted plain-text Telegram digest chunks.
+ * Return true only for HTTP 400 photo/media/URL rejection errors where falling
+ * back to sendMessage is safe. Never fall back on auth/chat errors.
+ */
+function isTelegramPhotoFallbackError_(statusCode, errorText) {
+  if (Number(statusCode) !== 400) {
+    return false;
+  }
+  const text = String(errorText || '');
+  if (/chat not found|bot was blocked|user is deactivated|forbidden|unauthorized|chat_id|not enough rights|have no rights/i.test(text)) {
+    return false;
+  }
+  return /wrong file identifier|failed to get http url content|wrong type of the web page content|file of size|webpage_curl_failed|webpage_media_empty|photo_invalid_dimensions|photo_save_file_invalid|invalid file http url|failed to get url|webp|image_process_failed/i.test(text);
+}
+
+/**
+ * Send a photo card with caption to Telegram.
+ */
+function sendTelegramPhoto(photoUrl, caption, plainText, throwOnError) {
+  const strict = Boolean(throwOnError);
+  if (!TELEGRAM_BOT_TOKEN || TELEGRAM_BOT_TOKEN === 'YOUR_BOT_TOKEN_HERE' || !TELEGRAM_CHAT_ID) {
+    const configErr = 'Missing or invalid TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID in Script Properties';
+    if (strict) {
+      throw new Error(configErr);
+    }
+    console.error('Telegram photo skipped:', configErr);
+    return { ok: false, error: configErr };
+  }
+
+  const rawCaption = String(caption || '');
+  const safeCaption = rawCaption.length > 1024 ? rawCaption.slice(0, 1023) + '…' : rawCaption;
+  const url = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendPhoto`;
+  const payload = {
+    'chat_id': TELEGRAM_CHAT_ID,
+    'photo': String(photoUrl || '').trim(),
+    'caption': safeCaption
+  };
+  if (!plainText) {
+    payload['parse_mode'] = 'HTML';
+  }
+
+  const options = {
+    'method': 'post',
+    'contentType': 'application/json',
+    'payload': JSON.stringify(payload),
+    'muteHttpExceptions': true
+  };
+
+  try {
+    const response = UrlFetchApp.fetch(url, options);
+    const statusCode = response.getResponseCode();
+    const bodyText = response.getContentText() || '';
+    let parsed = null;
+    try {
+      parsed = bodyText ? JSON.parse(bodyText) : null;
+    } catch (parseErr) {
+      parsed = null;
+    }
+
+    if (statusCode !== 200 || !parsed || parsed.ok !== true) {
+      const detail = (parsed && parsed.description)
+        ? String(parsed.description)
+        : String(bodyText).slice(0, 300);
+      const safeDetail = detail.split(TELEGRAM_BOT_TOKEN).join('[REDACTED]');
+      const retryAfter = (statusCode === 429 && parsed && parsed.parameters && parsed.parameters.retry_after != null)
+        ? Number(parsed.parameters.retry_after)
+        : null;
+      const retrySuffix = retryAfter !== null && !isNaN(retryAfter) ? ` (retry_after=${retryAfter})` : '';
+      const errMsg = `Telegram sendPhoto error (HTTP ${statusCode}): ${safeDetail}${retrySuffix}`;
+      console.error(errMsg);
+      if (strict) {
+        throw new Error(errMsg);
+      }
+      return { ok: false, statusCode: statusCode, retryAfter: retryAfter, error: errMsg };
+    }
+
+    return {
+      ok: true,
+      statusCode: statusCode,
+      messageId: parsed.result ? parsed.result.message_id : null
+    };
+  } catch (e) {
+    const rawMsg = e ? e.toString() : String(e);
+    const containsToken = rawMsg.indexOf(TELEGRAM_BOT_TOKEN) !== -1;
+    const safeMsg = containsToken ? rawMsg.split(TELEGRAM_BOT_TOKEN).join('[REDACTED]') : rawMsg;
+    console.error('Telegram Photo Error:', safeMsg);
+    if (strict) {
+      if (containsToken) {
+        throw new Error(safeMsg);
+      }
+      throw e;
+    }
+    return { ok: false, error: safeMsg };
+  }
+}
+
+/**
+ * Send one or more Telegram digest items (photo + caption with text fallback)
+ * or legacy pre-formatted plain-text message chunks.
  */
 function sendTelegramDigestMessages(payload) {
+  if (payload && Array.isArray(payload.items)) {
+    const cleanItems = payload.items
+      .map(it => (it && typeof it === 'object')
+        ? { photo: String(it.photo || '').trim(), caption: String(it.caption || '').trim() }
+        : { photo: '', caption: '' })
+      .filter(it => Boolean(it.caption));
+    if (!cleanItems.length) {
+      throw new Error('SEND_TELEGRAM_DIGEST requires a non-empty items array');
+    }
+    if (!TELEGRAM_BOT_TOKEN || TELEGRAM_BOT_TOKEN === 'YOUR_BOT_TOKEN_HERE' || !TELEGRAM_CHAT_ID) {
+      throw new Error('Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID in Script Properties');
+    }
+
+    let sent = 0;
+    let photos = 0;
+    let fallbacks = 0;
+    for (let i = 0; i < cleanItems.length; i++) {
+      if (i > 0) {
+        Utilities.sleep(500);
+      }
+      if (cleanItems[i].photo) {
+        const res = sendTelegramPhoto(cleanItems[i].photo, cleanItems[i].caption, true, false);
+        if (res.ok) {
+          sent++;
+          photos++;
+        } else if (isTelegramPhotoFallbackError_(res.statusCode, res.error)) {
+          sendTelegramNotification(cleanItems[i].caption, false, true, true);
+          sent++;
+          fallbacks++;
+        } else {
+          throw new Error(res.error || 'Telegram sendPhoto error');
+        }
+      } else {
+        sendTelegramNotification(cleanItems[i].caption, false, true, true);
+        sent++;
+        fallbacks++;
+      }
+    }
+    return { sent: sent, total: cleanItems.length, photos: photos, fallbacks: fallbacks };
+  }
+
   const rawMessages = payload && Array.isArray(payload.messages) ? payload.messages : [];
   const cleanMessages = rawMessages
     .map(m => String(m || '').trim())
