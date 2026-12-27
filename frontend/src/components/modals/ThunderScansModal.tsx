@@ -44,6 +44,8 @@ const DEFAULT_CHAPTER_URL =
 
 const DRIVE_ROOT_FOLDER_ID = "1hA_5XjT1gLnzrAOFpT-COVfIbuSfVG6_"
 const STORAGE_COOKIE_KEY = "thunderscans_session_cookie"
+const COOKIE_COPY_SCRIPT =
+  "(()=>{const c=document.cookie||'';if(!c){console.warn('❌ ไม่พบ Cookie ในหน้านี้ (ลองล็อกอินก่อนหรือก๊อปจากแท็บ Network)');return;}if(!/wordpress_logged_in/i.test(c)){console.warn('⚠️ ไม่พบ wordpress_logged_in_* ใน document.cookie (อาจติด HttpOnly) — แนะนำก๊อปค่า Cookie: จาก DevTools > Network > เลือก request แรก > Request Headers > Cookie');}if(typeof copy==='function'){copy(c);console.log('✅ คัดลอก Cookie แล้ว ('+c.length+' ตัวอักษร) นำไปวางใน MangaHub ได้เลย');}else if(navigator.clipboard){navigator.clipboard.writeText(c).then(()=>console.log('✅ คัดลอก Cookie แล้ว ('+c.length+' ตัวอักษร)')).catch(()=>prompt('คัดลอก Cookie ด้านล่าง:',c));}else{prompt('คัดลอก Cookie ด้านล่าง:',c);}})();"
 
 const proxyCache = new Map<string, string>()
 
@@ -1203,6 +1205,31 @@ export function ThunderScansModal({
 
               {/* Cookie Input Area */}
               <div className="rounded-xl border border-[#26334d] bg-[#101726] p-4 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg border border-indigo-500/30 bg-indigo-950/25 px-3 py-2.5">
+                  <div className="space-y-0.5">
+                    <div className="text-xs font-semibold text-indigo-200">
+                      คัดลอก Cookie อัตโนมัติผ่าน Console (F12)
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      เปิดหน้า en-thunderscans.com ที่ล็อกอินแล้ว → กด F12 → แท็บ Console → วางสคริปต์แล้วกด Enter (ถ้าติด HttpOnly สคริปต์จะเตือนให้ก๊อปจากแท็บ Network)
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() =>
+                      copyToClipboard(
+                        COOKIE_COPY_SCRIPT,
+                        "คัดลอกสคริปต์ JS แล้ว! เปิด F12 > Console บน en-thunderscans.com แล้ววางกด Enter"
+                      )
+                    }
+                    className="h-8 shrink-0 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs gap-1.5 cursor-pointer"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    คัดลอกสคริปต์ JS
+                  </Button>
+                </div>
+
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-slate-200">
                     วาง Cookie Session จาก en-thunderscans.com:
