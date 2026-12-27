@@ -70,5 +70,6 @@ Verified pushes:
 
 ## Security: Leaked Credential History
 
-- Early versions of the GAS backend hardcoded the Telegram bot token as a source literal. The token is no longer in the current code (it is read from ScriptProperties via `getSecretProperty`), but it remains in public git history, so treat it as compromised: revoke and re-issue it in BotFather, then update the `TELEGRAM_BOT_TOKEN` ScriptProperty.
+- Early versions of the GAS backend hardcoded the Telegram bot token as a source literal. The token is no longer in the current code (it is read from ScriptProperties via `getSecretProperty`), and on `2026-12-27` the bot token was rotated in BotFather, synced to GAS `ScriptProperties` via `tools/sync_secrets_from_json.py`, verified with `getMe` + `GET_SECRETS_STATUS`, and re-registered with `setWebhook` (local JSON wiped afterward).
+- For future rotations (Telegram or LINE), put the new value in a gitignored `scratch/*.json` file and run `python tools/sync_secrets_from_json.py --json <file> --verify-telegram --set-telegram-webhook --wipe` (never paste tokens in chat or pass them as CLI arguments).
 - Never paste real tokens, channel secrets, or full group IDs into the wiki, tickets, or commit messages; store only length and a masked preview.
