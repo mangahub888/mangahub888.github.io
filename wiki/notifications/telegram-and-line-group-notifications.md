@@ -1,8 +1,7 @@
 # Telegram and LINE Group Notifications
 
 > Sources: Session work on `d:\manga_backend` (Tickets 0059 & 0060), 2026-12-23
-> Raw: [2026-12-23-telegram-and-line-group-notifications.md](../../raw/notifications/2026-12-23-telegram-and-line-group-notifications.md)
-> Updated: 2026-12-23
+> Updated: 2026-12-27
 
 ## Overview
 
@@ -32,7 +31,7 @@ Group pushes count once per group member (an 8-member group consumes 8 messages 
 
 - `เข้าร่วมในแชท` must be set to `อนุญาตให้เข้าร่วมกลุ่มหรือแชทแบบหลายคน` under `ตั้งค่าบัญชี` (not `ตั้งค่าการตอบกลับ`).
 - Only 1 LINE OA is allowed per group chat.
-- Local secrets are stored in `scratch/line_secrets.json`, which is gitignored via `.gitignore:27:scratch/`.
+- Local secrets are stored in `scratch/line_secrets.json`, which is gitignored via the `scratch/` rule in `.gitignore`.
 
 Verified GAS `ScriptProperties` (redacted; no plaintext tokens stored in the wiki):
 
@@ -40,9 +39,9 @@ Verified GAS `ScriptProperties` (redacted; no plaintext tokens stored in the wik
 |----------|--------|------------------|-------|
 | `LINE_CHANNEL_ACCESS_TOKEN` | 172 | `kJ***U=` | Verified |
 | `LINE_CHANNEL_SECRET` | 32 | `2b***aa` | Verified |
-| `LINE_GROUP_ID` | 33 | `Ce***da` | Group `Cef9f613356e4657b18e1c7880cc868da` |
+| `LINE_GROUP_ID` | 33 | `Ce***da` | Verified (full ID not stored in the wiki) |
 
-- Webhook URL: `https://script.google.com/macros/s/AKfycbzG1H1eBoTsF7Omfso8v23N6HidWXU4kS-yyf0xDunb2BoZgPiUYPIOO2vMLSvYWwHsnw/exec`
+- Webhook URL: the GAS web app `/exec` URL (deployment ID redacted; read it from the GAS deployment page).
 - Initial deployment: `@167`
 
 ### Push Trigger and Verification
