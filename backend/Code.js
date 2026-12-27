@@ -574,6 +574,9 @@ function doPost(e) {
       case 'SEND_TELEGRAM_DIGEST':
         result = sendTelegramDigestMessages(payload);
         break;
+      case 'GET_TELEGRAM_BOT_INFO':
+        result = getTelegramBotInfo();
+        break;
       case 'TRIGGER_MGEKO_DIGEST':
         result = triggerGitHubMgekoDigestPipeline(payload || {});
         break;
@@ -4496,6 +4499,157 @@ function sendTelegramDigestMessages(payload) {
     sent++;
   }
   return { sent: sent, total: cleanMessages.length };
+}
+
+function redactTelegramSecret_(value) {
+  const str = String(value == null ? '' : value);
+  if (!TELEGRAM_BOT_TOKEN) return str;
+  return str.split(TELEGRAM_BOT_TOKEN).join('[REDACTED]');
+}
+
+function callTelegramReadOnlyApi_(method, params) {
+  const queryParts = [];
+  if (params && typeof params === 'object') {
+    Object.keys(params).forEach(key => {
+      if (params[key] !== undefined && params[key] !== null && String(params[key]) !== '') {
+        queryParts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(params[key])));
+      }
+    });
+  }
+  const qs = queryParts.length ? '?' + queryParts.join('&') : '';
+  const url = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/${method}${qs}`;
+  try {
+    const response = UrlFetchApp.fetch(url, {
+      method: 'get',
+      muteHttpExceptions: true
+    });
+    const statusCode = response.getResponseCode();
+    const bodyText = response.getContentText() || '';
+    let parsed = null;
+    try {
+      parsed = JSON.parse(bodyText);
+    } catch (parseErr) {
+      return {
+        ok: false,
+        statusCode: statusCode,
+        description: redactTelegramSecret_(bodyText.slice(0, 200) || 'Invalid JSON response'),
+        result: null
+      };
+    }
+    const ok = statusCode >= 200 && statusCode < 300 && Boolean(parsed && parsed.ok);
+    return {
+      ok: ok,
+      statusCode: statusCode,
+      description: parsed && parsed.description ? redactTelegramSecret_(parsed.description) : '',
+      result: parsed && parsed.result !== undefined ? parsed.result : null
+    };
+  } catch (err) {
+    const rawMsg = err && err.message ? err.message : String(err);
+    return {
+      ok: false,
+      statusCode: 0,
+      description: redactTelegramSecret_(rawMsg),
+      result: null
+    };
+  }
+}
+
+/**
+ * Read-only diagnostic returning safe Telegram bot metadata, configured chat check,
+ * webhook status (without URL), and discovered chats from getUpdates when no webhook is set.
+ * Never returns tokens, passcodes, webhook URLs, or message text.
+ */
+function getTelegramBotInfo() {
+  if (!TELEGRAM_BOT_TOKEN || TELEGRAM_BOT_TOKEN === 'YOUR_BOT_TOKEN_HERE') {
+    throw new Error('Missing or invalid TELEGRAM_BOT_TOKEN in Script Properties');
+  }
+
+  const meRes = callTelegramReadOnlyApi_('getMe');
+  const meResult = meRes.result && typeof meRes.result === 'object' ? meRes.result : {};
+  const bot = {
+    ok: meRes.ok,
+    id: meResult.id !== undefined ? meResult.id : null,
+    username: meResult.username || '',
+    first_name: meResult.first_name || ''
+  };
+  if (!meRes.ok) {
+    bot.statusCode = meRes.statusCode;
+    bot.description = meRes.description;
+  }
+
+  let chatInfo;
+  if (TELEGRAM_CHAT_ID) {
+    const chatRes = callTelegramReadOnlyApi_('getChat', { chat_id: TELEGRAM_CHAT_ID });
+    const rawChat = chatRes.result && typeof chatRes.result === 'object' ? chatRes.result : null;
+    chatInfo = {
+      ok: chatRes.ok,
+      statusCode: chatRes.statusCode,
+      description: chatRes.description || '',
+      chat: rawChat ? {
+        id: rawChat.id !== undefined ? rawChat.id : null,
+        type: rawChat.type || '',
+        title: rawChat.title || ''
+      } : null
+    };
+  } else {
+    chatInfo = {
+      ok: false,
+      statusCode: 0,
+      description: 'TELEGRAM_CHAT_ID not configured in Script Properties',
+      chat: null
+    };
+  }
+
+  const webhookRes = callTelegramReadOnlyApi_('getWebhookInfo');
+  const rawWebhook = webhookRes.result && typeof webhookRes.result === 'object' ? webhookRes.result : {};
+  const hasWebhook = Boolean(rawWebhook.url);
+  const webhook = {
+    ok: webhookRes.ok,
+    hasWebhook: hasWebhook,
+    pendingUpdateCount: typeof rawWebhook.pending_update_count === 'number' ? rawWebhook.pending_update_count : 0,
+    lastErrorMessage: rawWebhook.last_error_message ? redactTelegramSecret_(rawWebhook.last_error_message) : ''
+  };
+  if (!webhookRes.ok) {
+    webhook.statusCode = webhookRes.statusCode;
+    webhook.description = webhookRes.description;
+  }
+
+  const discoveredChats = [];
+  if (!hasWebhook) {
+    const updatesRes = callTelegramReadOnlyApi_('getUpdates', { limit: 20 });
+    if (updatesRes.ok && Array.isArray(updatesRes.result)) {
+      const seen = {};
+      for (let i = 0; i < updatesRes.result.length; i++) {
+        const upd = updatesRes.result[i];
+        if (!upd || typeof upd !== 'object') continue;
+        const candidates = [
+          upd.message && upd.message.chat,
+          upd.my_chat_member && upd.my_chat_member.chat,
+          upd.channel_post && upd.channel_post.chat
+        ];
+        for (let j = 0; j < candidates.length; j++) {
+          const c = candidates[j];
+          if (!c || typeof c !== 'object' || c.id === undefined || c.id === null) continue;
+          const key = String(c.id);
+          if (seen[key]) continue;
+          seen[key] = true;
+          discoveredChats.push({
+            id: c.id,
+            type: c.type || '',
+            title: c.title || '',
+            username: c.username || ''
+          });
+        }
+      }
+    }
+  }
+
+  return {
+    bot: bot,
+    getChat: chatInfo,
+    webhook: webhook,
+    discoveredChats: discoveredChats
+  };
 }
 
 function getMangaNameById(mangaId) {
