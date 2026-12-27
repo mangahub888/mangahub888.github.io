@@ -22,3 +22,8 @@
 - Removed the tracked source-notes folder from the repo.
 - A Telegram-bot-token-shaped literal existed in the git history of the GAS backend (hardcoded before the move to ScriptProperties); the repo is public, so the token must be rotated in BotFather. Rewriting history alone is not sufficient.
 - Third-party auth JSON files under tools/data are still tracked and need a separate decision.
+
+## [2026-12-27] security | Rotate Telegram Bot Token & Add Secret Sync Helper
+- Disposition: Updated (Telegram and LINE Group Notifications)
+- Added reusable `tools/sync_secrets_from_json.py` for syncing secrets from gitignored `scratch/*.json` to GAS `ScriptProperties` without printing plaintext values.
+- Rotated `TELEGRAM_BOT_TOKEN` via BotFather, verified with Telegram `getMe`, synced to GAS `ScriptProperties`, re-registered Telegram webhook, and wiped the local scratch JSON.
