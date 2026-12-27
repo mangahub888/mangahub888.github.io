@@ -1,8 +1,7 @@
 # Local Translation Worker Cooldown and Guardrails
 
 > Sources: Session work on `d:\new backend\mangahub888.github.io` (Ticket 0062, commit `2ddbbb5`), 2026-12-24
-> Raw: [2026-12-24-translator-worker-cooldown-30s.md](../../raw/translator-worker/2026-12-24-translator-worker-cooldown-30s.md)
-> Updated: 2026-12-24
+> Updated: 2026-12-27
 
 ## Overview
 
@@ -15,7 +14,7 @@ The local translation runner (`tools/translator/local_worker.py`) polls GAS for 
   - CLI `--delay-seconds` default changed from `300` to `30`.
   - Unchanged: `DEFAULT_RETRY_COOLDOWNS = (300, 900, 1800)`, `DEFAULT_FULL_POLL_SAFETY_SECONDS = 300.0`, and `--lease-ttl` (`max(900, args.delay_seconds + 300)`).
 - `tools/translator/install_worker_startup.ps1`: `[int]$DelaySeconds` default changed from `300` to `30`.
-- `tests/test_glossary_queue_worker.py`: default assertions updated to `30` / `delay=30s`; explicit `base_delay_seconds=300` tier checks retained (`26/26` passed in `0.110s`).
+- `tests/test_glossary_queue_worker.py`: default assertions updated to `30` / `delay=30s`; explicit `base_delay_seconds=300` tier checks retained.
 
 ## Windows Scheduled Task Override
 
