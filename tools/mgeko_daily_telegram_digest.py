@@ -333,8 +333,17 @@ def send_via_gas_relay(
     except ValueError as exc:
         raise RuntimeError(f"Invalid JSON from GAS relay: {exc}") from exc
 
-    if body.get("status") == "error":
-        raise RuntimeError(f"GAS relay returned error: {body}")
+    if not isinstance(body, dict) or body.get("status") != "success":
+        raise RuntimeError(f"GAS relay returned non-success status: {body}")
+    data = body.get("data")
+    if not isinstance(data, dict) or data.get("sent") != len(messages):
+        raise RuntimeError(
+            f"GAS relay sent count mismatch (expected {len(messages)}): {body}"
+        )
+    if "total" in data and data.get("total") != len(messages):
+        raise RuntimeError(
+            f"GAS relay total count mismatch (expected {len(messages)}): {body}"
+        )
 
 
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
