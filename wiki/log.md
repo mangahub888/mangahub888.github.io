@@ -16,3 +16,9 @@
 - Translator worker: removed volatile test-run counts.
 - Kuaikan: replaced drifting line numbers with function names; corrected the "silent fallback" claim, since `checkKuaikanWalletStatus` now records `session.walletSync` and the UI surfaces failures.
 - Verified against code: `local_worker.py` / `install_worker_startup.ps1` defaults (30s), `already_translated_or_done` guardrail, `raw_tracker` LINE push gate, `/urgent-trans` and `/urgent-tl` handlers, `AUTO_WALLET_SYNC_INTERVAL_MS`, and the undefined `sendTelegramMessage` call in `checkAllRawTrackers`.
+
+## [2026-12-27] security | Git history secret scan
+- Disposition: Updated (Telegram and LINE Group Notifications)
+- Removed the tracked source-notes folder from the repo.
+- A Telegram-bot-token-shaped literal existed in the git history of the GAS backend (hardcoded before the move to ScriptProperties); the repo is public, so the token must be rotated in BotFather. Rewriting history alone is not sufficient.
+- Third-party auth JSON files under tools/data are still tracked and need a separate decision.
