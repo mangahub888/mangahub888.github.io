@@ -67,3 +67,8 @@ Verified pushes:
 - **PowerShell 5.1 JSON parsing:** `ConvertFrom-Json` drops `GET_MANGA_LIST` `data` as `$null` because of duplicate case-variant keys (`platforms`/`Platforms`, `typesetdifficulty`/`TypesetDifficulty`). Use Python `json.loads` instead.
 - **GAS edge propagation lag:** Expect ~5-15 seconds of propagation lag after `clasp deploy`.
 - **PowerShell output encoding:** Redirection with `>` writes UTF-16LE and breaks `git apply`. Use `git diff --output=<file>` instead.
+
+## Security: Leaked Credential History
+
+- Early versions of the GAS backend hardcoded the Telegram bot token as a source literal. The token is no longer in the current code (it is read from ScriptProperties via `getSecretProperty`), but it remains in public git history, so treat it as compromised: revoke and re-issue it in BotFather, then update the `TELEGRAM_BOT_TOKEN` ScriptProperty.
+- Never paste real tokens, channel secrets, or full group IDs into the wiki, tickets, or commit messages; store only length and a masked preview.
