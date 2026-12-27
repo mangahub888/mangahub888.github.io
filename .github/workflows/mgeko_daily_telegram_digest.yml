@@ -1,9 +1,7 @@
 name: Mgeko Daily Telegram Digest
 
 on:
-  schedule:
-    # 00:00 Asia/Bangkok (UTC+7) = 17:00 UTC daily
-    - cron: '0 17 * * *'
+  # Daily 00:00 ICT dispatch is triggered by GAS triggerGitHubMgekoDigestPipeline
   workflow_dispatch:
     inputs:
       hours:

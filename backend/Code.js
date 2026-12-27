@@ -50,6 +50,7 @@ const READREALM_WORKFLOW_FILE = 'readrealm_tracker.yml';
 const PROJECT_IDEAS_WORKFLOW_FILE = 'project_ideas_crawler.yml';
 const MANGA_OCR_WORKFLOW_FILE = 'gdrive_ocr.yml';
 const EXPORT_PSD_WORKFLOW_FILE = 'export_psd.yml';
+const MGEKO_DIGEST_WORKFLOW_FILE = 'mgeko_daily_telegram_digest.yml';
 const KAIREW_GROWTH_SHEET_NAME = 'KairewGrowth';
 const KAIREW_TIMELINE_SHEET_NAME = 'Kairew_Timeline_Summary';
 const CHAPLY_GROWTH_SHEET_NAME = 'ChaplyGrowth';
@@ -572,6 +573,12 @@ function doPost(e) {
         break;
       case 'SEND_TELEGRAM_DIGEST':
         result = sendTelegramDigestMessages(payload);
+        break;
+      case 'TRIGGER_MGEKO_DIGEST':
+        result = triggerGitHubMgekoDigestPipeline(payload || {});
+        break;
+      case 'SETUP_MGEKO_DIGEST_TRIGGER':
+        result = createMgekoDailyDigestTrigger();
         break;
 
       // --- MANGA OCR (6-HOUR AUTOMATION + AUTO .MTP) & AUTO EXPORT PSD ---
@@ -4253,9 +4260,15 @@ function verifyFinancialPasscode(pass) {
 /**
  * Send notification to Telegram
  */
-function sendTelegramNotification(message, disablePreview, plainText) {
-  if (!TELEGRAM_BOT_TOKEN || TELEGRAM_BOT_TOKEN === 'YOUR_BOT_TOKEN_HERE') {
-    return;
+function sendTelegramNotification(message, disablePreview, plainText, throwOnError) {
+  const strict = Boolean(throwOnError);
+  if (!TELEGRAM_BOT_TOKEN || TELEGRAM_BOT_TOKEN === 'YOUR_BOT_TOKEN_HERE' || !TELEGRAM_CHAT_ID) {
+    const configErr = 'Missing or invalid TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID in Script Properties';
+    if (strict) {
+      throw new Error(configErr);
+    }
+    console.error('Telegram notification skipped:', configErr);
+    return { ok: false, error: configErr };
   }
   
   const url = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`;
@@ -4278,9 +4291,46 @@ function sendTelegramNotification(message, disablePreview, plainText) {
   };
   
   try {
-    UrlFetchApp.fetch(url, options);
+    const response = UrlFetchApp.fetch(url, options);
+    const statusCode = response.getResponseCode();
+    const bodyText = response.getContentText() || '';
+    let parsed = null;
+    try {
+      parsed = bodyText ? JSON.parse(bodyText) : null;
+    } catch (parseErr) {
+      parsed = null;
+    }
+
+    if (statusCode !== 200 || !parsed || parsed.ok !== true) {
+      const detail = (parsed && parsed.description)
+        ? String(parsed.description)
+        : String(bodyText).slice(0, 300);
+      const safeDetail = detail.split(TELEGRAM_BOT_TOKEN).join('[REDACTED]');
+      const errMsg = `Telegram API error (HTTP ${statusCode}): ${safeDetail}`;
+      console.error(errMsg);
+      if (strict) {
+        throw new Error(errMsg);
+      }
+      return { ok: false, statusCode: statusCode, error: errMsg };
+    }
+
+    return {
+      ok: true,
+      statusCode: statusCode,
+      messageId: parsed.result ? parsed.result.message_id : null
+    };
   } catch (e) {
-    console.error('Telegram notification failed:', e);
+    const rawMsg = e ? e.toString() : String(e);
+    const containsToken = rawMsg.indexOf(TELEGRAM_BOT_TOKEN) !== -1;
+    const safeMsg = containsToken ? rawMsg.split(TELEGRAM_BOT_TOKEN).join('[REDACTED]') : rawMsg;
+    console.error('Telegram Error:', safeMsg);
+    if (strict) {
+      if (containsToken) {
+        throw new Error(safeMsg);
+      }
+      throw e;
+    }
+    return { ok: false, error: safeMsg };
   }
 }
 
@@ -4288,22 +4338,26 @@ function sendTelegramNotification(message, disablePreview, plainText) {
  * Send one or more pre-formatted plain-text Telegram digest chunks.
  */
 function sendTelegramDigestMessages(payload) {
-  const messages = payload && Array.isArray(payload.messages) ? payload.messages : [];
-  if (!messages.length) {
-    throw new Error('Missing or empty payload.messages array');
+  const rawMessages = payload && Array.isArray(payload.messages) ? payload.messages : [];
+  const cleanMessages = rawMessages
+    .map(m => String(m || '').trim())
+    .filter(Boolean);
+  if (!cleanMessages.length) {
+    throw new Error('SEND_TELEGRAM_DIGEST requires a non-empty messages array');
   }
   if (!TELEGRAM_BOT_TOKEN || TELEGRAM_BOT_TOKEN === 'YOUR_BOT_TOKEN_HERE' || !TELEGRAM_CHAT_ID) {
     throw new Error('Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID in Script Properties');
   }
 
   let sent = 0;
-  for (let i = 0; i < messages.length; i++) {
-    const text = String(messages[i] || '').trim();
-    if (!text) continue;
-    sendTelegramNotification(text, true, true);
+  for (let i = 0; i < cleanMessages.length; i++) {
+    if (i > 0) {
+      Utilities.sleep(500);
+    }
+    sendTelegramNotification(cleanMessages[i], true, true, true);
     sent++;
   }
-  return { sent: sent, total: messages.length };
+  return { sent: sent, total: cleanMessages.length };
 }
 
 function getMangaNameById(mangaId) {
@@ -12242,6 +12296,80 @@ function deleteProjectIdeasTrigger() {
     }
   });
   return '✓ ลบ Trigger เก่าเรียบร้อยแล้ว (' + deleted + ' รายการ)';
+}
+
+function triggerGitHubMgekoDigestPipeline(payload) {
+  const token = getGitHubToken();
+  if (!token) {
+    throw new Error('GITHUB_TOKEN not available in Script Properties');
+  }
+
+  const hasVal = (v) => v !== undefined && v !== null && String(v).trim() !== '';
+  const hours = hasVal(payload && payload.hours) ? String(payload.hours) : '24';
+  const maxChapters = hasVal(payload && payload.max_chapters) ? String(payload.max_chapters) : '34';
+  const includeNew = hasVal(payload && payload.include_new) ? String(payload.include_new) : 'false';
+
+  const url = 'https://api.github.com/repos/' + GITHUB_REPO_OWNER + '/' + GITHUB_REPO_NAME + '/actions/workflows/' + MGEKO_DIGEST_WORKFLOW_FILE + '/dispatches';
+  const body = {
+    ref: 'main',
+    inputs: {
+      hours: hours,
+      max_chapters: maxChapters,
+      include_new: includeNew
+    }
+  };
+
+  const options = {
+    method: 'post',
+    contentType: 'application/json',
+    payload: JSON.stringify(body),
+    headers: {
+      'Authorization': 'Bearer ' + token,
+      'Accept': 'application/vnd.github.v3+json',
+      'User-Agent': 'MangaHub-GAS-MgekoDigest'
+    },
+    muteHttpExceptions: true
+  };
+
+  const resp = UrlFetchApp.fetch(url, options);
+  const code = resp.getResponseCode();
+  if (code !== 204 && code !== 200) {
+    const respText = String(resp.getContentText() || '').slice(0, 300);
+    throw new Error('GitHub workflow_dispatch failed (HTTP ' + code + '): ' + respText);
+  }
+
+  return {
+    dispatched: true,
+    workflow: MGEKO_DIGEST_WORKFLOW_FILE,
+    ref: 'main',
+    inputs: {
+      hours: hours,
+      max_chapters: maxChapters,
+      include_new: includeNew
+    },
+    statusCode: code
+  };
+}
+
+function createMgekoDailyDigestTrigger() {
+  const triggers = ScriptApp.getProjectTriggers();
+  triggers.forEach(t => {
+    if (t.getHandlerFunction() === 'triggerGitHubMgekoDigestPipeline') {
+      ScriptApp.deleteTrigger(t);
+    }
+  });
+  ScriptApp.newTrigger('triggerGitHubMgekoDigestPipeline')
+    .timeBased()
+    .everyDays(1)
+    .atHour(0)
+    .nearMinute(0)
+    .inTimezone('Asia/Bangkok')
+    .create();
+  return {
+    created: true,
+    handler: 'triggerGitHubMgekoDigestPipeline',
+    schedule: 'daily 00:00 Asia/Bangkok'
+  };
 }
 
 /**
