@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ThunderScans Cookie Sync</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        width: 360px;
+        background: #0b101b;
+        color: #e2e8f0;
+        font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+        padding: 14px;
+      }
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 12px;
+      }
+      .title {
+        font-size: 14px;
+        font-weight: 700;
+        color: #fbbf24;
+      }
+      .sub {
+        font-size: 11px;
+        color: #94a3b8;
+        margin-top: 2px;
+      }
+      .card {
+        background: #101726;
+        border: 1px solid #26334d;
+        border-radius: 10px;
+        padding: 10px 12px;
+        margin-bottom: 10px;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 12px;
+        padding: 3px 0;
+      }
+      .badge {
+        font-size: 11px;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 999px;
+      }
+      .ok {
+        background: rgba(16, 185, 129, 0.16);
+        color: #34d399;
+        border: 1px solid rgba(16, 185, 129, 0.35);
+      }
+      .warn {
+        background: rgba(245, 158, 11, 0.16);
+        color: #fbbf24;
+        border: 1px solid rgba(245, 158, 11, 0.35);
+      }
+      .err {
+        background: rgba(239, 68, 68, 0.16);
+        color: #f87171;
+        border: 1px solid rgba(239, 68, 68, 0.35);
+      }
+      textarea {
+        width: 100%;
+        height: 78px;
+        background: #070b14;
+        color: #cbd5e1;
+        border: 1px solid #26334d;
+        border-radius: 8px;
+        padding: 8px;
+        font-family: Consolas, monospace;
+        font-size: 11px;
+        resize: vertical;
+      }
+      .actions {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      button {
+        border: none;
+        border-radius: 8px;
+        padding: 9px 12px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: opacity 0.15s;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .btn-primary {
+        background: #f59e0b;
+        color: #0b101b;
+      }
+      .btn-secondary {
+        background: #4f46e5;
+        color: #ffffff;
+      }
+      .btn-ghost {
+        background: #1e293b;
+        color: #cbd5e1;
+        padding: 6px 10px;
+        font-size: 11px;
+      }
+      .footer-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 8px;
+        font-size: 11px;
+      }
+      a {
+        color: #fbbf24;
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      .status {
+        margin-top: 8px;
+        font-size: 11px;
+        line-height: 1.45;
+        min-height: 16px;
+      }
+      .status-ok {
+        color: #34d399;
+      }
+      .status-err {
+        color: #f87171;
+      }
+      .status-info {
+        color: #93c5fd;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <div>
+        <div class="title">⚡ ThunderScans Cookie Sync</div>
+        <div class="sub">อ่าน HttpOnly Cookie ครบทุก Path อัตโนมัติ</div>
+      </div>
+      <button id="btnRefresh" class="btn-ghost" type="button">รีเฟรช</button>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <span>wordpress_logged_in_*</span>
+        <span id="badgeLoggedIn" class="badge warn">กำลังตรวจ...</span>
+      </div>
+      <div class="row">
+        <span>wordpress_sec_* (/wp-admin)</span>
+        <span id="badgeSec" class="badge warn">กำลังตรวจ...</span>
+      </div>
+      <div class="row">
+        <span>คุกกี้ทั้งหมด</span>
+        <span id="badgeCount" class="badge warn">0</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <textarea id="cookiePreview" readonly placeholder="กำลังอ่านคุกกี้จาก en-thunderscans.com..."></textarea>
+    </div>
+
+    <div class="actions">
+      <button id="btnSyncGas" class="btn-primary" type="button" disabled>
+        ⚡ 1-Click Sync ขึ้น MangaHub (GAS)
+      </button>
+      <button id="btnCopy" class="btn-secondary" type="button" disabled>
+        📋 Copy Cookie String (รวม HttpOnly)
+      </button>
+    </div>
+
+    <div id="statusMsg" class="status"></div>
+
+    <div class="footer-row">
+      <a href="https://en-thunderscans.com" target="_blank" rel="noreferrer">เปิด en-thunderscans.com ↗</a>
+      <a href="https://mangahub888.github.io/connectors" target="_blank" rel="noreferrer">เปิด MangaHub ↗</a>
+    </div>
+
+    <script src="cookie_logic.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

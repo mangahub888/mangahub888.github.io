@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "MangaHub ThunderScans Cookie Sync",
+  "version": "1.0.0",
+  "description": "Read HttpOnly WordPress cookies (wordpress_logged_in_* & wordpress_sec_*) from en-thunderscans.com and sync to MangaHub GAS in 1 click.",
+  "permissions": [
+    "cookies"
+  ],
+  "host_permissions": [
+    "https://en-thunderscans.com/*",
+    "https://script.google.com/*",
+    "https://script.googleusercontent.com/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Sync ThunderScans Cookies"
+  }
+}
