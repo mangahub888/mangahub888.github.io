@@ -9010,11 +9010,22 @@ function saveThunderscansSession(cookie) {
       return { error: 'ไม่มี Cookie หรือข้อมูลสำหรับบันทึก' };
     }
 
+    let existingSession = null;
+    try {
+      const existingRaw = PropertiesService.getScriptProperties().getProperty(THUNDERSCANS_PROP_KEY);
+      if (existingRaw) existingSession = JSON.parse(existingRaw);
+    } catch (e) {}
+
+    const existingCookie = existingSession && typeof existingSession.cookie === 'string' ? existingSession.cookie.trim() : '';
+    const existingHasWp = existingCookie.indexOf('wordpress_logged_in') !== -1;
+    const incomingHasWp = cookieStr.indexOf('wordpress_logged_in') !== -1;
+    const effectiveCookie = (!cookieStr || (!incomingHasWp && existingHasWp)) ? existingCookie : cookieStr;
+
     const sessionData = {
-      cookie: cookieStr,
-      isGoogleLoggedIn: Boolean(cookieStr.indexOf('wordpress_logged_in') !== -1),
+      cookie: effectiveCookie,
+      isGoogleLoggedIn: Boolean(effectiveCookie.indexOf('wordpress_logged_in') !== -1),
       updatedAt: new Date().toISOString(),
-      lastChapterUrl: chapterUrl
+      lastChapterUrl: chapterUrl || (existingSession && existingSession.lastChapterUrl) || ''
     };
 
     if (images && images.length > 0) {
@@ -9027,7 +9038,7 @@ function saveThunderscansSession(cookie) {
     return {
       success: true,
       message: 'บันทึก Cookie Session ของ ThunderScans เรียบร้อยแล้ว',
-      cookiePreview: cookieStr.length > 30 ? cookieStr.substring(0, 30) + '...' : cookieStr,
+      cookiePreview: effectiveCookie.length > 30 ? effectiveCookie.substring(0, 30) + '...' : effectiveCookie,
       updatedAt: sessionData.updatedAt,
       isGoogleLoggedIn: sessionData.isGoogleLoggedIn,
       imagesCount: images ? images.length : 0
