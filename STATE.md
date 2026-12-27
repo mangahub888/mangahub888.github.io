@@ -1,7 +1,7 @@
 # Workspace State
 
-- **Active Ticket:** `tickets/0069-fix-mgeko-telegram-silent-failure-and-gas-dispatch.md`
-- **Status:** in_review
+- **Active Ticket:** `tickets/0070-mgeko-per-item-cover-telegram.md`
+- **Status:** done
 - **Owner:** @coder
-- **Current Phase:** Fix implemented, unit tests pass (10/10 JS, 5/5 Python), GAS `@176` deployed, daily 00:00 ICT trigger created, and live `TRIGGER_MGEKO_DIGEST` dispatched run `52065097302` (`statusCode: 204`). Silent-failure fix caught real root cause: Telegram `HTTP 400: Bad Request: chat not found` (`TELEGRAM_CHAT_ID` set, `len=14`). Ready for `scrutinize` (not committed/pushed).
+- **Current Phase:** Per-item Telegram cover cards merged to `main` from `feat/mgeko-per-item-cover` after `reviewer` `verdict: ship`; unit tests pass (15/15 JS, 13/13 Python), live `--dry-run` verified (`25` items), and GAS `@177` deployed.
 - **Updated:** 2026-12-27

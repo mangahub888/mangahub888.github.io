@@ -5,16 +5,18 @@ Mgeko Daily Telegram Digest
 ---------------------------
 Fetches https://www.mgeko.cc/jumbo/manga/, extracts embedded
 <script id="updates-data"> JSON, filters updated titles by recency,
-formats plain-text Telegram message chunks (<= 3900 chars), and delivers them
-either directly via Telegram Bot API or via Google Apps Script relay
-(action: SEND_TELEGRAM_DIGEST).
+formats per-item Telegram photo cards (cover + title + chapter + URL,
+caption <= 1024 chars), and delivers them either directly via Telegram Bot API
+or via Google Apps Script relay (action: SEND_TELEGRAM_DIGEST).
 """
 
 import argparse
 import json
+import math
 import os
 import re
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
@@ -41,6 +43,22 @@ ACTIVE_CF_MARKERS = (
 BANGKOK_TZ = timezone(timedelta(hours=7))
 MAX_CHUNK_CHARS = 3900
 PREFIX_RESERVE_CHARS = 16
+MAX_CAPTION_CHARS = 1024
+DEFAULT_ITEM_DELAY_SECONDS = 3.1
+MAX_RETRY_AFTER_SECONDS = 60.0
+
+_PHOTO_FALLBACK_RE = re.compile(
+    r"wrong file identifier|failed to get http url content|wrong type of the web page content"
+    r"|file of size|webpage_curl_failed|webpage_media_empty|photo_invalid_dimensions"
+    r"|photo_save_file_invalid|invalid file http url|failed to get url|webp|image_process_failed",
+    re.IGNORECASE,
+)
+_NON_FALLBACK_CHAT_AUTH_RE = re.compile(
+    r"chat not found|bot was blocked|user is deactivated|forbidden|unauthorized"
+    r"|chat_id|not enough rights|have no rights",
+    re.IGNORECASE,
+)
+_RETRY_AFTER_RE = re.compile(r"retry_after[=:\s]+(\d+(?:\.\d+)?)", re.IGNORECASE)
 
 
 def fetch_jumbo_html(url: str = MGEKO_JUMBO_URL, timeout: int = 25) -> str:
@@ -162,6 +180,7 @@ def filter_and_sort_books(
             "title": title,
             "ch": str(item.get("ch") or "?").strip(),
             "when": str(item.get("when") or "").strip(),
+            "cover": str(item.get("cover") or "").strip(),
             "age_hours": age_hours,
         }
         existing = by_slug.get(slug)
@@ -190,6 +209,7 @@ def dedupe_new_items(new_items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
                 "slug": slug,
                 "title": title,
                 "kind": str(item.get("kind") or "Unknown").strip(),
+                "cover": str(item.get("cover") or "").strip(),
             }
         )
     return results
@@ -197,6 +217,88 @@ def dedupe_new_items(new_items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 def format_manga_url(slug: str) -> str:
     return f"{MGEKO_BASE_URL}/manga/{slug.strip('/')}/"
+
+
+def _fit_caption(title: str, tail_lines: List[str], max_chars: int = MAX_CAPTION_CHARS) -> str:
+    """Fit a title plus trailing lines into <= max_chars, truncating title if needed."""
+    safe_title = str(title or "").strip()
+    suffix = "\n".join(tail_lines)
+    if not suffix:
+        return safe_title if len(safe_title) <= max_chars else safe_title[: max_chars - 1] + "…"
+    full = f"{safe_title}\n{suffix}"
+    if len(full) <= max_chars:
+        return full
+    available_title = max_chars - len(suffix) - 1
+    if available_title <= 1:
+        return suffix[:max_chars]
+    return f"{safe_title[: available_title - 1]}…\n{suffix}"
+
+
+def build_item_caption(title: str, ch: str, when: str, url: str) -> str:
+    """Build a per-item caption (<= 1024 chars) keeping chapter and URL intact."""
+    ch_text = str(ch or "?").strip()
+    when_text = str(when or "").strip()
+    line2 = f"ตอนที่ {ch_text} ({when_text})" if when_text else f"ตอนที่ {ch_text}"
+    return _fit_caption(title, [line2, str(url or "").strip()], max_chars=MAX_CAPTION_CHARS)
+
+
+def build_digest_items(
+    books: List[Dict[str, Any]],
+    new_items: List[Dict[str, Any]],
+    include_new: bool,
+) -> List[Dict[str, str]]:
+    """Build per-item Telegram photo cards (no summary header message)."""
+    items: List[Dict[str, str]] = []
+    for book in books:
+        url = format_manga_url(book["slug"])
+        caption = build_item_caption(
+            title=book["title"],
+            ch=book.get("ch", "?"),
+            when=book.get("when", ""),
+            url=url,
+        )
+        items.append({"photo": str(book.get("cover") or "").strip(), "caption": caption})
+
+    if include_new:
+        for entry in new_items:
+            url = format_manga_url(entry["slug"])
+            kind = str(entry.get("kind") or "Unknown").strip()
+            title_line = f"{str(entry['title']).strip()} [{kind}]"
+            caption = _fit_caption(title_line, [url], max_chars=MAX_CAPTION_CHARS)
+            items.append({"photo": str(entry.get("cover") or "").strip(), "caption": caption})
+
+    return items
+
+
+def _is_photo_fallback_error(status_code: Optional[int], error_text: str) -> bool:
+    """Return True only for HTTP 400 photo/media/URL errors safe to fall back to text."""
+    if status_code != 400:
+        return False
+    text = str(error_text or "")
+    if _NON_FALLBACK_CHAT_AUTH_RE.search(text):
+        return False
+    return bool(_PHOTO_FALLBACK_RE.search(text))
+
+
+def _normalize_retry_after(raw_val: Any) -> Optional[float]:
+    """Convert raw retry_after value to a finite non-negative float, or None."""
+    if raw_val is None or isinstance(raw_val, bool):
+        return None
+    try:
+        val = float(raw_val)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(val) or val < 0.0:
+        return None
+    return val
+
+
+def _extract_retry_after(text: str) -> Optional[float]:
+    """Extract numeric retry_after seconds from an error message if present."""
+    match = _RETRY_AFTER_RE.search(str(text or ""))
+    if not match:
+        return None
+    return _normalize_retry_after(match.group(1))
 
 
 def build_lines(
@@ -309,13 +411,229 @@ def send_direct_telegram(
             )
 
 
+def _redact_secret(text: str, secret: str) -> str:
+    if secret and secret in text:
+        return text.replace(secret, "[REDACTED]")
+    return text
+
+
+def _post_telegram_method(
+    method: str,
+    payload: Dict[str, Any],
+    bot_token: str,
+    timeout: int = 25,
+) -> Dict[str, Any]:
+    api_url = f"https://api.telegram.org/bot{bot_token}/{method}"
+    try:
+        resp = requests.post(api_url, json=payload, timeout=timeout)
+    except Exception as exc:
+        safe_exc = _redact_secret(str(exc), bot_token)
+        return {"ok": False, "status_code": None, "retry_after": None, "error": safe_exc}
+
+    body: Optional[Dict[str, Any]] = None
+    try:
+        parsed = resp.json()
+        if isinstance(parsed, dict):
+            body = parsed
+    except ValueError:
+        body = None
+
+    if resp.status_code == 200 and body is not None and body.get("ok") is True:
+        return {"ok": True, "status_code": 200, "body": body}
+
+    detail = str(body.get("description")) if (body and body.get("description")) else (resp.text or "")[:300]
+    safe_detail = _redact_secret(detail, bot_token)
+    retry_after: Optional[float] = None
+    if resp.status_code == 429 and body and isinstance(body.get("parameters"), dict):
+        retry_after = _normalize_retry_after(body["parameters"].get("retry_after"))
+    if retry_after is None and resp.status_code == 429:
+        retry_after = _extract_retry_after(safe_detail)
+    retry_suffix = f" (retry_after={retry_after:g})" if retry_after is not None else ""
+    return {
+        "ok": False,
+        "status_code": resp.status_code,
+        "retry_after": retry_after,
+        "error": f"Telegram {method} error (HTTP {resp.status_code}): {safe_detail}{retry_suffix}",
+    }
+
+
+def _send_direct_with_retry(
+    method: str,
+    payload: Dict[str, Any],
+    bot_token: str,
+    timeout: int = 25,
+) -> Dict[str, Any]:
+    res = _post_telegram_method(method, payload, bot_token=bot_token, timeout=timeout)
+    if not res["ok"] and res.get("status_code") == 429:
+        retry_after = _normalize_retry_after(res.get("retry_after"))
+        if retry_after is not None:
+            if retry_after > MAX_RETRY_AFTER_SECONDS:
+                raise RuntimeError(
+                    f"Telegram {method} retry_after={retry_after:g}s exceeds "
+                    f"max cap of {MAX_RETRY_AFTER_SECONDS:g}s"
+                )
+            time.sleep(retry_after + 1.0)
+            res = _post_telegram_method(method, payload, bot_token=bot_token, timeout=timeout)
+    return res
+
+
+def send_direct_telegram_items(
+    items: List[Dict[str, str]],
+    bot_token: str,
+    chat_id: str,
+    delay_seconds: float = DEFAULT_ITEM_DELAY_SECONDS,
+    timeout: int = 25,
+) -> Dict[str, int]:
+    """Send per-item photo cards directly to Telegram Bot API with text fallback."""
+    sent = 0
+    photos = 0
+    fallbacks = 0
+    total = len(items)
+    for idx, item in enumerate(items, start=1):
+        photo = str(item.get("photo") or "").strip()
+        caption = str(item.get("caption") or "").strip()
+        if not caption:
+            continue
+
+        if photo:
+            res = _send_direct_with_retry(
+                "sendPhoto",
+                {"chat_id": chat_id, "photo": photo, "caption": caption[:MAX_CAPTION_CHARS]},
+                bot_token=bot_token,
+                timeout=timeout,
+            )
+            if res["ok"]:
+                sent += 1
+                photos += 1
+            elif _is_photo_fallback_error(res.get("status_code"), res.get("error", "")):
+                fb_res = _send_direct_with_retry(
+                    "sendMessage",
+                    {"chat_id": chat_id, "text": caption},
+                    bot_token=bot_token,
+                    timeout=timeout,
+                )
+                if not fb_res["ok"]:
+                    raise RuntimeError(f"Item {idx}/{total} fallback failed: {fb_res['error']}")
+                sent += 1
+                fallbacks += 1
+            else:
+                raise RuntimeError(f"Item {idx}/{total} failed: {res['error']}")
+        else:
+            res = _send_direct_with_retry(
+                "sendMessage",
+                {"chat_id": chat_id, "text": caption},
+                bot_token=bot_token,
+                timeout=timeout,
+            )
+            if not res["ok"]:
+                raise RuntimeError(f"Item {idx}/{total} failed: {res['error']}")
+            sent += 1
+            fallbacks += 1
+
+        if idx < total and delay_seconds > 0:
+            time.sleep(delay_seconds)
+
+    return {"sent": sent, "photos": photos, "fallbacks": fallbacks}
+
+
+def send_via_gas_relay_items(
+    items: List[Dict[str, str]],
+    gas_url: str,
+    passcode: str,
+    delay_seconds: float = DEFAULT_ITEM_DELAY_SECONDS,
+    timeout: int = 60,
+) -> Dict[str, int]:
+    """Relay per-item photo cards through GAS SEND_TELEGRAM_DIGEST (1 item per POST)."""
+    sent = 0
+    photos = 0
+    fallbacks = 0
+    total = len(items)
+
+    for idx, item in enumerate(items, start=1):
+        payload = {
+            "action": "SEND_TELEGRAM_DIGEST",
+            "passcode": passcode,
+            "payload": {
+                "items": [item],
+            },
+        }
+        attempt = 0
+        while True:
+            attempt += 1
+            try:
+                resp = requests.post(gas_url, json=payload, timeout=timeout)
+            except requests.RequestException as exc:
+                raise RuntimeError(
+                    _redact_secret(
+                        f"GAS relay request failed on item {idx}/{total}: {exc}",
+                        passcode,
+                    )
+                ) from exc
+            if resp.status_code != 200:
+                raise RuntimeError(
+                    _redact_secret(
+                        f"GAS relay error on item {idx}/{total}: HTTP {resp.status_code} {resp.text[:300]}",
+                        passcode,
+                    )
+                )
+            try:
+                body = resp.json()
+            except ValueError as exc:
+                raise RuntimeError(
+                    _redact_secret(
+                        f"Invalid JSON from GAS relay on item {idx}/{total}: {exc}",
+                        passcode,
+                    )
+                ) from exc
+
+            if not isinstance(body, dict) or body.get("status") != "success":
+                err_msg = str(body.get("message") if isinstance(body, dict) else body)
+                if attempt == 1 and "429" in err_msg:
+                    retry_after = _extract_retry_after(err_msg)
+                    if retry_after is not None:
+                        if retry_after > MAX_RETRY_AFTER_SECONDS:
+                            raise RuntimeError(
+                                _redact_secret(
+                                    f"GAS relay retry_after={retry_after:g}s on item {idx}/{total} "
+                                    f"exceeds max cap of {MAX_RETRY_AFTER_SECONDS:g}s",
+                                    passcode,
+                                )
+                            )
+                        time.sleep(retry_after + 1.0)
+                        continue
+                raise RuntimeError(
+                    _redact_secret(
+                        f"GAS relay returned non-success status on item {idx}/{total}: {body}",
+                        passcode,
+                    )
+                )
+
+            data = body.get("data")
+            if not isinstance(data, dict) or data.get("sent") != 1:
+                raise RuntimeError(
+                    _redact_secret(
+                        f"GAS relay sent count mismatch on item {idx}/{total} (expected 1): {body}",
+                        passcode,
+                    )
+                )
+            sent += 1
+            photos += int(data.get("photos") or 0)
+            fallbacks += int(data.get("fallbacks") or 0)
+            break
+
+        if idx < total and delay_seconds > 0:
+            time.sleep(delay_seconds)
+
+    return {"sent": sent, "photos": photos, "fallbacks": fallbacks}
+
+
 def send_via_gas_relay(
     messages: List[str],
     gas_url: str,
     passcode: str,
     timeout: int = 60,
 ) -> None:
-    """Relay HTML chunks through Google Apps Script SEND_TELEGRAM_DIGEST action."""
+    """Relay plain-text message chunks through Google Apps Script SEND_TELEGRAM_DIGEST action."""
     payload = {
         "action": "SEND_TELEGRAM_DIGEST",
         "passcode": passcode,
@@ -323,32 +641,50 @@ def send_via_gas_relay(
             "messages": messages,
         },
     }
-    resp = requests.post(gas_url, json=payload, timeout=timeout)
+    try:
+        resp = requests.post(gas_url, json=payload, timeout=timeout)
+    except requests.RequestException as exc:
+        raise RuntimeError(
+            _redact_secret(f"GAS relay request failed: {exc}", passcode)
+        ) from exc
     if resp.status_code != 200:
         raise RuntimeError(
-            f"GAS relay error: HTTP {resp.status_code} {resp.text[:300]}"
+            _redact_secret(
+                f"GAS relay error: HTTP {resp.status_code} {resp.text[:300]}",
+                passcode,
+            )
         )
     try:
         body = resp.json()
     except ValueError as exc:
-        raise RuntimeError(f"Invalid JSON from GAS relay: {exc}") from exc
+        raise RuntimeError(
+            _redact_secret(f"Invalid JSON from GAS relay: {exc}", passcode)
+        ) from exc
 
     if not isinstance(body, dict) or body.get("status") != "success":
-        raise RuntimeError(f"GAS relay returned non-success status: {body}")
+        raise RuntimeError(
+            _redact_secret(f"GAS relay returned non-success status: {body}", passcode)
+        )
     data = body.get("data")
     if not isinstance(data, dict) or data.get("sent") != len(messages):
         raise RuntimeError(
-            f"GAS relay sent count mismatch (expected {len(messages)}): {body}"
+            _redact_secret(
+                f"GAS relay sent count mismatch (expected {len(messages)}): {body}",
+                passcode,
+            )
         )
     if "total" in data and data.get("total") != len(messages):
         raise RuntimeError(
-            f"GAS relay total count mismatch (expected {len(messages)}): {body}"
+            _redact_secret(
+                f"GAS relay total count mismatch (expected {len(messages)}): {body}",
+                passcode,
+            )
         )
 
 
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Fetch Mgeko daily updates and send a Telegram HTML digest."
+        description="Fetch Mgeko daily updates and send per-item Telegram cover cards."
     )
     parser.add_argument(
         "--hours",
@@ -365,12 +701,18 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--include-new",
         action="store_true",
-        help="Append the 'new' shelf section from updates-data.",
+        help="Include the 'new' shelf section from updates-data.",
+    )
+    parser.add_argument(
+        "--delay",
+        type=float,
+        default=DEFAULT_ITEM_DELAY_SECONDS,
+        help=f"Seconds to sleep between Telegram items (default: {DEFAULT_ITEM_DELAY_SECONDS}).",
     )
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Print chunk counts, lengths, and content without sending.",
+        help="Print item count, cover URLs, and captions without sending.",
     )
     return parser.parse_args(argv)
 
@@ -381,6 +723,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         raise RuntimeError("--hours must be >= 0")
     if args.max_chapters < 0:
         raise RuntimeError("--max-chapters must be >= 0")
+    if args.delay < 0:
+        raise RuntimeError("--delay must be >= 0")
 
     page_html = fetch_jumbo_html()
     data = extract_updates_data(page_html)
@@ -396,26 +740,21 @@ def main(argv: Optional[List[str]] = None) -> int:
         max_chapters=args.max_chapters,
     )
     new_items = dedupe_new_items(raw_new) if args.include_new else []
-
-    now_bkk = datetime.now(BANGKOK_TZ)
-    lines = build_lines(
-        books=filtered_books,
-        new_items=new_items,
-        include_new=args.include_new,
-        now_bkk=now_bkk,
-        hours=args.hours,
-        max_chapters=args.max_chapters,
-    )
-    chunks = split_into_chunks(lines, max_chars=MAX_CHUNK_CHARS)
+    items = build_digest_items(filtered_books, new_items, include_new=args.include_new)
 
     if args.dry_run:
         print(
             f"[DRY-RUN] updates={len(filtered_books)} new={len(new_items)} "
-            f"chunks={len(chunks)}"
+            f"items={len(items)}"
         )
-        for idx, chunk in enumerate(chunks, start=1):
-            print(f"\n--- CHUNK {idx}/{len(chunks)} (len={len(chunk)}) ---")
-            print(chunk)
+        for idx, item in enumerate(items, start=1):
+            print(f"\n--- ITEM {idx}/{len(items)} (len={len(item['caption'])}) ---")
+            print(f"cover: {item['photo'] or '(none)'}")
+            print(item["caption"])
+        return 0
+
+    if not items:
+        print("No matching updates found; nothing to send.")
         return 0
 
     bot_token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
@@ -424,13 +763,29 @@ def main(argv: Optional[List[str]] = None) -> int:
     passcode = os.environ.get("PASSCODE", "").strip()
 
     if bot_token and chat_id:
-        send_direct_telegram(chunks, bot_token=bot_token, chat_id=chat_id)
-        print(f"Sent {len(chunks)} chunk(s) directly via Telegram Bot API.")
+        stats = send_direct_telegram_items(
+            items,
+            bot_token=bot_token,
+            chat_id=chat_id,
+            delay_seconds=args.delay,
+        )
+        print(
+            f"Sent {stats['sent']} item(s) directly via Telegram Bot API "
+            f"(photos={stats['photos']}, fallbacks={stats['fallbacks']})."
+        )
         return 0
 
     if gas_url:
-        send_via_gas_relay(chunks, gas_url=gas_url, passcode=passcode)
-        print(f"Sent {len(chunks)} chunk(s) via GAS relay (SEND_TELEGRAM_DIGEST).")
+        stats = send_via_gas_relay_items(
+            items,
+            gas_url=gas_url,
+            passcode=passcode,
+            delay_seconds=args.delay,
+        )
+        print(
+            f"Sent {stats['sent']} item(s) via GAS relay (SEND_TELEGRAM_DIGEST) "
+            f"(photos={stats['photos']}, fallbacks={stats['fallbacks']})."
+        )
         return 0
 
     raise RuntimeError(
