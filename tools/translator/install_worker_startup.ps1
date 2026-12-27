@@ -17,6 +17,7 @@ param(
     [string]$TaskName = "MangaHub-LocalTranslationWorker",
     [int]$DelaySeconds = 30,
     [int]$PollInterval = 30,
+    [switch]$AdaptiveDelay,
     [string]$LockStatus = "",
     [string]$PythonExe = "python",
     [switch]$Uninstall
@@ -39,6 +40,9 @@ $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $PythonResolved = (Get-Command $PythonExe -ErrorAction Stop).Source
 
 $WorkerArgs = "-u -m tools.translator.local_worker --delay-seconds $DelaySeconds --poll-interval $PollInterval"
+if (-not $AdaptiveDelay) {
+    $WorkerArgs += " --no-adaptive-delay"
+}
 if ($LockStatus) {
     $WorkerArgs += " --lock-status `"$LockStatus`""
 }
