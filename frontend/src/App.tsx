@@ -20,6 +20,7 @@ import { ConnectorsView } from "@/components/views/ConnectorsView"
 import { ProjectIdeasView } from "@/components/views/ProjectIdeasView"
 import { KuaikanCoinWarningBanner } from "@/components/ui/KuaikanCoinWarningBanner"
 import { KuaikanCoinHeaderBadge } from "@/components/ui/KuaikanCoinHeaderBadge"
+import { ThunderscansCoinHeaderBadge } from "@/components/ui/ThunderscansCoinHeaderBadge"
 import { GitHubActionsHeaderBadge } from "@/components/ui/GitHubActionsHeaderBadge"
 import { MangaModal } from "@/components/modals/MangaModal"
 import { KuaiKanLoginModal } from "@/components/modals/KuaiKanLoginModal"
@@ -635,6 +636,9 @@ export default function App() {
 
             {/* KuaiKan VIP & Coin Status / Alert Badge in Header */}
             <KuaikanCoinHeaderBadge onClick={() => handleNavClick("connectors")} />
+
+            {/* ThunderScans Coin & Cookie Expiry Badge in Header */}
+            <ThunderscansCoinHeaderBadge onClick={() => handleNavClick("connectors")} />
 
             {/* GitHub Actions Real-time Status Badge */}
             <GitHubActionsHeaderBadge />

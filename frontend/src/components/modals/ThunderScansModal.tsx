@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { callGasApi } from "@/api/gasClient"
 import { toast } from "sonner"
+import { useQueryClient } from "@tanstack/react-query"
 import {
   Zap,
   RefreshCw,
@@ -176,17 +177,51 @@ export function ThunderScansModal({
   const [chapterUrl, setChapterUrl] = React.useState(initialChapterUrl || DEFAULT_CHAPTER_URL)
 
   // Session State
+  const queryClient = useQueryClient()
   const [cookieInput, setCookieInput] = React.useState("")
   const [savedCookie, setSavedCookie] = React.useState("")
   const [loadingSession, setLoadingSession] = React.useState(false)
+  const [refreshingWallet, setRefreshingWallet] = React.useState(false)
   const [savingCookie, setSavingCookie] = React.useState(false)
   const [sessionStatus, setSessionStatus] = React.useState<{
     loggedIn: boolean
     isGoogleLoggedIn?: boolean
+    hasLoggedIn?: boolean
+    hasSec?: boolean
+    username?: string
+    cookieExpiresAt?: string
+    cookieRemainedDays?: number | null
+    cookieValid?: boolean
+    cookieExpired?: boolean
+    coinBalance?: number | null
+    walletSync?: { ok: boolean; error?: string; checkedAt?: string } | null
     updatedAt?: string
     cookiePreview?: string
     message?: string
   } | null>(null)
+
+  const handleRefreshWallet = async () => {
+    setRefreshingWallet(true)
+    try {
+      const res = await callGasApi<any>("CHECK_THUNDERSCANS_WALLET")
+      if (res) {
+        setSessionStatus(res)
+        queryClient.setQueryData(["thunderscansSessionAuth"], res)
+        if (res.walletSync && res.walletSync.ok === false) {
+          toast.error(`ซิงก์ยอด ThunderScans ไม่สำเร็จ: ${res.walletSync.error || "Unknown error"}`)
+        } else if (res.cookieExpired || res.cookieValid === false) {
+          toast.warning("⚠️ Cookie ThunderScans หมดอายุแล้ว กรุณาซิงก์ใหม่ผ่าน Extension")
+        } else {
+          const coins = typeof res.coinBalance === "number" ? res.coinBalance.toLocaleString() : "-"
+          toast.success(`อัปเดตสดแล้ว: Cookie Active • 🪙 ${coins} Coins`)
+        }
+      }
+    } catch (err: any) {
+      toast.error("ตรวจยอด ThunderScans ไม่สำเร็จ: " + (err?.message || ""))
+    } finally {
+      setRefreshingWallet(false)
+    }
+  }
 
   // Fetch / Inspect State
   const [testingChapter, setTestingChapter] = React.useState(false)
@@ -292,6 +327,7 @@ export function ThunderScansModal({
           : "บันทึก Cookie เรียบร้อยแล้ว!"
       )
       setCookieInput("")
+      queryClient.invalidateQueries({ queryKey: ["thunderscansSessionAuth"] })
       fetchSessionStatus()
       setActiveTab("test")
       if (onSuccess) onSuccess()
@@ -312,6 +348,7 @@ export function ThunderScansModal({
         await callGasApi("CLEAR_THUNDERSCANS_AUTH")
       } catch {}
       setSessionStatus({ loggedIn: false })
+      queryClient.invalidateQueries({ queryKey: ["thunderscansSessionAuth"] })
       toast.info("ล้างคุกกี้เรียบร้อยแล้ว (สามารถดึงตอนฟรีได้ตามปกติ)")
     } catch (err: any) {
       toast.error(err.message || "เกิดข้อผิดพลาด")
@@ -841,15 +878,41 @@ export function ThunderScansModal({
           </div>
 
           {/* Status Badge in Header */}
-          <div className="flex items-center gap-2 pr-6">
+          <div className="flex items-center gap-2 pr-6 flex-wrap justify-end">
             {loadingSession ? (
               <span className="text-[11px] text-slate-400 animate-pulse">ตรวจสถานะ...</span>
             ) : sessionStatus?.loggedIn ? (
-              <div className="flex items-center gap-1.5">
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  {sessionStatus.isGoogleLoggedIn ? "Google Login Active" : "Cookie พร้อมใช้งาน"}
-                </span>
+              <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                {sessionStatus.cookieExpired || sessionStatus.cookieValid === false ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/20 border border-rose-500/40 text-rose-300 animate-pulse">
+                    <AlertTriangle className="h-3.5 w-3.5" />
+                    Cookie หมดอายุ
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    {sessionStatus.isGoogleLoggedIn ? "Google Login Active" : "Cookie พร้อมใช้งาน"}
+                    {typeof sessionStatus.cookieRemainedDays === "number" && (
+                      <span className="text-emerald-200/90 font-normal">
+                        ({sessionStatus.cookieRemainedDays} วัน)
+                      </span>
+                    )}
+                  </span>
+                )}
+                {typeof sessionStatus.coinBalance === "number" && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-amber-500/15 border border-amber-500/35 text-amber-200">
+                    🪙 {sessionStatus.coinBalance.toLocaleString()}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={handleRefreshWallet}
+                  disabled={refreshingWallet}
+                  className="text-amber-300 hover:text-amber-200 p-1 transition-colors cursor-pointer disabled:opacity-50"
+                  title="รีเฟรชยอดเหรียญ & ตรวจสถานะ Cookie สด"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${refreshingWallet ? "animate-spin" : ""}`} />
+                </button>
                 <button
                   type="button"
                   onClick={handleClearCookie}
