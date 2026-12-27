@@ -918,6 +918,15 @@ class TestAdaptiveDelayAndCooldown(unittest.TestCase):
         self.assertEqual(translated, ["T1", "T2"])
         self.assertEqual(sleep_calls, [30.0, 15.0])
 
+    def test_install_worker_startup_defaults_to_fixed_30s(self) -> None:
+        script_path = Path(__file__).resolve().parent.parent / "tools" / "translator" / "install_worker_startup.ps1"
+        content = script_path.read_text(encoding="utf-8")
+        self.assertIn("[int]$DelaySeconds = 30", content)
+        self.assertIn("[int]$PollInterval = 30", content)
+        self.assertIn("[switch]$AdaptiveDelay", content)
+        self.assertIn('if (-not $AdaptiveDelay)', content)
+        self.assertIn("--no-adaptive-delay", content)
+
 
 if __name__ == "__main__":
     unittest.main()
