@@ -730,6 +730,9 @@ function doPost(e) {
       case 'GET_THUNDERSCANS_AUTH':
         result = getThunderscansSession();
         break;
+      case 'CHECK_THUNDERSCANS_WALLET':
+        result = checkThunderscansWalletStatus();
+        break;
       case 'SAVE_THUNDERSCANS_SESSION':
       case 'SAVE_THUNDERSCANS_AUTH':
         result = saveThunderscansSession(payload);
@@ -8955,6 +8958,74 @@ function downloadKuaikanChapterToDrive(payload) {
 
 const THUNDERSCANS_PROP_KEY = 'THUNDERSCANS_SESSION';
 
+function parseThunderscansCookieMeta(cookieStr, nowMs) {
+  const raw = String(cookieStr || '').trim();
+  const now = typeof nowMs === 'number' ? nowMs : Date.now();
+  const loggedInMatch = raw.match(/wordpress_logged_in_[^=;\s]+=([^;\s]+)/i);
+  const secMatch = raw.match(/wordpress_sec_[^=;\s]+=([^;\s]+)/i);
+  const hasLoggedIn = Boolean(loggedInMatch);
+  const hasSec = Boolean(secMatch);
+  let username = '';
+  let cookieExpiresAt = '';
+  let cookieRemainedDays = null;
+  let cookieExpiredByTime = false;
+
+  if (loggedInMatch && loggedInMatch[1]) {
+    let decoded = loggedInMatch[1];
+    try {
+      decoded = decodeURIComponent(decoded);
+    } catch (e) {}
+    const parts = decoded.split('|');
+    if (parts[0]) username = String(parts[0]).trim();
+    const expSec = parseInt(parts[1], 10);
+    if (!isNaN(expSec) && expSec > 1000000000) {
+      const expMs = expSec * 1000;
+      cookieExpiresAt = new Date(expMs).toISOString();
+      cookieRemainedDays = Math.ceil((expMs - now) / (24 * 60 * 60 * 1000));
+      cookieExpiredByTime = expMs <= now;
+    }
+  }
+
+  return {
+    hasLoggedIn: hasLoggedIn,
+    hasSec: hasSec,
+    username: username,
+    cookieExpiresAt: cookieExpiresAt,
+    cookieRemainedDays: cookieRemainedDays,
+    cookieExpiredByTime: cookieExpiredByTime
+  };
+}
+
+function parseThunderscansWalletHtml(html, cookieMeta) {
+  const body = String(html || '');
+  if (
+    body.indexOf('cf-browser-verification') !== -1 ||
+    body.indexOf('Just a moment...') !== -1 ||
+    body.indexOf('Attention Required! | Cloudflare') !== -1
+  ) {
+    return { ok: false, error: 'Cloudflare challenge', cookieValid: null, coinBalance: null };
+  }
+
+  let coinBalance = null;
+  const coinMatch = body.match(/class=["'][^"']*coins-num[^"']*["'][^>]*>\s*([\d,]+)/i);
+  if (coinMatch && coinMatch[1]) {
+    const parsed = parseInt(coinMatch[1].replace(/,/g, ''), 10);
+    if (!isNaN(parsed)) coinBalance = parsed;
+  }
+
+  const hasLogout = /wp-login\.php\?action=logout|action=logout/i.test(body);
+  const uname = cookieMeta && cookieMeta.username ? cookieMeta.username : '';
+  const hasUsername = Boolean(uname && body.indexOf(uname) !== -1);
+  const cookieValid = Boolean(hasLogout || hasUsername || coinBalance !== null);
+
+  return {
+    ok: true,
+    cookieValid: cookieValid,
+    coinBalance: coinBalance,
+    username: uname
+  };
+}
+
 function getThunderscansSession() {
   try {
     const raw = PropertiesService.getScriptProperties().getProperty(THUNDERSCANS_PROP_KEY);
@@ -8962,6 +9033,11 @@ function getThunderscansSession() {
       return {
         loggedIn: false,
         cookie: '',
+        coinBalance: null,
+        cookieValid: false,
+        cookieExpired: false,
+        hasLoggedIn: false,
+        hasSec: false,
         message: 'ยังไม่มี Cookie Session ของ ThunderScans'
       };
     }
@@ -8971,22 +9047,129 @@ function getThunderscansSession() {
       return {
         loggedIn: false,
         cookie: '',
+        coinBalance: null,
+        cookieValid: false,
+        cookieExpired: false,
+        hasLoggedIn: false,
+        hasSec: false,
         message: 'ยังไม่มี Cookie Session ของ ThunderScans'
       };
     }
+    const meta = parseThunderscansCookieMeta(cookie);
+    const hasExplicitValid = typeof session.cookieValid === 'boolean';
+    const cookieValid = meta.hasLoggedIn
+      ? (!meta.cookieExpiredByTime && (hasExplicitValid ? session.cookieValid : true))
+      : false;
+    const cookieExpired = !meta.hasLoggedIn || meta.cookieExpiredByTime || (hasExplicitValid && session.cookieValid === false);
+
     return {
       loggedIn: true,
       cookie: cookie,
       updatedAt: session.updatedAt || '',
-      isGoogleLoggedIn: Boolean(session.isGoogleLoggedIn || cookie.indexOf('wordpress_logged_in') !== -1),
+      isGoogleLoggedIn: meta.hasLoggedIn,
+      hasLoggedIn: meta.hasLoggedIn,
+      hasSec: meta.hasSec,
+      username: session.username || meta.username || '',
+      cookieExpiresAt: meta.cookieExpiresAt,
+      cookieRemainedDays: meta.cookieRemainedDays,
+      cookieValid: cookieValid,
+      cookieExpired: cookieExpired,
+      coinBalance: typeof session.coinBalance === 'number' ? session.coinBalance : null,
+      walletSync: session.walletSync || null,
       cookiePreview: cookie.length > 30 ? cookie.substring(0, 30) + '...' : cookie,
       lastChapterUrl: session.lastChapterUrl || '',
-      message: 'Cookie บัญชี en-thunderscans.com พร้อมใช้งาน'
+      message: cookieExpired
+        ? 'Cookie ThunderScans หมดอายุหรือไม่ครบ (กรุณาซิงก์ใหม่ผ่าน Extension)'
+        : 'Cookie บัญชี en-thunderscans.com พร้อมใช้งาน'
     };
   } catch (e) {
     console.error('getThunderscansSession error:', e);
     return { loggedIn: false, error: e.toString() };
   }
+}
+
+function checkThunderscansWalletStatus() {
+  const checkedAt = new Date().toISOString();
+  try {
+    const raw = PropertiesService.getScriptProperties().getProperty(THUNDERSCANS_PROP_KEY);
+    if (!raw) return getThunderscansSession();
+    const session = JSON.parse(raw);
+    const cookie = String(session.cookie || '').trim();
+    if (!cookie) return getThunderscansSession();
+
+    const meta = parseThunderscansCookieMeta(cookie);
+    if (!meta.hasLoggedIn) {
+      session.cookieValid = false;
+      session.walletSync = {
+        ok: false,
+        httpStatus: null,
+        error: 'ไม่พบ wordpress_logged_in_* ใน Cookie',
+        checkedAt: checkedAt
+      };
+      PropertiesService.getScriptProperties().setProperty(THUNDERSCANS_PROP_KEY, JSON.stringify(session));
+      return getThunderscansSession();
+    }
+
+    const resp = UrlFetchApp.fetch('https://en-thunderscans.com/', {
+      method: 'get',
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Cookie': cookie
+      },
+      muteHttpExceptions: true,
+      followRedirects: true
+    });
+    const httpStatus = resp.getResponseCode();
+    const html = resp.getContentText();
+
+    if (httpStatus !== 200) {
+      session.walletSync = {
+        ok: false,
+        httpStatus: httpStatus,
+        error: 'HTTP ' + httpStatus,
+        checkedAt: checkedAt
+      };
+    } else {
+      const parsed = parseThunderscansWalletHtml(html, meta);
+      if (!parsed.ok) {
+        session.walletSync = {
+          ok: false,
+          httpStatus: httpStatus,
+          error: parsed.error || 'Parse failed',
+          checkedAt: checkedAt
+        };
+      } else {
+        session.cookieValid = parsed.cookieValid;
+        if (parsed.username) session.username = parsed.username;
+        if (typeof parsed.coinBalance === 'number') {
+          session.coinBalance = parsed.coinBalance;
+        }
+        session.walletSync = {
+          ok: true,
+          httpStatus: httpStatus,
+          checkedAt: checkedAt
+        };
+      }
+    }
+
+    PropertiesService.getScriptProperties().setProperty(THUNDERSCANS_PROP_KEY, JSON.stringify(session));
+  } catch (err) {
+    console.warn('checkThunderscansWalletStatus error:', err);
+    try {
+      const raw = PropertiesService.getScriptProperties().getProperty(THUNDERSCANS_PROP_KEY);
+      if (raw) {
+        const session = JSON.parse(raw);
+        session.walletSync = {
+          ok: false,
+          httpStatus: null,
+          error: err.toString(),
+          checkedAt: checkedAt
+        };
+        PropertiesService.getScriptProperties().setProperty(THUNDERSCANS_PROP_KEY, JSON.stringify(session));
+      }
+    } catch (e2) {}
+  }
+  return getThunderscansSession();
 }
 
 function saveThunderscansSession(cookie) {
@@ -9019,7 +9202,8 @@ function saveThunderscansSession(cookie) {
     const existingCookie = existingSession && typeof existingSession.cookie === 'string' ? existingSession.cookie.trim() : '';
     const existingHasWp = existingCookie.indexOf('wordpress_logged_in') !== -1;
     const incomingHasWp = cookieStr.indexOf('wordpress_logged_in') !== -1;
-    const effectiveCookie = (!cookieStr || (!incomingHasWp && existingHasWp)) ? existingCookie : cookieStr;
+    const preservedExisting = Boolean(!cookieStr || (!incomingHasWp && existingHasWp));
+    const effectiveCookie = preservedExisting ? existingCookie : cookieStr;
 
     const sessionData = {
       cookie: effectiveCookie,
@@ -9027,6 +9211,13 @@ function saveThunderscansSession(cookie) {
       updatedAt: new Date().toISOString(),
       lastChapterUrl: chapterUrl || (existingSession && existingSession.lastChapterUrl) || ''
     };
+
+    if (preservedExisting && existingSession) {
+      if (typeof existingSession.coinBalance === 'number') sessionData.coinBalance = existingSession.coinBalance;
+      if (typeof existingSession.cookieValid === 'boolean') sessionData.cookieValid = existingSession.cookieValid;
+      if (existingSession.username) sessionData.username = existingSession.username;
+      if (existingSession.walletSync) sessionData.walletSync = existingSession.walletSync;
+    }
 
     if (images && images.length > 0) {
       sessionData.cachedImages = images;

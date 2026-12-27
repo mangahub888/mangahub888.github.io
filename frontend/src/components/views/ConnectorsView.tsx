@@ -49,6 +49,7 @@ import { ThunderScansModal } from "@/components/modals/ThunderScansModal"
 import { ComixModal } from "@/components/modals/ComixModal"
 import { KuaikanCoinWarningBanner } from "@/components/ui/KuaikanCoinWarningBanner"
 import { useKuaikanCoinAlert } from "@/lib/kuaikanCoinAlert"
+import { useThunderscansWallet } from "@/lib/thunderscansWallet"
 
 interface ConnectorsViewProps {
   mangaList: any[]
@@ -60,6 +61,17 @@ export function ConnectorsView({ mangaList }: ConnectorsViewProps) {
 
   // ThunderScans Modal State
   const [thunderModalOpen, setThunderModalOpen] = React.useState(false)
+  const {
+    sessionData: thunderSession,
+    coinBalance: thunderCoins,
+    cookieExpired: thunderCookieExpired,
+    cookieRemainedDays: thunderCookieDays,
+    hasSec: thunderHasSec,
+    username: thunderUsername,
+    walletSync: thunderWalletSync,
+    isChecking: checkingThunderWallet,
+    checkWallet: checkThunderWallet,
+  } = useThunderscansWallet()
   const [comixModalOpen, setComixModalOpen] = React.useState(false)
 
   // KuaiKan Coin & Wallet Alert Hook
@@ -1340,10 +1352,34 @@ export function ConnectorsView({ mangaList }: ConnectorsViewProps) {
                     <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-300 text-xs font-semibold">
                       English Webtoon / Manga
                     </Badge>
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-xs font-semibold text-emerald-400 border border-emerald-500/30">
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      พร้อมใช้งาน (ตอนฟรี & บัญชี Google)
-                    </span>
+                    {thunderSession?.loggedIn ? (
+                      thunderCookieExpired ? (
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/20 px-2.5 py-0.5 text-xs font-semibold text-rose-300 border border-rose-500/40 animate-pulse">
+                          <AlertTriangle className="h-3.5 w-3.5" />
+                          Cookie หมดอายุ (ซิงก์ใหม่ผ่าน Extension)
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-xs font-semibold text-emerald-400 border border-emerald-500/30">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Cookie Active{thunderUsername ? ` (${thunderUsername})` : ""}
+                          {typeof thunderCookieDays === "number" ? ` • เหลือ ${thunderCookieDays} วัน` : ""}
+                        </span>
+                      )
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-700/40 px-2.5 py-0.5 text-xs font-semibold text-slate-300 border border-slate-600/40">
+                        ยังไม่ได้ซิงก์ Cookie (ดึงได้เฉพาะตอนฟรี)
+                      </span>
+                    )}
+                    {typeof thunderCoins === "number" && (
+                      <Badge variant="outline" className="border-amber-500/40 bg-amber-500/15 text-amber-200 text-xs font-mono font-bold">
+                        🪙 {thunderCoins.toLocaleString()} Coins
+                      </Badge>
+                    )}
+                    {thunderSession?.loggedIn && thunderHasSec === false && (
+                      <Badge variant="outline" className="border-orange-500/40 bg-orange-500/15 text-orange-300 text-[11px]">
+                        ⚠️ ขาด wordpress_sec_*
+                      </Badge>
+                    )}
                     <Badge variant="outline" className="border-slate-700 bg-slate-800/60 text-slate-300 text-[11px]">
                       Root: แปลจนเมื่อย
                     </Badge>
@@ -1351,11 +1387,28 @@ export function ConnectorsView({ mangaList }: ConnectorsViewProps) {
                   <p className="text-xs text-slate-400 mt-1">
                     ระบบดึงมังงะภาษาอังกฤษ • รองรับตอนฟรีและตอนซื้อด้วยบัญชี Google • Dynamic Slice #15 Canvas Measurement • เย็บ 20 หน้าลง Google Drive
                   </p>
+                  {thunderWalletSync && thunderWalletSync.ok === false && (
+                    <p className="text-[11px] text-amber-300 mt-1">
+                      ⚠️ ซิงก์ยอดล่าสุดไม่สำเร็จ: {thunderWalletSync.error || "Unknown error"} (กำลังแสดงข้อมูลแคชเดิม)
+                    </p>
+                  )}
                 </div>
               </div>
 
               {/* Action Buttons */}
               <div className="flex items-center gap-2 shrink-0">
+                {thunderSession?.loggedIn && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => checkThunderWallet()}
+                    disabled={checkingThunderWallet}
+                    className="border-amber-500/40 bg-amber-950/20 hover:bg-amber-900/30 text-amber-200 text-xs font-semibold cursor-pointer"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${checkingThunderWallet ? "animate-spin" : ""}`} />
+                    {checkingThunderWallet ? "กำลังตรวจ..." : "ตรวจยอด & คุกกี้"}
+                  </Button>
+                )}
                 <Button
                   onClick={() => setThunderModalOpen(true)}
                   className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-md cursor-pointer"
