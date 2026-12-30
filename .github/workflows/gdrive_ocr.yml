@@ -74,6 +74,7 @@ jobs:
       - name: Run Manga OCR & Upload .MTP + .TXT to Source Drive Folder
         env:
           GDRIVE_SERVICE_ACCOUNT_KEY: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_KEY }}
+          GDRIVE_OAUTH_TOKEN_JSON: ${{ secrets.GDRIVE_OAUTH_TOKEN_JSON }}
           GOOGLE_ACCESS_TOKEN: ${{ github.event.inputs.google_access_token }}
           PADDLE_PDX_ENABLE_MKLDNN_BYDEFAULT: "0"
           FLAGS_use_mkldnn: "0"

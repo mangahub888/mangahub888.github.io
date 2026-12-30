@@ -37,8 +37,14 @@ def natural_sort_key(path: Path) -> list[int | str]:
 def infer_chapter_num(filename: str, fallback: str = "") -> str:
     if fallback and fallback.strip():
         return fallback.strip()
+    stem = Path(filename).stem.strip()
+    if re.search(r"prompt\d*[\s_-]*tempt", stem, re.IGNORECASE):
+        m_ch = re.search(r"(?:ch(?:apter)?|ตอน(?:ที่)?)[\s_.-]*(\d+(?:\.\d+)?)", stem, re.IGNORECASE)
+        return m_ch.group(1) if m_ch else ""
+    if re.fullmatch(r"prompt\d*", stem, re.IGNORECASE):
+        return ""
     m = re.search(r"(\d+(?:\.\d+)?)", filename)
-    return m.group(1) if m else Path(filename).stem
+    return m.group(1) if m else stem
 
 
 def build_output_filename(chapter_num: str) -> str:
@@ -262,12 +268,32 @@ def main(argv: list[str] | None = None) -> int:
             for p in sorted(inp.glob("*.txt"), key=natural_sort_key):
                 if TEMP_OUTPUT_SUFFIX in p.name:
                     continue
-                jobs.append((infer_chapter_num(p.name), p.read_text(encoding="utf-8")))
+                ch = infer_chapter_num(p.name)
+                if not ch:
+                    print(
+                        f"❌ Cannot infer chapter number from '{p.name}'. Please provide --chapter-num.",
+                        file=sys.stderr,
+                    )
+                    return 1
+                jobs.append((ch, p.read_text(encoding="utf-8")))
         else:
-            jobs.append((infer_chapter_num(inp.name, args.chapter_num), inp.read_text(encoding="utf-8")))
+            ch = infer_chapter_num(inp.name, args.chapter_num)
+            if not ch:
+                print(
+                    f"❌ Cannot infer chapter number from '{inp.name}'. Please provide --chapter-num.",
+                    file=sys.stderr,
+                )
+                return 1
+            jobs.append((ch, inp.read_text(encoding="utf-8")))
     elif folder_id:
         src_name, src_text = gws.download_source_txt_from_folder(folder_id, args.chapter_num or None)
         ch = infer_chapter_num(src_name, args.chapter_num)
+        if not ch:
+            print(
+                f"❌ Cannot infer chapter number from '{src_name}'. Please provide --chapter-num.",
+                file=sys.stderr,
+            )
+            return 1
         print(f"📥 Downloaded source OCR text from Drive: {src_name} (Chapter {ch})")
         jobs.append((ch, src_text))
     else:

@@ -153,6 +153,23 @@ def get_google_credentials(
     return creds
 
 
+def _is_prompt_template_name(filename: str) -> bool:
+    """Return True if a Drive/local filename is a PROMPT2 TEMPT template file."""
+    return bool(re.search(r"prompt\d*[\s_-]*tempt", filename, re.IGNORECASE))
+
+
+def extract_source_text_from_prompt(content: str) -> str:
+    """Strip the 4-section PROMPT2 TEMPT header and return the OCR source text."""
+    lines = content.splitlines()
+    for idx, line in enumerate(lines):
+        if re.match(r"^\s*4\.\s*เนื้อหาต้นฉบับที่ต้องแปล(?:\s*\([^)]*\))?\s*:", line):
+            return "\n".join(lines[idx + 1 :]).strip()
+    for idx, line in enumerate(lines):
+        if re.match(r"^\s*\[#\d+\]", line):
+            return "\n".join(lines[idx:]).strip()
+    return content.strip()
+
+
 def _extract_text_from_elements(elements: list[dict[str, Any]]) -> str:
     """Flatten Google Docs structural elements into plain text."""
     parts: list[str] = []
@@ -628,12 +645,38 @@ class GoogleWorkspaceClient:
         files = [
             f for f in res.get("files", [])
             if "(ชั่วคราว ห้ามใช้ลงคำ)" not in f["name"]
+            and not _is_prompt_template_name(f["name"])
         ]
+        used_prompt_fallback = False
         if not files:
-            raise FileNotFoundError(f"No source .txt file found in Drive folder {folder_id}")
+            fallback_query = (
+                f"'{folder_id}' in parents and trashed = false and "
+                f"(name = 'PROMPT2 TEMPT' or mimeType = 'text/plain')"
+            )
+            fb_res = (
+                self.drive.files()
+                .list(
+                    q=fallback_query,
+                    fields="files(id, name, modifiedTime)",
+                    orderBy="modifiedTime desc",
+                )
+                .execute()
+            )
+            fb_files = [
+                f for f in fb_res.get("files", [])
+                if "(ชั่วคราว ห้ามใช้ลงคำ)" not in f["name"]
+            ]
+            if not fb_files:
+                raise FileNotFoundError(
+                    f"No source .txt or fallback text/plain file found in Drive folder {folder_id}"
+                )
+            exact_prompt = [f for f in fb_files if f["name"] == "PROMPT2 TEMPT"]
+            prompt_like = [f for f in fb_files if _is_prompt_template_name(f["name"])]
+            files = exact_prompt or prompt_like or fb_files
+            used_prompt_fallback = True
 
         chosen = files[0]
-        if chapter_num:
+        if chapter_num and not used_prompt_fallback:
             for f in files:
                 if str(chapter_num) in f["name"]:
                     chosen = f
@@ -645,7 +688,10 @@ class GoogleWorkspaceClient:
         done = False
         while not done:
             _, done = downloader.next_chunk()
-        return chosen["name"], buf.getvalue().decode("utf-8", errors="replace")
+        text = buf.getvalue().decode("utf-8", errors="replace")
+        if used_prompt_fallback:
+            text = extract_source_text_from_prompt(text)
+        return chosen["name"], text
 
     def upload_txt_to_folder(self, folder_id: str, filename: str, content: str) -> str:
         """Upload (or overwrite if exists) a UTF-8 .txt file into a Google Drive folder."""
