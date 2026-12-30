@@ -757,11 +757,12 @@ def build_mtp_package(image_files, ocr_results, output_mtp_path, direction="ltr"
     return out_file
 
 
-def get_drive_service(google_access_token=None, service_account_json=None):
+def get_drive_service(google_access_token=None, service_account_json=None, oauth_token_json=None):
     """
     Initializes Google Drive API service using:
     1. OAuth Bearer Token (passed directly from GAS or CLI)
-    2. Google Service Account JSON (env GDRIVE_SERVICE_ACCOUNT_KEY or file)
+    2. OAuth2 Refresh Token JSON (env GDRIVE_OAUTH_TOKEN_JSON, raw JSON or file path)
+    3. Google Service Account JSON (env GDRIVE_SERVICE_ACCOUNT_KEY or file)
     """
     try:
         from googleapiclient.discovery import build
@@ -779,15 +780,39 @@ def get_drive_service(google_access_token=None, service_account_json=None):
             print("🔑 Authenticated Google Drive via OAuth Access Token (GAS)")
             return service
         except Exception as e:
-            print(f"⚠️ Failed to init with OAuth token: {e}")
+            print(f"⚠️ Failed to init with OAuth token ({type(e).__name__})")
 
-    # 2. Service Account JSON
-    sa = service_account_json or os.environ.get("GDRIVE_SERVICE_ACCOUNT_KEY")
-    if sa and sa.strip():
+    # 2. OAuth2 Refresh Token JSON (raw JSON string or file path)
+    oauth_raw = oauth_token_json or os.environ.get("GDRIVE_OAUTH_TOKEN_JSON")
+    if oauth_raw and oauth_raw.strip():
+        try:
+            from google.auth.transport.requests import Request
+            from google.oauth2.credentials import Credentials
+
+            raw_val = oauth_raw.strip()
+            if not raw_val.startswith("{") and "\n" not in raw_val and os.path.exists(raw_val):
+                with open(raw_val, "r", encoding="utf-8") as fh:
+                    info = json.load(fh)
+            else:
+                info = json.loads(raw_val)
+
+            scopes = info.get("scopes")
+            creds = Credentials.from_authorized_user_info(info, scopes=scopes)
+            if not creds.token or creds.expired or not creds.valid:
+                creds.refresh(Request())
+            service = build("drive", "v3", credentials=creds)
+            print("🔑 Authenticated Google Drive via OAuth2 Refresh Token")
+            return service
+        except Exception as e:
+            print(f"⚠️ Failed to init with OAuth2 refresh token ({type(e).__name__})")
+
+    # 3. Service Account JSON
+    sa = (service_account_json or os.environ.get("GDRIVE_SERVICE_ACCOUNT_KEY") or "").strip()
+    if sa:
         try:
             from google.oauth2 import service_account
             scopes = ["https://www.googleapis.com/auth/drive"]
-            if os.path.exists(sa):
+            if not sa.startswith("{") and "\n" not in sa and os.path.exists(sa):
                 creds = service_account.Credentials.from_service_account_file(sa, scopes=scopes)
             else:
                 info = json.loads(sa)
@@ -796,7 +821,7 @@ def get_drive_service(google_access_token=None, service_account_json=None):
             print("🔑 Authenticated Google Drive via Service Account")
             return service
         except Exception as e:
-            print(f"⚠️ Failed to init with Service Account: {e}")
+            print(f"⚠️ Failed to init with Service Account ({type(e).__name__})")
 
     return None
 
@@ -812,10 +837,18 @@ def get_source_folder_name(drive_service, folder_id):
         return ""
 
 
-def upload_file_to_source_folder(drive_service, target_folder_id, file_path):
+def upload_file_to_source_folder(
+    drive_service,
+    target_folder_id,
+    file_path,
+    max_retries=3,
+    backoff_base=1.0,
+    sleep_fn=time.sleep,
+):
     """
     Uploads a local file directly into target_folder_id (Source Google Drive folder).
     If a file with the same name already exists in target_folder_id, updates it cleanly.
+    Retries transient failures with exponential backoff.
     """
     if not drive_service:
         print(f"⚠️ No authenticated Google Drive service. Skipping cloud upload for {file_path}.")
@@ -828,38 +861,61 @@ def upload_file_to_source_folder(drive_service, target_folder_id, file_path):
     size_str = f"{size_kb / 1024:.2f} MB" if size_kb >= 1024 else f"{size_kb:.2f} KB"
     print(f"📤 Uploading {file_name} ({size_str}) directly into Drive source folder ({target_folder_id})...")
 
-    try:
-        # Check if file with same name already exists in this folder
-        query = f"'{target_folder_id}' in parents and name='{file_name}' and trashed=false"
-        existing = drive_service.files().list(q=query, fields="files(id, name)").execute().get("files", [])
+    mimetype = (
+        "text/plain; charset=utf-8"
+        if (p.suffix.lower() == ".txt" or "PROMPT" in p.name.upper())
+        else "application/octet-stream"
+    )
+    attempts = max(1, int(max_retries))
+    last_err = None
 
-        mimetype = "text/plain; charset=utf-8" if (p.suffix.lower() == ".txt" or "PROMPT" in p.name.upper()) else "application/octet-stream"
-        media = MediaFileUpload(str(p), mimetype=mimetype, resumable=True)
+    for attempt in range(attempts):
+        media = None
+        try:
+            query = f"'{target_folder_id}' in parents and name='{file_name}' and trashed=false"
+            existing = drive_service.files().list(q=query, fields="files(id, name)").execute().get("files", [])
+            media = MediaFileUpload(str(p), mimetype=mimetype, resumable=True)
 
-        if existing:
-            file_id = existing[0]["id"]
-            print(f"   🔄 File already exists (ID: {file_id}). Updating existing file...")
-            updated = drive_service.files().update(
-                fileId=file_id,
-                media_body=media
-            ).execute()
-            print(f"   ✓ Successfully updated {file_name} in Google Drive source folder (ID: {updated.get('id')})")
-            return updated.get("id")
-        else:
-            meta = {
-                "name": file_name,
-                "parents": [target_folder_id]
-            }
-            uploaded = drive_service.files().create(
-                body=meta,
-                media_body=media,
-                fields="id"
-            ).execute()
-            print(f"   ✓ Successfully uploaded {file_name} directly to Google Drive source folder (ID: {uploaded.get('id')})")
-            return uploaded.get("id")
-    except Exception as e:
-        print(f"❌ Failed to upload {file_name} to Google Drive: {e}")
-        return None
+            if existing:
+                file_id = existing[0]["id"]
+                print(f"   🔄 File already exists (ID: {file_id}). Updating existing file...")
+                updated = drive_service.files().update(
+                    fileId=file_id,
+                    media_body=media
+                ).execute()
+                updated_id = updated.get("id") if isinstance(updated, dict) else None
+                if not updated_id:
+                    raise RuntimeError(f"Drive update response missing file id for {file_name}")
+                print(f"   ✓ Successfully updated {file_name} in Google Drive source folder (ID: {updated_id})")
+                return updated_id
+            else:
+                meta = {
+                    "name": file_name,
+                    "parents": [target_folder_id]
+                }
+                uploaded = drive_service.files().create(
+                    body=meta,
+                    media_body=media,
+                    fields="id"
+                ).execute()
+                uploaded_id = uploaded.get("id") if isinstance(uploaded, dict) else None
+                if not uploaded_id:
+                    raise RuntimeError(f"Drive upload response missing file id for {file_name}")
+                print(f"   ✓ Successfully uploaded {file_name} directly to Google Drive source folder (ID: {uploaded_id})")
+                return uploaded_id
+        except Exception as e:
+            last_err = e
+            if attempt + 1 < attempts:
+                delay = backoff_base * (2 ** attempt)
+                print(f"   ⚠️ Upload attempt {attempt + 1}/{attempts} failed for {file_name}: {e}. Retrying in {delay}s...")
+                sleep_fn(delay)
+        finally:
+            fd = getattr(media, "_fd", None)
+            if fd is not None and not fd.closed:
+                fd.close()
+
+    print(f"❌ Failed to upload {file_name} to Google Drive after {attempts} attempts: {last_err}")
+    return None
 
 
 def format_ocr_text_blocks(image_files, ocr_results, direction="ltr"):
@@ -1372,7 +1428,11 @@ def main():
     uploaded_mtp_id = None
     uploaded_txt_id = None
     uploaded_prompt_id = None
-    if args.upload_to_source and drive_service:
+    if args.upload_to_source:
+        if not drive_service:
+            print("\n❌ Error: --upload-to-source is enabled, but Google Drive service was not initialized. Aborting before GAS completion notify.")
+            sys.exit(1)
+
         print(f"\n☁️ [Google Drive Upload] 1/3 Uploading {mtp_filename} directly into source folder...")
         uploaded_mtp_id = upload_file_to_source_folder(drive_service, clean_folder_id, mtp_path)
 
@@ -1381,6 +1441,15 @@ def main():
 
         print(f"\n☁️ [Google Drive Upload] 3/3 Uploading {prompt_filename} directly into source folder...")
         uploaded_prompt_id = upload_file_to_source_folder(drive_service, clean_folder_id, prompt_path)
+
+        missing_uploads = []
+        if not uploaded_mtp_id:
+            missing_uploads.append(mtp_filename)
+        if not uploaded_txt_id:
+            missing_uploads.append(txt_filename)
+        if missing_uploads:
+            print(f"\n❌ Error: Required Drive upload(s) failed: {', '.join(missing_uploads)}. Aborting before GAS completion notify.")
+            sys.exit(1)
     elif not drive_service:
         print("\n⚠️ Google Drive service not initialized. Files saved locally in ocr_output/")
 
