@@ -41,3 +41,8 @@
 - Disposition: New (No durable architecture article needed; narrow engine config & transport change)
 - Reduced `DEFAULT_MAX_REF_CHAPTERS` from `10` to `2` in `tools/translator/engine.py` (with `max_ref_chapters <= 0` injecting `{}`), while preserving `detect_style_mode()` scanning up to the latest 10 tabs from `reference_tabs` when `mode="auto"`; no changes to `[:6000]` slicing, `glossary_md`, session `.md` caps, or prompt wording.
 - Switched `_generate_via_antigravity()` to `--input-format stream-json --output-format stream-json --print ""` with NDJSON stdin (`{"event": "user", "message": {"content": ...}}`), removing temp prompt files and `--dangerously-skip-permissions` so `agy` reads the full prompt in 1 turn without `read_file` loops.
+
+## [2026-12-31] bugfix | Ticket 0074 agy Embedded `--no-server` for Print Mode
+- Disposition: New (No durable architecture article needed; one-flag transport fix)
+- Live probing on `agy 1.6.7` showed `--server` is rejected in `--print` mode (`--server is only supported for interactive local sessions`) and `agy server start` hits stale `cli-server.lock` / PID mismatch races across back-to-back calls.
+- Added `--no-server` right after `agy_bin` in `_generate_via_antigravity()` in `tools/translator/engine.py` (verified 2/2 back-to-back live calls `RC=0`, `STATUS=SUCCESS`), keeping `stream-json` stdin and `DEFAULT_MAX_REF_CHAPTERS = 2` unchanged.
