@@ -404,6 +404,7 @@ class GeminiTranslatorEngine:
 
         cmd = [
             agy_bin,
+            "--no-server",
             "--input-format",
             "stream-json",
             "--output-format",

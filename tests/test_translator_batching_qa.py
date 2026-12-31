@@ -491,6 +491,8 @@ class TestPass2PolishAndTemperature(unittest.TestCase):
 
         self.assertEqual(result, "แปลเสร็จ")
         cmd = mock_run.call_args.args[0]
+        self.assertEqual(cmd[1], "--no-server")
+        self.assertNotIn("--server", cmd)
         self.assertEqual(cmd[cmd.index("--input-format") + 1], "stream-json")
         self.assertEqual(cmd[cmd.index("--output-format") + 1], "stream-json")
         self.assertEqual(cmd[-2:], ["--print", ""])
@@ -1033,6 +1035,30 @@ class TestTranslatorInfoLogging(unittest.TestCase):
                 batch_size=5,
             )
         self.assertIn("Single-shot translation (no [#id] markers)", "\n".join(cm_no_ids.output))
+
+
+    def test_antigravity_uses_no_server_and_never_server_flag(self) -> None:
+        engine = _make_engine(provider="antigravity")
+        ok_stdout = json.dumps(
+            {"event": "result", "result": {"status": "SUCCESS", "response": "ok"}}
+        ) + "\n"
+        fake_proc = subprocess.CompletedProcess(
+            args=["agy"], returncode=0, stdout=ok_stdout, stderr=""
+        )
+        with (
+            patch("tools.translator.engine.shutil.which", return_value="agy"),
+            patch("tools.translator.engine.subprocess.run", return_value=fake_proc) as mock_run,
+        ):
+            res = engine._generate_via_antigravity(contents="hi", system_instruction="sys")
+
+        self.assertEqual(res, "ok")
+        self.assertEqual(mock_run.call_count, 1)
+        cmd = mock_run.call_args.args[0]
+        self.assertEqual(cmd[:2], ["agy", "--no-server"])
+        self.assertNotIn("--server", cmd)
+        self.assertEqual(cmd[cmd.index("--input-format") + 1], "stream-json")
+        self.assertEqual(cmd[cmd.index("--output-format") + 1], "stream-json")
+        self.assertEqual(cmd[-2:], ["--print", ""])
 
 
 if __name__ == "__main__":
