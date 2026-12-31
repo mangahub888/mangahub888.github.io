@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import logging
 import subprocess
 import tempfile
@@ -116,7 +117,7 @@ class TestReferenceTabSlicing(unittest.TestCase):
         for i in range(11, 16):
             self.assertIn(f"ตัวอย่างสำนวน: ตอน {i}", prompt)
 
-    def test_default_max_ref_chapters_is_ten(self) -> None:
+    def test_default_max_ref_chapters_is_two(self) -> None:
         engine = _make_engine()
         engine._generate.return_value = _make_translated_block([1])
         ref_tabs = {f"ตอน {i}": f"เนื้อหาตอน {i}" for i in range(1, 15)}
@@ -131,10 +132,54 @@ class TestReferenceTabSlicing(unittest.TestCase):
         )
 
         prompt = engine._generate.call_args.kwargs["contents"]
-        for i in range(1, 5):
+        for i in range(1, 13):
             self.assertNotIn(f"ตัวอย่างสำนวน: ตอน {i} ", prompt)
-        for i in range(5, 15):
-            self.assertIn(f"ตัวอย่างสำนวน: ตอน {i}", prompt)
+            self.assertNotIn(f"ตัวอย่างสำนวน: ตอน {i} ---", prompt)
+        for i in range(13, 15):
+            self.assertIn(f"ตัวอย่างสำนวน: ตอน {i} ---", prompt)
+
+    def test_max_ref_chapters_zero_or_negative_injects_no_ref_tabs(self) -> None:
+        engine = _make_engine()
+        engine._generate.return_value = _make_translated_block([1])
+        ref_tabs = {f"ตอน {i}": f"เนื้อหาตอน {i}" for i in range(1, 5)}
+
+        for val in (0, -1):
+            engine._generate.reset_mock()
+            engine.translate_chapter(
+                source_text="[#1] 你好1",
+                chapter_num="15",
+                glossary=_make_glossary(),
+                reference_tabs=ref_tabs,
+                rolling_context=RollingContext(doc_id="d1"),
+                mode="modern",
+                max_ref_chapters=val,
+            )
+            prompt = engine._generate.call_args.kwargs["contents"]
+            self.assertNotIn("ตัวอย่างสำนวน:", prompt)
+
+    def test_auto_mode_scans_up_to_ten_tabs_while_prompt_injects_two(self) -> None:
+        engine = _make_engine()
+        engine._generate.return_value = _make_translated_block([1])
+        ref_tabs = {f"ตอน {i}": f"เนื้อหาตอน {i}" for i in range(1, 15)}
+
+        with patch("tools.translator.engine.detect_style_mode", return_value=("modern", {"chapters_scanned": 10, "wuxia": 0, "modern": 0})) as mock_detect:
+            engine.translate_chapter(
+                source_text="[#1] 你好1",
+                chapter_num="15",
+                glossary=_make_glossary(),
+                reference_tabs=ref_tabs,
+                rolling_context=RollingContext(doc_id="d1"),
+                mode="auto",
+            )
+
+        self.assertEqual(mock_detect.call_args.kwargs["max_chapters"], 10)
+        self.assertEqual(list(mock_detect.call_args.kwargs["reference_tabs"].keys()), [f"ตอน {i}" for i in range(5, 15)])
+
+        prompt = engine._generate.call_args.kwargs["contents"]
+        for i in range(1, 13):
+            self.assertNotIn(f"ตัวอย่างสำนวน: ตอน {i} ---", prompt)
+        for i in range(13, 15):
+            self.assertIn(f"ตัวอย่างสำนวน: ตอน {i} ---", prompt)
 
 
 class TestBalloonParsingAndAdaptiveBatching(unittest.TestCase):
@@ -401,8 +446,11 @@ class TestPass2PolishAndTemperature(unittest.TestCase):
         engine.sleep_fn = lambda _: None
         engine.client = None
 
+        ndjson_stdout = json.dumps(
+            {"event": "result", "result": {"status": "SUCCESS", "response": "ok"}}
+        ) + "\n"
         fake_proc = subprocess.CompletedProcess(
-            args=["agy"], returncode=0, stdout="ok", stderr=""
+            args=["agy"], returncode=0, stdout=ndjson_stdout, stderr=""
         )
         with (
             patch("tools.translator.engine.shutil.which", return_value="agy"),
@@ -417,6 +465,133 @@ class TestPass2PolishAndTemperature(unittest.TestCase):
         self.assertEqual(result, "ok")
         cmd = mock_run.call_args.args[0]
         self.assertFalse(any("--temperature" in part for part in cmd))
+        self.assertNotIn("--dangerously-skip-permissions", cmd)
+
+    def test_antigravity_stream_json_stdin_large_prompt_no_tempfile(self) -> None:
+        engine = _make_engine(provider="antigravity")
+        large_contents = "ก" * 20000
+        ndjson_stdout = "\n".join(
+            [
+                json.dumps({"event": "init", "session_id": "s1"}),
+                json.dumps({"event": "step_update", "step": 1}),
+                json.dumps({"event": "result", "result": {"status": "SUCCESS", "response": "แปลเสร็จ"}}),
+            ]
+        ) + "\n"
+        fake_proc = subprocess.CompletedProcess(
+            args=["agy"], returncode=0, stdout=ndjson_stdout, stderr=""
+        )
+        with (
+            patch("tools.translator.engine.shutil.which", return_value="agy"),
+            patch("tools.translator.engine.subprocess.run", return_value=fake_proc) as mock_run,
+        ):
+            result = engine._generate_via_antigravity(
+                contents=large_contents,
+                system_instruction="sys-rule",
+            )
+
+        self.assertEqual(result, "แปลเสร็จ")
+        cmd = mock_run.call_args.args[0]
+        self.assertEqual(cmd[cmd.index("--input-format") + 1], "stream-json")
+        self.assertEqual(cmd[cmd.index("--output-format") + 1], "stream-json")
+        self.assertEqual(cmd[-2:], ["--print", ""])
+        self.assertNotIn("--dangerously-skip-permissions", cmd)
+        self.assertFalse(any("--temperature" in part for part in cmd))
+
+        stdin_payload = mock_run.call_args.kwargs["input"]
+        self.assertTrue(stdin_payload.endswith("\n"))
+        parsed_in = json.loads(stdin_payload.strip())
+        self.assertEqual(parsed_in["event"], "user")
+        self.assertIn("sys-rule", parsed_in["message"]["content"])
+        self.assertIn(large_contents, parsed_in["message"]["content"])
+
+    def test_antigravity_stream_json_parses_json_response_after_events(self) -> None:
+        engine = _make_engine(provider="antigravity")
+        ndjson_stdout = "\n".join(
+            [
+                json.dumps({"event": "init"}),
+                json.dumps({"event": "step_update", "text": "thinking"}),
+                json.dumps(
+                    {
+                        "event": "result",
+                        "result": {"status": "SUCCESS", "response": '```json\n[{"source": "A", "thai": "ก"}]\n```'},
+                    }
+                ),
+            ]
+        ) + "\n"
+        fake_proc = subprocess.CompletedProcess(
+            args=["agy"], returncode=0, stdout=ndjson_stdout, stderr=""
+        )
+        with (
+            patch("tools.translator.engine.shutil.which", return_value="agy"),
+            patch("tools.translator.engine.subprocess.run", return_value=fake_proc),
+        ):
+            result = engine._generate_via_antigravity(
+                contents="extract",
+                system_instruction="sys",
+                response_mime_type="application/json",
+            )
+
+        self.assertIn('"source": "A"', result)
+
+    def test_antigravity_stream_json_retries_on_error_status_and_missing_result(self) -> None:
+        sleeps: list[float] = []
+        engine = GeminiTranslatorEngine.__new__(GeminiTranslatorEngine)
+        engine.provider = "antigravity"
+        engine.model = "fake-agy-model"
+        engine.effort = None
+        engine.retry_delay_step_seconds = 10.0
+        engine.max_retries = 3
+        engine.sleep_fn = sleeps.append
+        engine.client = None
+
+        err_stdout = json.dumps({"event": "result", "result": {"status": "ERROR", "error": "boom"}}) + "\n"
+        missing_stdout = json.dumps({"event": "init"}) + "\n"
+        ok_stdout = json.dumps({"event": "result", "result": {"status": "SUCCESS", "response": "recovered"}}) + "\n"
+
+        responses = [
+            subprocess.CompletedProcess(["agy"], returncode=0, stdout=err_stdout, stderr=""),
+            subprocess.CompletedProcess(["agy"], returncode=0, stdout=missing_stdout, stderr=""),
+            subprocess.CompletedProcess(["agy"], returncode=0, stdout=ok_stdout, stderr=""),
+        ]
+        with (
+            patch("tools.translator.engine.shutil.which", return_value="agy"),
+            patch("tools.translator.engine.subprocess.run", side_effect=responses),
+        ):
+            result = engine._generate_via_antigravity(contents="hi", system_instruction="sys")
+
+        self.assertEqual(result, "recovered")
+        self.assertEqual(sleeps, [10.0, 20.0])
+
+    def test_antigravity_stream_json_hardens_malformed_result_non_str_response_and_errors_replace(self) -> None:
+        sleeps: list[float] = []
+        engine = GeminiTranslatorEngine.__new__(GeminiTranslatorEngine)
+        engine.provider = "antigravity"
+        engine.model = "fake-agy-model"
+        engine.effort = None
+        engine.retry_delay_step_seconds = 5.0
+        engine.max_retries = 3
+        engine.sleep_fn = sleeps.append
+        engine.client = None
+
+        non_dict_result = json.dumps({"event": "result", "result": "not-a-dict"}) + "\n"
+        non_str_response = json.dumps({"event": "result", "result": {"status": "SUCCESS", "response": {"ok": True}}}) + "\n"
+        ok_stdout = json.dumps({"event": "result", "result": {"status": "SUCCESS", "response": "clean"}}) + "\n"
+
+        responses = [
+            subprocess.CompletedProcess(["agy"], returncode=0, stdout=non_dict_result, stderr=""),
+            subprocess.CompletedProcess(["agy"], returncode=0, stdout=non_str_response, stderr=""),
+            subprocess.CompletedProcess(["agy"], returncode=0, stdout=ok_stdout, stderr=""),
+        ]
+        with (
+            patch("tools.translator.engine.shutil.which", return_value="agy"),
+            patch("tools.translator.engine.subprocess.run", side_effect=responses) as mock_run,
+        ):
+            result = engine._generate_via_antigravity(contents="hi\ud800", system_instruction="sys")
+
+        self.assertEqual(result, "clean")
+        self.assertEqual(sleeps, [5.0, 10.0])
+        for call in mock_run.call_args_list:
+            self.assertEqual(call.kwargs["errors"], "replace")
 
     def test_extraction_methods_keep_fixed_temperatures(self) -> None:
         engine = _make_engine()

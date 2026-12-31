@@ -36,3 +36,8 @@
 - Disposition: New (No durable architecture article needed; code-level logging enhancement)
 - Added `configure_translator_logging()` in `tools/translator/cli.py` scoped to the `tools.translator` logger (`INFO`, `sys.stdout`, `%(message)s`, `propagate=False`, no duplicate handlers).
 - Added concise `logger.info(...)` progress logs in `tools/translator/engine.py` for adaptive batching, single-shot mode, per-batch translation/QA outcomes, and Pass 2 polish start/completion.
+
+## [2026-12-31] refactor | Ticket 0073 Translator Default max_ref_chapters 10 -> 2 & agy stream-json Stdin
+- Disposition: New (No durable architecture article needed; narrow engine config & transport change)
+- Reduced `DEFAULT_MAX_REF_CHAPTERS` from `10` to `2` in `tools/translator/engine.py` (with `max_ref_chapters <= 0` injecting `{}`), while preserving `detect_style_mode()` scanning up to the latest 10 tabs from `reference_tabs` when `mode="auto"`; no changes to `[:6000]` slicing, `glossary_md`, session `.md` caps, or prompt wording.
+- Switched `_generate_via_antigravity()` to `--input-format stream-json --output-format stream-json --print ""` with NDJSON stdin (`{"event": "user", "message": {"content": ...}}`), removing temp prompt files and `--dangerously-skip-permissions` so `agy` reads the full prompt in 1 turn without `read_file` loops.

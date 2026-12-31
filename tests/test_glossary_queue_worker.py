@@ -91,7 +91,7 @@ class TestAgyGenerateNoFallbackLinearRetry(unittest.TestCase):
         seen_cmds: list[list[str]] = []
         eng = _make_agy_engine(effort="high", max_retries=3, sleep_fn=sleeps.append)
 
-        def fake_run(cmd, text, capture_output, encoding, timeout):
+        def fake_run(cmd, input=None, text=True, capture_output=True, encoding="utf-8", errors="replace", timeout=None):
             seen_cmds.append(list(cmd))
             self.assertEqual(timeout, 600)
             return subprocess.CompletedProcess(cmd, returncode=1, stdout="", stderr="rate limited")
@@ -120,9 +120,24 @@ class TestAgyGenerateNoFallbackLinearRetry(unittest.TestCase):
         eng = _make_agy_engine(max_retries=5, sleep_fn=sleeps.append)
         responses = [
             subprocess.TimeoutExpired(cmd="agy", timeout=600),
-            subprocess.CompletedProcess(["agy"], returncode=0, stdout="   \n  ", stderr=""),
-            subprocess.CompletedProcess(["agy"], returncode=0, stdout="not-json", stderr=""),
-            subprocess.CompletedProcess(["agy"], returncode=0, stdout='```json\n{"ok": true}\n```', stderr=""),
+            subprocess.CompletedProcess(
+                ["agy"],
+                returncode=0,
+                stdout='{"event": "result", "result": {"status": "SUCCESS", "response": "   \\n  "}}\n',
+                stderr="",
+            ),
+            subprocess.CompletedProcess(
+                ["agy"],
+                returncode=0,
+                stdout='{"event": "result", "result": {"status": "SUCCESS", "response": "not-json"}}\n',
+                stderr="",
+            ),
+            subprocess.CompletedProcess(
+                ["agy"],
+                returncode=0,
+                stdout='{"event": "result", "result": {"status": "SUCCESS", "response": "```json\\n{\\"ok\\": true}\\n```"}}\n',
+                stderr="",
+            ),
         ]
 
         with (

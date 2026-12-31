@@ -5,11 +5,9 @@ from __future__ import annotations
 import json
 import logging
 import os
-import pathlib
 import re
 import shutil
 import subprocess
-import tempfile
 import time
 from collections import Counter
 from collections.abc import Callable
@@ -30,7 +28,7 @@ DEFAULT_AGY_MODEL = "gemini-4-neon-low"
 DEFAULT_AGY_PRINT_TIMEOUT = "540s"
 DEFAULT_AGY_SUBPROCESS_TIMEOUT = 600
 DEFAULT_AGY_RETRY_STEP_SECONDS = 30.0
-DEFAULT_MAX_REF_CHAPTERS = 10
+DEFAULT_MAX_REF_CHAPTERS = 2
 DEFAULT_BATCH_SIZE = 80
 DEFAULT_TAIL_SIZE = 12
 DEFAULT_BATCH_MAX_RETRIES = 2
@@ -396,26 +394,20 @@ class GeminiTranslatorEngine:
             f"=== USER INPUT ===\n{contents}\n"
         )
 
-        prompt_file: pathlib.Path | None = None
-        if len(full_prompt) > 12000:
-            tmp = tempfile.NamedTemporaryFile(
-                mode="w", suffix="_agy_prompt.txt", encoding="utf-8", delete=False
+        stdin_payload = (
+            json.dumps(
+                {"event": "user", "message": {"content": full_prompt}},
+                ensure_ascii=False,
             )
-            tmp.write(full_prompt)
-            tmp.close()
-            prompt_file = pathlib.Path(tmp.name)
-            print_arg = (
-                f"Read the UTF-8 file at '{prompt_file}' completely and follow ALL system "
-                "instructions and user input inside it strictly. Output ONLY the final requested "
-                "response with no extra commentary."
-            )
-        else:
-            print_arg = full_prompt
+            + "\n"
+        )
 
         cmd = [
             agy_bin,
+            "--input-format",
+            "stream-json",
             "--output-format",
-            "text",
+            "stream-json",
             "--disable-slash-commands",
             "--print-timeout",
             DEFAULT_AGY_PRINT_TIMEOUT,
@@ -424,69 +416,92 @@ class GeminiTranslatorEngine:
             cmd.extend(["--model", self.model])
         if self.effort:
             cmd.extend(["--effort", self.effort])
-        if prompt_file is not None:
-            cmd.append("--dangerously-skip-permissions")
-        cmd.append(f"--print={print_arg}")
+        cmd.extend(["--print", ""])
 
         attempt = 0
         retries = 0
         last_err = ""
-        try:
-            while True:
-                attempt += 1
-                try:
-                    proc = subprocess.run(
-                        cmd,
-                        text=True,
-                        capture_output=True,
-                        encoding="utf-8",
-                        timeout=DEFAULT_AGY_SUBPROCESS_TIMEOUT,
-                    )
-                except subprocess.TimeoutExpired as exc:
-                    last_err = f"timeout after {exc.timeout}s"
-                else:
-                    if proc.returncode != 0:
-                        raw_err = (proc.stderr or proc.stdout or "").strip()
-                        last_err = f"exit {proc.returncode}: {raw_err}" if raw_err else f"exit {proc.returncode}"
-                    else:
-                        output = (proc.stdout or "").strip()
-                        if not output:
-                            last_err = "empty stdout"
-                        elif response_mime_type == "application/json":
-                            cleaned = re.sub(
-                                r"^```(?:json)?\s*|\s*```$",
-                                "",
-                                output,
-                                flags=re.IGNORECASE,
-                            )
-                            try:
-                                json.loads(cleaned)
-                            except json.JSONDecodeError as exc:
-                                last_err = f"invalid JSON output: {exc}"
-                            else:
-                                return output
-                        else:
-                            return output
-
-                err_preview = last_err.splitlines()[0][:200] if last_err else "unknown error"
-                if self.max_retries is not None and retries >= self.max_retries:
-                    raise RuntimeError(
-                        f"Antigravity CLI failed on model '{self.model}' "
-                        f"after {attempt} attempt(s) ({retries} retry/retries): {err_preview}"
-                    )
-                retries += 1
-                delay = retries * self.retry_delay_step_seconds
-                logger.warning(
-                    "Antigravity model '%s' attempt %d failed (%s); retrying in %.0fs...",
-                    self.model,
-                    attempt,
-                    err_preview,
-                    delay,
+        while True:
+            attempt += 1
+            try:
+                proc = subprocess.run(
+                    cmd,
+                    input=stdin_payload,
+                    text=True,
+                    capture_output=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=DEFAULT_AGY_SUBPROCESS_TIMEOUT,
                 )
-                self.sleep_fn(delay)
-        finally:
-            if prompt_file is not None:
-                prompt_file.unlink(missing_ok=True)
+            except subprocess.TimeoutExpired as exc:
+                last_err = f"timeout after {exc.timeout}s"
+            else:
+                if proc.returncode != 0:
+                    raw_err = (proc.stderr or proc.stdout or "").strip()
+                    last_err = f"exit {proc.returncode}: {raw_err}" if raw_err else f"exit {proc.returncode}"
+                else:
+                    result_obj: dict[str, Any] | None = None
+                    for raw_line in (proc.stdout or "").splitlines():
+                        line = raw_line.strip()
+                        if not line:
+                            continue
+                        try:
+                            obj = json.loads(line)
+                        except json.JSONDecodeError:
+                            continue
+                        if isinstance(obj, dict) and obj.get("event") == "result":
+                            result_obj = obj
+
+                    if result_obj is None:
+                        last_err = "missing result event in stream-json output"
+                    else:
+                        res = result_obj.get("result")
+                        if not isinstance(res, dict):
+                            last_err = "malformed result payload in stream-json output"
+                        else:
+                            status = res.get("status")
+                            if status != "SUCCESS":
+                                last_err = str(res.get("error") or f"status={status}")
+                            else:
+                                raw_response = res.get("response")
+                                if not isinstance(raw_response, str):
+                                    last_err = "non-string response in stream-json output"
+                                else:
+                                    output = raw_response.strip()
+                                    if not output:
+                                        last_err = "empty response"
+                                    elif response_mime_type == "application/json":
+                                        cleaned = re.sub(
+                                            r"^```(?:json)?\s*|\s*```$",
+                                            "",
+                                            output,
+                                            flags=re.IGNORECASE,
+                                        )
+                                        try:
+                                            json.loads(cleaned)
+                                        except json.JSONDecodeError as exc:
+                                            last_err = f"invalid JSON output: {exc}"
+                                        else:
+                                            return output
+                                    else:
+                                        return output
+
+            err_preview = last_err.splitlines()[0][:200] if last_err else "unknown error"
+            if self.max_retries is not None and retries >= self.max_retries:
+                raise RuntimeError(
+                    f"Antigravity CLI failed on model '{self.model}' "
+                    f"after {attempt} attempt(s) ({retries} retry/retries): {err_preview}"
+                )
+            retries += 1
+            delay = retries * self.retry_delay_step_seconds
+            logger.warning(
+                "Antigravity model '%s' attempt %d failed (%s); retrying in %.0fs...",
+                self.model,
+                attempt,
+                err_preview,
+                delay,
+            )
+            self.sleep_fn(delay)
 
     def _generate(
         self,
@@ -772,15 +787,18 @@ class GeminiTranslatorEngine:
         recent_ref_tabs = (
             dict(list(reference_tabs.items())[-max_ref_chapters:])
             if reference_tabs and max_ref_chapters > 0
-            else (dict(reference_tabs) if reference_tabs else {})
+            else {}
         )
 
         resolved_mode = mode
         if not resolved_mode or resolved_mode.strip().lower() == "auto":
+            style_ref_tabs = (
+                dict(list(reference_tabs.items())[-10:]) if reference_tabs else {}
+            )
             detected, stats = detect_style_mode(
-                reference_tabs=recent_ref_tabs,
+                reference_tabs=style_ref_tabs,
                 glossary_terms=[e.thai for e in glossary.locked],
-                max_chapters=max_ref_chapters,
+                max_chapters=10,
             )
             resolved_mode = detected
             print(
