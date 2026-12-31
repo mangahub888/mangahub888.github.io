@@ -25,6 +25,7 @@ LIKAY_BANNED_TERMS = (
 )
 
 SPOKEN_PARTICLES = ("นะ", "สิ", "ล่ะ", "เถอะ", "ซะ", "หรอก", "เนี่ย", "แฮะ", "ชะมัด")
+MODE_B_SPOKEN_PARTICLES = ("กัน", "นะ", "สิ", "หรอก", "ล่ะ", "เถอะ", "ซะ")
 
 SIMPLE_MAPPINGS = (
     "สิ่งใด/อันใด → อะไร",
@@ -105,15 +106,29 @@ class TestRule3FlexibleWebtoonRhythm(unittest.TestCase):
         self.assertNotIn(old_rule, rules.MODE_B_INSTRUCTIONS)
 
     def test_spoken_particles_allowed_in_both_modes_and_flavor(self) -> None:
-        for label, text in (
-            ("mode_a", rules.MODE_A_INSTRUCTIONS),
-            ("mode_b", rules.MODE_B_INSTRUCTIONS),
-            ("built_modern", rules.build_translation_system_instruction("modern")),
-            ("built_wuxia", rules.build_translation_system_instruction("wuxia")),
+        for label, text, expected in (
+            ("mode_a", rules.MODE_A_INSTRUCTIONS, SPOKEN_PARTICLES),
+            ("mode_b", rules.MODE_B_INSTRUCTIONS, MODE_B_SPOKEN_PARTICLES),
+            ("built_modern", rules.build_translation_system_instruction("modern"), SPOKEN_PARTICLES),
+            ("built_wuxia", rules.build_translation_system_instruction("wuxia"), SPOKEN_PARTICLES),
         ):
             with self.subTest(label=label):
-                for particle in SPOKEN_PARTICLES:
+                for particle in expected:
                     self.assertIn(particle, text)
+
+    def test_mode_a_mirrors_mode_b_flexible_rhythm_and_use_cases(self) -> None:
+        text = rules.MODE_A_INSTRUCTIONS
+        self.assertIn("จังหวะเว็บตูนยืดหยุ่น (ยังไง / เหรอ / ครับ-ค่ะ / หางเสียงธรรมชาติ):", text)
+        for formal_marker in ("หรือ", "อย่างไร", "แบบนี้", "ครับ", "ค่ะ"):
+            self.assertIn(formal_marker, text)
+        for casual_marker in ("ยังไง", "เหรอ", "รึไง", "แบบนี้"):
+            self.assertIn(casual_marker, text)
+        self.assertIn("กัน", text)
+        self.assertIn("ห้ามซ้อนหางเสียงหรือปนระดับภาษาในประโยคเดียวกัน", text)
+        self.assertIn("ห้ามปนระดับภาษาในประโยคเดียวกัน", text)
+        self.assertIn("ตัวอย่างที่ถูกต้อง", text)
+        for example in ("เป็นไปได้ยังไง", "ทำได้ยังไงกัน", "จะหนีแล้วเหรอ", "ไม่เอาชีวิตแล้วรึไง"):
+            self.assertIn(example, text)
 
     def test_mode_b_splits_formal_and_casual_and_forbids_mixing(self) -> None:
         text = rules.MODE_B_INSTRUCTIONS
