@@ -51,3 +51,8 @@
 - Disposition: New (No durable architecture article needed; narrow prompt-rule parity update)
 - Updated `MODE_A_INSTRUCTIONS` in `tools/translator/rules.py` with `จังหวะเว็บตูนยืดหยุ่น (ยังไง / เหรอ / ครับ-ค่ะ / หางเสียงธรรมชาติ):`, formal vs casual split, anti-mixing/stacking examples, and Mode A `Use Cases`, while preserving all Mode A pronouns/bans/UI/likay rules and the user's `MODE_B_INSTRUCTIONS` and `WUXIA_MARKERS` edits.
 - Updated `tests/test_translator_rules.py` to verify the new Mode A rules and align `MODE_B_INSTRUCTIONS` particle checks with its updated list.
+
+## [2026-12-31] feature | Ticket 0076 Ban Sentence-Final อย่างไร and หรือ in Mode A Dialogue
+- Disposition: New (No durable architecture article needed; narrow prompt-rule refinement)
+- Updated `MODE_A_INSTRUCTIONS` in `tools/translator/rules.py` under `จังหวะเว็บตูนยืดหยุ่น` to ban sentence-final `อย่างไร` and `หรือ` in Mode A dialogue (while allowing question structures like `ใช่หรือไม่` / `...หรือไม่` / `...หรือเปล่า` / `A หรือ B`) and updated the formal bullet accordingly without touching `MODE_B_INSTRUCTIONS`.
+- Updated `tests/test_translator_rules.py` (`test_mode_a_mirrors_mode_b_flexible_rhythm_and_use_cases`) to assert the sentence-final ban, allowed question structures, and updated formal guidance.

@@ -119,8 +119,13 @@ class TestRule3FlexibleWebtoonRhythm(unittest.TestCase):
     def test_mode_a_mirrors_mode_b_flexible_rhythm_and_use_cases(self) -> None:
         text = rules.MODE_A_INSTRUCTIONS
         self.assertIn("จังหวะเว็บตูนยืดหยุ่น (ยังไง / เหรอ / ครับ-ค่ะ / หางเสียงธรรมชาติ):", text)
-        for formal_marker in ("หรือ", "อย่างไร", "แบบนี้", "ครับ", "ค่ะ"):
+        self.assertIn("ห้ามลงท้ายประโยคด้วย `อย่างไร` และ `หรือ`", text)
+        for allowed_question in ("ใช่หรือไม่", "...หรือไม่", "...หรือเปล่า", "A หรือ B"):
+            self.assertIn(allowed_question, text)
+        self.assertNotIn("ใช้ `หรือ` / `อย่างไร` / `แบบนี้` + `ครับ` / `ค่ะ`", text)
+        for formal_marker in ("ใช่หรือไม่", "...หรือเปล่า", "ยังไง", "แบบนี้", "ครับ", "ค่ะ"):
             self.assertIn(formal_marker, text)
+        self.assertIn("ห้ามลงท้ายประโยคด้วย `อย่างไร` หรือ `...หรือ` ห้วนๆ", text)
         for casual_marker in ("ยังไง", "เหรอ", "รึไง", "แบบนี้"):
             self.assertIn(casual_marker, text)
         self.assertIn("กัน", text)
