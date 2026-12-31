@@ -1,0 +1,740 @@
+"""Unit and regression tests for Ticket 0071: ref-tab slicing, adaptive batching, QA gate, Pass 2 polish, and temperature."""
+
+from __future__ import annotations
+
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+from tools.translator import cli
+from tools.translator.context_store import RollingContext
+from tools.translator.engine import (
+    BatchQAResult,
+    GeminiTranslatorEngine,
+    _merge_batch_outputs,
+    _split_output_parts,
+    parse_source_balloons,
+    validate_batch_translation,
+)
+from tools.translator.glossary_reconciler import parse_paired_balloons
+from tools.translator.gdocs_client import GlossaryData, GlossaryEntry
+
+
+def _make_engine(provider: str = "api") -> GeminiTranslatorEngine:
+    engine = GeminiTranslatorEngine.__new__(GeminiTranslatorEngine)
+    engine.provider = provider
+    engine.model = "fake-model"
+    engine.effort = None
+    engine.retry_delay_step_seconds = 0.0
+    engine.max_retries = 0
+    engine.sleep_fn = lambda _: None
+    engine.client = None
+    setattr(engine, "_generate", MagicMock())
+    return engine
+
+
+def _make_glossary(
+    locked: list[tuple[str, str, str]] | None = None,
+    pending: list[tuple[str, str, str]] | None = None,
+) -> GlossaryData:
+    entries: list[GlossaryEntry] = []
+    for i, (src, th, cat) in enumerate(locked or [], start=1):
+        entries.append(
+            GlossaryEntry(source=src, thai=th, category=cat, status="ล็อกแล้ว", note="", row_index=i)
+        )
+    offset = len(entries)
+    for i, (src, th, cat) in enumerate(pending or [], start=1):
+        entries.append(
+            GlossaryEntry(source=src, thai=th, category=cat, status="รอยืนยัน", note="", row_index=offset + i)
+        )
+    return GlossaryData(
+        tab_id="t0",
+        has_table=True,
+        table_start_index=1,
+        table_end_index=10,
+        row_count=len(entries) + 1,
+        entries=entries,
+    )
+
+
+def _make_source_balloons(count: int, text_prefix: str = "你好") -> str:
+    return "\n\n".join(f"[#{i}] {text_prefix}{i}" for i in range(1, count + 1))
+
+
+def _make_translated_block(
+    ids: list[int],
+    src_prefix: str = "你好",
+    th_prefix: str = "สวัสดี",
+    part2_rows: list[str] | None = None,
+    part3_notes: list[str] | None = None,
+) -> str:
+    pairs = [
+        f"[#{i}] {src_prefix}{i}\n[#{i}] {th_prefix}{i}"
+        for i in ids
+    ]
+    part2 = "\n".join(
+        [
+            "| จีน | ไทยที่เสนอ | ประเภท | ตอน-บอลลูนที่เจอ | ความมั่นใจ | ตัวเลือกอื่น |",
+            "| --- | --- | --- | --- | --- | --- |",
+            *part2_rows,
+        ]
+    ) if part2_rows else "ไม่มี"
+    part3 = "\n".join(part3_notes) if part3_notes else "ไม่มี"
+    return (
+        "ส่วนที่ 1 คำแปล\n"
+        + "\n\n".join(pairs)
+        + "\n\nส่วนที่ 2 คำศัพท์ใหม่/เสนอแก้\n"
+        + part2
+        + "\n\nส่วนที่ 3 บันทึกข้อสงสัย\n"
+        + part3
+    )
+
+
+class TestReferenceTabSlicing(unittest.TestCase):
+    def test_translate_chapter_only_injects_latest_max_ref_chapters(self) -> None:
+        engine = _make_engine()
+        engine._generate.return_value = _make_translated_block([1])
+        ref_tabs = {f"ตอน {i}": f"เนื้อหาตอน {i}" for i in range(1, 16)}
+
+        engine.translate_chapter(
+            source_text="[#1] 你好1",
+            chapter_num="16",
+            glossary=_make_glossary(),
+            reference_tabs=ref_tabs,
+            rolling_context=RollingContext(doc_id="d1"),
+            mode="modern",
+            max_ref_chapters=5,
+        )
+
+        prompt = engine._generate.call_args.kwargs["contents"]
+        for i in range(1, 11):
+            self.assertNotIn(f"ตัวอย่างสำนวน: ตอน {i} ", prompt)
+        for i in range(11, 16):
+            self.assertIn(f"ตัวอย่างสำนวน: ตอน {i}", prompt)
+
+    def test_default_max_ref_chapters_is_ten(self) -> None:
+        engine = _make_engine()
+        engine._generate.return_value = _make_translated_block([1])
+        ref_tabs = {f"ตอน {i}": f"เนื้อหาตอน {i}" for i in range(1, 15)}
+
+        engine.translate_chapter(
+            source_text="[#1] 你好1",
+            chapter_num="15",
+            glossary=_make_glossary(),
+            reference_tabs=ref_tabs,
+            rolling_context=RollingContext(doc_id="d1"),
+            mode="modern",
+        )
+
+        prompt = engine._generate.call_args.kwargs["contents"]
+        for i in range(1, 5):
+            self.assertNotIn(f"ตัวอย่างสำนวน: ตอน {i} ", prompt)
+        for i in range(5, 15):
+            self.assertIn(f"ตัวอย่างสำนวน: ตอน {i}", prompt)
+
+
+class TestBalloonParsingAndAdaptiveBatching(unittest.TestCase):
+    def test_parse_source_balloons_ordered_and_multiline(self) -> None:
+        src = "[#1] 第一行\n第二行\n\n[#2] 你好\n\n[#3] 再见"
+        balloons = parse_source_balloons(src)
+        self.assertEqual(
+            balloons,
+            [
+                ("[#1]", "[#1] 第一行\n第二行"),
+                ("[#2]", "[#2] 你好"),
+                ("[#3]", "[#3] 再见"),
+            ],
+        )
+
+    def test_parse_source_balloons_empty_when_no_ids(self) -> None:
+        self.assertEqual(parse_source_balloons("plain text without balloon ids"), [])
+
+    def test_single_shot_when_count_lte_batch_size(self) -> None:
+        engine = _make_engine()
+        engine._generate.return_value = _make_translated_block([1, 2, 3])
+        out = engine.translate_chapter(
+            source_text=_make_source_balloons(3),
+            chapter_num="10",
+            glossary=_make_glossary(),
+            reference_tabs={},
+            rolling_context=RollingContext(doc_id="d1"),
+            mode="modern",
+            batch_size=3,
+        )
+        self.assertEqual(engine._generate.call_count, 1)
+        self.assertIn("[#3] สวัสดี3", out)
+
+    def test_single_shot_when_no_balloon_ids(self) -> None:
+        engine = _make_engine()
+        engine._generate.return_value = "แปลแล้ว"
+        out = engine.translate_chapter(
+            source_text="ไม่มีเลขบอลลูนเลย",
+            chapter_num="10",
+            glossary=_make_glossary(),
+            reference_tabs={},
+            rolling_context=RollingContext(doc_id="d1"),
+            mode="modern",
+            batch_size=2,
+        )
+        self.assertEqual(engine._generate.call_count, 1)
+        self.assertEqual(out, "แปลแล้ว")
+
+    def test_multi_batch_splits_injects_rolling_tail_and_merges_three_parts(self) -> None:
+        engine = _make_engine()
+        batch1_out = _make_translated_block(
+            [1, 2, 3],
+            th_prefix="คำแปลหนึ่ง_",
+            part2_rows=[
+                "| 星界门 | ประตูแดนดารา | สถานที่ | 10-#1 | สูง | - |",
+                "| 灵气 | ปราณวิญญาณ | ศัพท์ | 10-#2 | สูง | - |",
+            ],
+            part3_notes=["- [#2] OCR อาจเพี้ยน"],
+        )
+        batch2_out = _make_translated_block(
+            [4, 5],
+            th_prefix="คำแปลสอง_",
+            part2_rows=[
+                "| 灵气 | ปราณวิญญาณ | ศัพท์ | 10-#4 | สูง | - |",
+                "| 暗影步 | ก้าวเงา | ท่า | 10-#5 | กลาง | - |",
+            ],
+            part3_notes=["- [#5] เดาสีหน้าจากบริบท"],
+        )
+        engine._generate.side_effect = [batch1_out, batch2_out]
+
+        result = engine.translate_chapter(
+            source_text=_make_source_balloons(5),
+            chapter_num="10",
+            glossary=_make_glossary(),
+            reference_tabs={},
+            rolling_context=RollingContext(doc_id="d1", summary="สรุปตอน 9"),
+            mode="modern",
+            batch_size=3,
+            tail_size=2,
+        )
+
+        self.assertEqual(engine._generate.call_count, 2)
+        second_prompt = engine._generate.call_args_list[1].kwargs["contents"]
+        self.assertNotIn("[#1] คำแปลหนึ่ง_1", second_prompt)
+        self.assertIn("[#2] คำแปลหนึ่ง_2", second_prompt)
+        self.assertIn("[#3] คำแปลหนึ่ง_3", second_prompt)
+        self.assertIn("[#4] 你好4", second_prompt)
+        self.assertNotIn("[#1] 你好1", second_prompt.split("=== ต้นฉบับที่ต้องแปล")[1])
+
+        self.assertIn("ส่วนที่ 1 คำแปล", result)
+        self.assertIn("[#1] คำแปลหนึ่ง_1", result)
+        self.assertIn("[#5] คำแปลสอง_5", result)
+        self.assertIn("ส่วนที่ 2 คำศัพท์ใหม่/เสนอแก้", result)
+        self.assertEqual(result.count("| 灵气 |"), 1)
+        self.assertIn("| 星界门 |", result)
+        self.assertIn("| 暗影步 |", result)
+        self.assertIn("ส่วนที่ 3 บันทึกข้อสงสัย", result)
+        self.assertIn("[#2] OCR อาจเพี้ยน", result)
+        self.assertIn("[#5] เดาสีหน้าจากบริบท", result)
+
+
+class TestDeterministicQAGateAndRetry(unittest.TestCase):
+    def test_validate_batch_translation_detects_missing_cjk_and_glossary(self) -> None:
+        locked = [
+            GlossaryEntry(source="江浩", thai="เจียงฮ่าว", category="ชื่อคน", status="ล็อกแล้ว", note=""),
+            GlossaryEntry(source="OK", thai="OK", category="ศัพท์", status="ล็อกแล้ว", note=""),
+        ]
+        output = (
+            "ส่วนที่ 1 คำแปล\n"
+            "[#1] 江浩你好\n"
+            "[#1] สวัสดี 你好\n\n"
+            "[#2] 我很好\n"
+            "[#2] ฉันสบายดี\n\n"
+            "ส่วนที่ 2 คำศัพท์ใหม่/เสนอแก้\nไม่มี\n\n"
+            "ส่วนที่ 3 บันทึกข้อสงสัย\nไม่มี"
+        )
+        qa = validate_batch_translation(["[#1]", "[#2]", "[#3]"], output, locked)
+        self.assertIsInstance(qa, BatchQAResult)
+        self.assertEqual(qa.missing_ids, ["[#3]"])
+        self.assertEqual(len(qa.cjk_leaks), 1)
+        self.assertIn("[#1]", qa.cjk_leaks[0])
+        self.assertEqual(len(qa.glossary_mismatches), 1)
+        self.assertIn("江浩", qa.glossary_mismatches[0])
+        self.assertIn("เจียงฮ่าว", qa.glossary_mismatches[0])
+
+    def test_validate_batch_translation_allows_preserved_glossary_cjk(self) -> None:
+        locked = [
+            GlossaryEntry(source="雷霆", thai="雷霆", category="ชื่อคน", status="ล็อกแล้ว", note=""),
+        ]
+        output = (
+            "ส่วนที่ 1 คำแปล\n"
+            "[#1] 雷霆来了\n"
+            "[#1] 雷霆 มาแล้ว\n\n"
+            "ส่วนที่ 2 คำศัพท์ใหม่/เสนอแก้\nไม่มี\n\n"
+            "ส่วนที่ 3 บันทึกข้อสงสัย\nไม่มี"
+        )
+        qa = validate_batch_translation(["[#1]"], output, locked)
+        self.assertEqual(qa.missing_ids, [])
+        self.assertEqual(qa.cjk_leaks, [])
+        self.assertEqual(qa.glossary_mismatches, [])
+
+    def test_retry_only_failed_batch_with_missing_id_reminder(self) -> None:
+        engine = _make_engine()
+        b1_ok = _make_translated_block([1, 2])
+        b2_missing = _make_translated_block([3])
+        b2_fixed = _make_translated_block([3, 4])
+        engine._generate.side_effect = [b1_ok, b2_missing, b2_fixed]
+
+        out = engine.translate_chapter(
+            source_text=_make_source_balloons(4),
+            chapter_num="11",
+            glossary=_make_glossary(),
+            reference_tabs={},
+            rolling_context=RollingContext(doc_id="d1"),
+            mode="modern",
+            batch_size=2,
+            batch_max_retries=2,
+        )
+
+        self.assertEqual(engine._generate.call_count, 3)
+        retry_prompt = engine._generate.call_args_list[2].kwargs["contents"]
+        self.assertIn("[#4]", retry_prompt)
+        self.assertIn("[#3] สวัสดี3", out)
+        self.assertIn("[#4] สวัสดี4", out)
+        self.assertNotIn("QA", out)
+
+    def test_exhausted_retries_appends_warnings_to_part3(self) -> None:
+        engine = _make_engine()
+        locked = [("江浩", "เจียงฮ่าว", "ชื่อคน")]
+        bad = (
+            "ส่วนที่ 1 คำแปล\n"
+            "[#1] 江浩你好\n"
+            "[#1] อาฮ่าว 你好\n\n"
+            "ส่วนที่ 2 คำศัพท์ใหม่/เสนอแก้\nไม่มี\n\n"
+            "ส่วนที่ 3 บันทึกข้อสงสัย\nไม่มี"
+        )
+        engine._generate.side_effect = [bad, bad, bad]
+
+        out = engine.translate_chapter(
+            source_text="[#1] 江浩你好\n\n[#2] 再见",
+            chapter_num="12",
+            glossary=_make_glossary(locked=locked),
+            reference_tabs={},
+            rolling_context=RollingContext(doc_id="d1"),
+            mode="modern",
+            batch_size=10,
+            batch_max_retries=2,
+        )
+
+        self.assertEqual(engine._generate.call_count, 3)
+        self.assertIn("ส่วนที่ 1 คำแปล", out)
+        self.assertIn("ส่วนที่ 2 คำศัพท์ใหม่/เสนอแก้", out)
+        part3 = out.split("ส่วนที่ 3 บันทึกข้อสงสัย", 1)[1]
+        self.assertIn("[#2]", part3)
+        self.assertIn("CJK", part3)
+        self.assertIn("江浩", part3)
+
+
+class TestPass2PolishAndTemperature(unittest.TestCase):
+    def test_pass2_polish_runs_and_uses_per_pass_temperatures(self) -> None:
+        engine = _make_engine()
+        pass1 = _make_translated_block([1, 2], th_prefix="รอบหนึ่ง_")
+        pass2 = (
+            "ส่วนที่ 1 คำแปล\n"
+            "[#1] 你好1\n"
+            "[#1] ขัดเกลา_1\n\n"
+            "[#2] 你好2\n"
+            "[#2] ขัดเกลา_2"
+        )
+        engine._generate.side_effect = [pass1, pass2]
+
+        out = engine.translate_chapter(
+            source_text=_make_source_balloons(2),
+            chapter_num="20",
+            glossary=_make_glossary(locked=[("你好", "สวัสดี", "ศัพท์")]),
+            reference_tabs={},
+            rolling_context=RollingContext(doc_id="d1"),
+            mode="modern",
+            characters_profile="| ตัวเอก | ชาย | ผม | ครับ | พูดสั้นกระชับ |",
+            passes=2,
+            translate_temperature=0.25,
+            polish_temperature=0.45,
+        )
+
+        self.assertEqual(engine._generate.call_count, 2)
+        self.assertEqual(engine._generate.call_args_list[0].kwargs["temperature"], 0.25)
+        self.assertEqual(engine._generate.call_args_list[1].kwargs["temperature"], 0.45)
+        polish_prompt = engine._generate.call_args_list[1].kwargs["contents"]
+        self.assertIn("ตัวเอก", polish_prompt)
+        self.assertIn("你好 => สวัสดี", polish_prompt)
+        self.assertIn("[#1] ขัดเกลา_1", out)
+        self.assertIn("[#2] ขัดเกลา_2", out)
+        self.assertIn("ส่วนที่ 2 คำศัพท์ใหม่/เสนอแก้", out)
+        self.assertIn("ส่วนที่ 3 บันทึกข้อสงสัย", out)
+
+    def test_pass2_fallback_to_pass1_when_ids_dropped(self) -> None:
+        engine = _make_engine()
+        pass1 = _make_translated_block([1, 2], th_prefix="รอบหนึ่ง_")
+        pass2_broken = "ส่วนที่ 1 คำแปล\n[#1] 你好1\n[#1] ขัดเกลา_1"
+        engine._generate.side_effect = [pass1, pass2_broken]
+
+        out = engine.translate_chapter(
+            source_text=_make_source_balloons(2),
+            chapter_num="21",
+            glossary=_make_glossary(),
+            reference_tabs={},
+            rolling_context=RollingContext(doc_id="d1"),
+            mode="modern",
+            passes=2,
+        )
+
+        self.assertIn("[#1] รอบหนึ่ง_1", out)
+        self.assertIn("[#2] รอบหนึ่ง_2", out)
+        self.assertNotIn("ขัดเกลา_1", out)
+        self.assertIn("[#2]", out.split("ส่วนที่ 3 บันทึกข้อสงสัย", 1)[1])
+
+    def test_antigravity_cli_never_receives_temperature_flag(self) -> None:
+        engine = GeminiTranslatorEngine.__new__(GeminiTranslatorEngine)
+        engine.provider = "antigravity"
+        engine.model = "fake-agy-model"
+        engine.effort = None
+        engine.retry_delay_step_seconds = 0.0
+        engine.max_retries = 0
+        engine.sleep_fn = lambda _: None
+        engine.client = None
+
+        fake_proc = subprocess.CompletedProcess(
+            args=["agy"], returncode=0, stdout="ok", stderr=""
+        )
+        with (
+            patch("tools.translator.engine.shutil.which", return_value="agy"),
+            patch("tools.translator.engine.subprocess.run", return_value=fake_proc) as mock_run,
+        ):
+            result = engine._generate(
+                contents="hello",
+                system_instruction="sys",
+                temperature=0.4,
+            )
+
+        self.assertEqual(result, "ok")
+        cmd = mock_run.call_args.args[0]
+        self.assertFalse(any("--temperature" in part for part in cmd))
+
+    def test_extraction_methods_keep_fixed_temperatures(self) -> None:
+        engine = _make_engine()
+        engine._generate.return_value = "[]"
+        engine.extract_glossary_from_references({"ตอน 1": "text"})
+        self.assertEqual(engine._generate.call_args.kwargs["temperature"], 0.1)
+
+
+class TestCliFlagsForwarding(unittest.TestCase):
+    def test_cli_forwards_batch_size_passes_and_temperatures(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            src_file = tmp / "55.txt"
+            src_file.write_text("[#1] 原文\n", encoding="utf-8")
+            out_dir = tmp / "out"
+
+            gws = MagicMock()
+            gws.read_glossary.return_value = _make_glossary(locked=[("a", "ก", "ศัพท์")])
+            gws.read_reference_tabs.return_value = {}
+
+            engine = _make_engine()
+            setattr(engine, "translate_chapter", MagicMock(return_value=_make_translated_block([1])))
+            setattr(engine, "update_rolling_summary", MagicMock(return_value="สรุป"))
+
+            with (
+                patch.object(cli, "GoogleWorkspaceClient", return_value=gws),
+                patch.object(cli, "GeminiTranslatorEngine", return_value=engine),
+                patch.object(cli, "load_context", return_value=RollingContext(doc_id="doc1")),
+                patch.object(cli, "save_context", return_value=tmp / "state.json"),
+            ):
+                rc = cli.main(
+                    [
+                        "--doc-url",
+                        "doc1",
+                        "--input",
+                        str(src_file),
+                        "--chapter-num",
+                        "55",
+                        "--mode",
+                        "modern",
+                        "--batch-size",
+                        "40",
+                        "--passes",
+                        "2",
+                        "--translate-temp",
+                        "0.15",
+                        "--polish-temp",
+                        "0.5",
+                        "--output-dir",
+                        str(out_dir),
+                        "--no-upload",
+                    ]
+                )
+
+        self.assertEqual(rc, 0)
+        kwargs = engine.translate_chapter.call_args.kwargs
+        self.assertEqual(kwargs["batch_size"], 40)
+        self.assertEqual(kwargs["passes"], 2)
+        self.assertEqual(kwargs["translate_temperature"], 0.15)
+        self.assertEqual(kwargs["polish_temperature"], 0.5)
+
+
+class TestRound1ReviewRegressions(unittest.TestCase):
+    def test_retry_keeps_best_attempt(self) -> None:
+        engine = _make_engine()
+        b1_ok = _make_translated_block([1, 2, 3], th_prefix="หนึ่ง_")
+        b2_partial = _make_translated_block([4, 5], th_prefix="สอง_")
+        b2_worse = _make_translated_block([4], th_prefix="แย่_")
+        b2_empty = ""
+        engine._generate.side_effect = [b1_ok, b2_partial, b2_worse, b2_empty]
+
+        out = engine.translate_chapter(
+            source_text=_make_source_balloons(6),
+            chapter_num="30",
+            glossary=_make_glossary(),
+            reference_tabs={},
+            rolling_context=RollingContext(doc_id="d1"),
+            mode="modern",
+            batch_size=3,
+            tail_size=2,
+            batch_max_retries=2,
+        )
+
+        self.assertIn("[#4] สอง_4", out)
+        self.assertIn("[#5] สอง_5", out)
+        self.assertNotIn("แย่_4", out)
+
+    def test_three_batches_preserve_previous_non_empty_rolling_tail(self) -> None:
+        engine = _make_engine()
+        b1_ok = _make_translated_block([1, 2], th_prefix="หนึ่ง_")
+        b2_empty = "ส่วนที่ 1 คำแปล\n\nส่วนที่ 2 คำศัพท์ใหม่/เสนอแก้\nไม่มี\n\nส่วนที่ 3 บันทึกข้อสงสัย\nไม่มี"
+        b3_ok = _make_translated_block([5], th_prefix="สาม_")
+        engine._generate.side_effect = [b1_ok, b2_empty, b2_empty, b2_empty, b3_ok]
+
+        engine.translate_chapter(
+            source_text=_make_source_balloons(5),
+            chapter_num="31",
+            glossary=_make_glossary(),
+            reference_tabs={},
+            rolling_context=RollingContext(doc_id="d1"),
+            mode="modern",
+            batch_size=2,
+            tail_size=2,
+            batch_max_retries=2,
+        )
+
+        batch3_prompt = engine._generate.call_args_list[-1].kwargs["contents"]
+        self.assertIn("[#1] หนึ่ง_1", batch3_prompt)
+        self.assertIn("[#2] หนึ่ง_2", batch3_prompt)
+
+    def test_pass2_empty_fallback_on_no_id_chapter(self) -> None:
+        engine = _make_engine()
+        engine._generate.side_effect = ["แปลแล้วนะ", "   "]
+
+        out = engine.translate_chapter(
+            source_text="plain text without ids",
+            chapter_num="32",
+            glossary=_make_glossary(),
+            reference_tabs={},
+            rolling_context=RollingContext(doc_id="d1"),
+            mode="modern",
+            passes=2,
+        )
+
+        self.assertIn("แปลแล้วนะ", out)
+        self.assertIn("empty output", out)
+
+    def test_pass2_falls_back_when_paired_source_lines_dropped(self) -> None:
+        engine = _make_engine()
+        pass1 = _make_translated_block([1, 2], th_prefix="รอบหนึ่ง_")
+        pass2_thai_only = "ส่วนที่ 1 คำแปล\n[#1] อาฮ่าวสวัสดี\n\n[#2] บ๊ายบาย"
+        engine._generate.side_effect = [pass1, pass2_thai_only]
+
+        out = engine.translate_chapter(
+            source_text=_make_source_balloons(2),
+            chapter_num="33",
+            glossary=_make_glossary(),
+            reference_tabs={},
+            rolling_context=RollingContext(doc_id="d1"),
+            mode="modern",
+            passes=2,
+        )
+
+        self.assertIn("[#1] รอบหนึ่ง_1", out)
+        self.assertIn("[#2] รอบหนึ่ง_2", out)
+        self.assertEqual(len(parse_paired_balloons(out)), 2)
+        self.assertIn("lost paired source line", out.split("ส่วนที่ 3 บันทึกข้อสงสัย", 1)[1])
+
+    def test_pass2_falls_back_when_thai_line_drops_id_prefix(self) -> None:
+        engine = _make_engine()
+        pass1 = _make_translated_block([1, 2], src_prefix="江浩", th_prefix="รอบหนึ่ง_")
+        pass2_unprefixed = (
+            "ส่วนที่ 1 คำแปล\n"
+            "[#1] 江浩1\n"
+            "เจียงฮ่าวหนึ่ง\n\n"
+            "[#2] เจียงฮ่าวสอง\n"
+            "ยินดีที่ได้รู้จัก"
+        )
+        engine._generate.side_effect = [pass1, pass2_unprefixed]
+
+        out = engine.translate_chapter(
+            source_text=_make_source_balloons(2, text_prefix="江浩"),
+            chapter_num="36",
+            glossary=_make_glossary(),
+            reference_tabs={},
+            rolling_context=RollingContext(doc_id="d1"),
+            mode="modern",
+            passes=2,
+        )
+
+        self.assertIn("[#1] รอบหนึ่ง_1", out)
+        self.assertIn("[#2] รอบหนึ่ง_2", out)
+        self.assertEqual(len(parse_paired_balloons(out)), 2)
+        self.assertIn("lost paired source line", out.split("ส่วนที่ 3 บันทึกข้อสงสัย", 1)[1])
+
+    def test_pass2_strips_stale_pass1_qa_warnings_when_fixed(self) -> None:
+        engine = _make_engine()
+        pass1 = (
+            "ส่วนที่ 1 คำแปล\n"
+            "[#1] 你好\n"
+            "[#1] สวัสดี 你好\n\n"
+            "ส่วนที่ 2 คำศัพท์ใหม่/เสนอแก้\nไม่มี\n\n"
+            "ส่วนที่ 3 บันทึกข้อสงสัย\n- [#1] หมายเหตุจากผู้แปล"
+        )
+        pass2 = (
+            "ส่วนที่ 1 คำแปล\n"
+            "[#1] 你好\n"
+            "[#1] สวัสดี"
+        )
+        engine._generate.side_effect = [pass1, pass2]
+
+        out = engine.translate_chapter(
+            source_text="[#1] 你好",
+            chapter_num="34",
+            glossary=_make_glossary(),
+            reference_tabs={},
+            rolling_context=RollingContext(doc_id="d1"),
+            mode="modern",
+            passes=2,
+        )
+
+        part3 = out.split("ส่วนที่ 3 บันทึกข้อสงสัย", 1)[1]
+        self.assertIn("หมายเหตุจากผู้แปล", part3)
+        self.assertNotIn("[QA]", part3)
+        self.assertNotIn("CJK leak", part3)
+
+    def test_validate_glossary_variants_case_thai_mn_and_scoped_cjk(self) -> None:
+        locked = [
+            GlossaryEntry(source="江浩/阿浩", thai="เจียงฮ่าว/อาฮ่าว", category="ชื่อคน", status="ล็อกแล้ว", note=""),
+            GlossaryEntry(source="老大", thai="ลูกพี่/หัวหน้า", category="คำเรียก", status="ล็อกแล้ว", note=""),
+            GlossaryEntry(source="Shadow", thai="เงา", category="สกิล", status="ล็อกแล้ว", note=""),
+            GlossaryEntry(source="太", thai="ไท", category="ชื่อคน", status="ล็อกแล้ว", note=""),
+            GlossaryEntry(source="雷霆", thai="ท่าน雷霆", category="ชื่อคน", status="ล็อกแล้ว", note=""),
+            GlossaryEntry(source="神", thai="神", category="ศัพท์", status="ล็อกแล้ว", note=""),
+        ]
+        output = (
+            "ส่วนที่ 1 คำแปล\n"
+            "[#1] 江浩你好\n"
+            "[#1] สวัสดีคนแปลกหน้า\n\n"
+            "[#2] 老大来了\n"
+            "[#2] ลูกพี่ มาแล้ว\n\n"
+            "[#3] shadow comes\n"
+            "[#3] เขามาแล้ว\n\n"
+            "[#4] 太\n"
+            "[#4] ไท่\n\n"
+            "[#5] 雷霆来了\n"
+            "[#5] ท่าน雷霆 มาแล้ว\n\n"
+            "[#6] 普通人\n"
+            "[#6] คนธรรมดา 神\n\n"
+            "[#7] 你好\n"
+            "[#7] สวัสดี。\n\n"
+            "[#8] 人\n"
+            "[#8] คน 𠮷"
+        )
+        qa = validate_batch_translation(
+            [f"[#{i}]" for i in range(1, 9)],
+            output,
+            locked,
+        )
+        self.assertEqual(qa.missing_ids, [])
+        mismatch_text = "\n".join(qa.glossary_mismatches)
+        self.assertIn("[#1]: '江浩/阿浩'", mismatch_text)
+        self.assertNotIn("[#2]:", mismatch_text)
+        self.assertIn("[#3]: 'Shadow'", mismatch_text)
+        self.assertIn("[#4]: '太'", mismatch_text)
+        self.assertNotIn("[#5]:", mismatch_text)
+
+        cjk_text = "\n".join(qa.cjk_leaks)
+        self.assertNotIn("[#5]:", cjk_text)
+        self.assertIn("[#6]: 神", cjk_text)
+        self.assertIn("[#7]: 。", cjk_text)
+        self.assertIn("[#8]: 𠮷", cjk_text)
+
+    def test_validate_duplicate_ids_counted_via_counter(self) -> None:
+        output = "ส่วนที่ 1 คำแปล\n[#1] 你好\n[#1] สวัสดี"
+        qa = validate_batch_translation(["[#1]", "[#1]"], output, [])
+        self.assertEqual(qa.missing_ids, ["[#1]"])
+
+    def test_non_numeric_indented_ids_multiline_source_and_continuation_lines(self) -> None:
+        balloons = parse_source_balloons("[#1a] 你好\n\n[#2-1] 世界")
+        self.assertEqual(
+            balloons,
+            [("[#1a]", "[#1a] 你好"), ("[#2-1]", "[#2-1] 世界")],
+        )
+
+        locked = [GlossaryEntry(source="江浩", thai="เจียงฮ่าว", category="ชื่อคน", status="ล็อกแล้ว", note="")]
+        output = (
+            "ส่วนที่ 1 คำแปล\n"
+            "[#1] 江浩你好\n"
+            "[#1] สวัสดี\n"
+            "โลก 你好\n\n"
+            "[#2] 你好\n"
+            "[#2] 世界\n"
+            "[#2] สวัสดีโลก\n\n"
+            "  [#3] 江浩\n"
+            "  [#3] เจียงฮ่าว"
+        )
+        qa = validate_batch_translation(["[#1]", "[#2]", "[#3]"], output, locked)
+        self.assertEqual(qa.missing_ids, [])
+        self.assertEqual(qa.cjk_leaks, ["[#1]: 你好"])
+        self.assertEqual(qa.glossary_mismatches, ["[#1]: '江浩' should be 'เจียงฮ่าว'"])
+
+    def test_batching_preserves_preamble_and_inter_balloon_markers(self) -> None:
+        engine = _make_engine()
+        engine._generate.side_effect = [
+            _make_translated_block([1, 2]),
+            _make_translated_block([3]),
+        ]
+        src = "=== Page 1 ===\n\n[#1] 一\n\n--- Page 2 ---\n\n[#2] 二\n\n[#3] 三"
+        engine.translate_chapter(
+            source_text=src,
+            chapter_num="35",
+            glossary=_make_glossary(),
+            reference_tabs={},
+            rolling_context=RollingContext(doc_id="d1"),
+            mode="modern",
+            batch_size=2,
+        )
+        batch1_prompt = engine._generate.call_args_list[0].kwargs["contents"]
+        self.assertIn("=== Page 1 ===", batch1_prompt)
+        self.assertIn("--- Page 2 ---", batch1_prompt)
+
+    def test_split_output_parts_handles_reordered_part3_and_anchored_part1_and_case_insensitive_dedup(self) -> None:
+        swapped = (
+            "[#1] a\nส่วนที่ 1 คือบทแรก\n\n"
+            "ส่วนที่ 3 บันทึกข้อสงสัย\n- important note\n\n"
+            "ส่วนที่ 2 คำศัพท์ใหม่/เสนอแก้\n"
+            "| Alpha | อัลฟา | ศัพท์ | 1-#1 | สูง | - |"
+        )
+        p1, p2, p3 = _split_output_parts(swapped)
+        self.assertIn("ส่วนที่ 1 คือบทแรก", p1)
+        self.assertIn("Alpha", p2)
+        self.assertIn("important note", p3)
+
+        merged = _merge_batch_outputs([
+            _make_translated_block([1], part2_rows=["| Alpha | อัลฟา | ศัพท์ | 1-#1 | สูง | - |"]),
+            _make_translated_block([2], part2_rows=["| alpha | อัลฟา | ศัพท์ | 1-#2 | สูง | - |"]),
+        ])
+        self.assertEqual(merged.lower().count("| alpha |"), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -27,3 +27,7 @@
 - Disposition: Updated (Telegram and LINE Group Notifications)
 - Added reusable `tools/sync_secrets_from_json.py` for syncing secrets from gitignored `scratch/*.json` to GAS `ScriptProperties` without printing plaintext values.
 - Rotated `TELEGRAM_BOT_TOKEN` via BotFather, verified with Telegram `getMe`, synced to GAS `ScriptProperties`, re-registered Telegram webhook, and wiped the local scratch JSON.
+
+## [2026-12-31] ingest | Ticket 0071 Translator Batching, QA Gate, Polish Pass, and Temperature
+- Disposition: New (No durable architecture article needed; code-level engine/CLI enhancement)
+- Added `max_ref_chapters=10` slicing, adaptive `[#id]` batching with rolling `recent_tail`, deterministic QA gate reusing `glossary_reconciler` variant/Thai-`Mn` helpers with scoped CJK exemptions and best-attempt per-batch retry, optional Pass 2 whole-chapter polish with ID/paired-line fallback, and API-only per-pass temperature flags in `tools/translator/engine.py` and `tools/translator/cli.py`.
