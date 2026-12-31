@@ -31,3 +31,8 @@
 ## [2026-12-31] ingest | Ticket 0071 Translator Batching, QA Gate, Polish Pass, and Temperature
 - Disposition: New (No durable architecture article needed; code-level engine/CLI enhancement)
 - Added `max_ref_chapters=10` slicing, adaptive `[#id]` batching with rolling `recent_tail`, deterministic QA gate reusing `glossary_reconciler` variant/Thai-`Mn` helpers with scoped CJK exemptions and best-attempt per-batch retry, optional Pass 2 whole-chapter polish with ID/paired-line fallback, and API-only per-pass temperature flags in `tools/translator/engine.py` and `tools/translator/cli.py`.
+
+## [2026-12-31] ingest | Ticket 0072 Translator INFO Console Logging
+- Disposition: New (No durable architecture article needed; code-level logging enhancement)
+- Added `configure_translator_logging()` in `tools/translator/cli.py` scoped to the `tools.translator` logger (`INFO`, `sys.stdout`, `%(message)s`, `propagate=False`, no duplicate handlers).
+- Added concise `logger.info(...)` progress logs in `tools/translator/engine.py` for adaptive batching, single-shot mode, per-batch translation/QA outcomes, and Pass 2 polish start/completion.

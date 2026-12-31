@@ -799,10 +799,25 @@ class GeminiTranslatorEngine:
                 balloons[i : i + batch_size]
                 for i in range(0, len(balloons), batch_size)
             ]
+            logger.info(
+                "📦 Adaptive batching: %d balloons -> %d batch(es) (batch_size=%d, tail=%d)",
+                len(balloons),
+                len(batches),
+                batch_size,
+                tail_size,
+            )
             batch_outputs: list[str] = []
             prev_tail: list[str] = list(rolling_context.recent_tail)
             for idx, batch in enumerate(batches, start=1):
                 batch_ids = [bid for bid, _ in batch]
+                logger.info(
+                    "⏳ [Batch %d/%d] Translating %d balloon(s) (%s..%s)...",
+                    idx,
+                    len(batches),
+                    len(batch_ids),
+                    batch_ids[0],
+                    batch_ids[-1],
+                )
                 batch_text = "\n\n".join(block for _, block in batch)
                 if idx == 1 and preamble:
                     batch_text = f"{preamble}\n\n{batch_text}"
@@ -841,9 +856,38 @@ class GeminiTranslatorEngine:
                 if new_tail:
                     prev_tail = new_tail
                 if qa.has_issues:
+                    details: list[str] = []
+                    if qa.missing_ids:
+                        details.append(f"missing={len(qa.missing_ids)}")
+                    if qa.cjk_leaks:
+                        details.append(f"cjk_leaks={len(qa.cjk_leaks)}")
+                    if qa.glossary_mismatches:
+                        details.append(f"glossary_mismatches={len(qa.glossary_mismatches)}")
+                    logger.info(
+                        "⚠️ [Batch %d/%d] QA completed with warnings (%s)",
+                        idx,
+                        len(batches),
+                        ", ".join(details),
+                    )
                     all_warnings.extend(qa.format_warnings(label=label))
+                else:
+                    logger.info("✅ [Batch %d/%d] QA passed", idx, len(batches))
             result = _merge_batch_outputs(batch_outputs)
         else:
+            if balloons:
+                if batch_size > 0:
+                    logger.info(
+                        "📦 Single-shot translation: %d balloon(s) (<= %d)",
+                        len(balloons),
+                        batch_size,
+                    )
+                else:
+                    logger.info(
+                        "📦 Single-shot translation: %d balloon(s) (batching disabled)",
+                        len(balloons),
+                    )
+            else:
+                logger.info("📦 Single-shot translation (no [#id] markers)")
             expected_ids = [bid for bid, _ in balloons]
             prompt = self._build_translation_prompt(
                 source_text=source_text,
@@ -870,6 +914,7 @@ class GeminiTranslatorEngine:
         result = _append_part3_warnings(result, all_warnings)
 
         if passes == 2:
+            logger.info("✨ [Pass 2] Running whole-chapter polish...")
             result = self._run_pass2_polish(
                 pass1_output=result,
                 chapter_num=chapter_num,
@@ -974,6 +1019,7 @@ class GeminiTranslatorEngine:
         )
         if qa.has_issues:
             merged = _append_part3_warnings(merged, qa.format_warnings(label="pass2"))
+        logger.info("✅ [Pass 2] Polish complete")
         return merged
 
     def update_rolling_summary(

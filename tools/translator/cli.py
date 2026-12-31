@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import re
 import sys
 from pathlib import Path
@@ -28,6 +29,26 @@ from .session import (
 )
 
 TEMP_OUTPUT_SUFFIX = "(ชั่วคราว ห้ามใช้ลงคำ).txt"
+
+
+def configure_translator_logging(level: int = logging.INFO) -> None:
+    """Configure the tools.translator logger for clean console output without noisy root loggers."""
+    if hasattr(sys.stdout, "reconfigure"):
+        try:
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+    pkg_logger = logging.getLogger("tools.translator")
+    pkg_logger.setLevel(level)
+    pkg_logger.propagate = False
+    if pkg_logger.handlers:
+        for handler in pkg_logger.handlers:
+            if isinstance(handler, logging.StreamHandler):
+                handler.setStream(sys.stdout)
+    else:
+        handler = logging.StreamHandler(sys.stdout)
+        handler.setFormatter(logging.Formatter("%(message)s"))
+        pkg_logger.addHandler(handler)
 
 
 def natural_sort_key(path: Path) -> list[int | str]:
@@ -192,6 +213,7 @@ def run_glossary_update(
 
 
 def main(argv: list[str] | None = None) -> int:
+    configure_translator_logging()
     parser = argparse.ArgumentParser(description="Gemini API Manga/Novel Auto-Translator")
     parser.add_argument("--doc-url", required=True, help="Google Docs Reference URL or ID (Tab 1 = Glossary)")
     parser.add_argument("--ref-tabs", default="", help="Comma-separated reference tab names (optional)")
