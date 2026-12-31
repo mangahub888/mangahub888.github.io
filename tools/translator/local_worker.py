@@ -21,6 +21,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 from datetime import datetime
 from logging.handlers import RotatingFileHandler
@@ -122,19 +123,52 @@ def extract_doc_url(manga: Optional[Dict[str, Any]], queue_item: Optional[Dict[s
     return candidates[0] if candidates else ""
 
 
-def post_gas(action: str, payload: Dict[str, Any], gas_url: str = DEFAULT_GAS_URL, passcode: str = DEFAULT_PASSCODE) -> Dict[str, Any]:
+def post_gas(
+    action: str,
+    payload: Dict[str, Any],
+    gas_url: str = DEFAULT_GAS_URL,
+    passcode: str = DEFAULT_PASSCODE,
+    max_retries: int = 3,
+    backoff_base: float = 1.0,
+    sleep_fn: Optional[Callable[[float], None]] = None,
+) -> Dict[str, Any]:
     body = {
         "action": action,
         "passcode": passcode,
         "payload": payload,
     }
-    req = urllib.request.Request(
-        gas_url,
-        data=json.dumps(body).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-    )
-    with urllib.request.urlopen(req, timeout=45) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    data_bytes = json.dumps(body).encode("utf-8")
+    sleeper = sleep_fn if sleep_fn is not None else time.sleep
+    for attempt in range(max_retries + 1):
+        req = urllib.request.Request(
+            gas_url,
+            data=data_bytes,
+            headers={"Content-Type": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=45) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            if not (exc.code == 429 or 500 <= exc.code < 600) or attempt >= max_retries:
+                raise
+            delay = backoff_base * (2 ** attempt)
+            _log(
+                f"⚠️ post_gas({action}) transient HTTP {exc.code} "
+                f"(attempt {attempt + 1}/{max_retries + 1}); retrying in {delay:.1f}s...",
+                level=logging.WARNING,
+            )
+            sleeper(delay)
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as exc:
+            if attempt >= max_retries:
+                raise
+            delay = backoff_base * (2 ** attempt)
+            _log(
+                f"⚠️ post_gas({action}) transient error ({exc}) "
+                f"(attempt {attempt + 1}/{max_retries + 1}); retrying in {delay:.1f}s...",
+                level=logging.WARNING,
+            )
+            sleeper(delay)
+    raise RuntimeError(f"post_gas({action}) exhausted retries")
 
 
 def claim_translator_lease(
@@ -579,7 +613,11 @@ def process_one_glossary_item(
         rc = 1
 
     if rc == 0:
-        ok = update_extract_status(qid, GLOSSARY_DONE_STATUS, gas_url=gas_url, passcode=passcode, step="glossary")
+        try:
+            ok = update_extract_status(qid, GLOSSARY_DONE_STATUS, gas_url=gas_url, passcode=passcode, step="glossary")
+        except Exception as exc:
+            _log(f"⚠️ Glossary succeeded but GAS status update failed for {label}: {exc}", level=logging.WARNING)
+            return False, 0
         if ok:
             _log(f"✅ Glossary updated & GAS glossarystatus='{GLOSSARY_DONE_STATUS}' for {label}")
         else:
@@ -615,7 +653,11 @@ def process_one_item(
     if existing_file:
         _log(f"⏭️ Skipping {label} — already translated file found in Drive: '{existing_file}'")
         if not item.get("_skip_gas_update"):
-            update_extract_status(qid, "เสร็จแล้ว", gas_url=gas_url, passcode=passcode)
+            try:
+                update_extract_status(qid, "เสร็จแล้ว", gas_url=gas_url, passcode=passcode)
+            except Exception as exc:
+                _log(f"⚠️ Skip status update failed for {label}: {exc}", level=logging.WARNING)
+                return False, 0, True
         return True, 0, True
 
     if not str(item.get("doc_url") or "").strip():
@@ -634,7 +676,11 @@ def process_one_item(
     cmd = build_translate_command(item, provider=provider, output_dir=output_dir)
     proc = subprocess.run(cmd, cwd=str(PROJECT_ROOT))
     if proc.returncode == 0:
-        ok = update_extract_status(qid, "เสร็จแล้ว", gas_url=gas_url, passcode=passcode)
+        try:
+            ok = update_extract_status(qid, "เสร็จแล้ว", gas_url=gas_url, passcode=passcode)
+        except Exception as exc:
+            _log(f"⚠️ Translation succeeded but GAS status update failed for {label}: {exc}", level=logging.WARNING)
+            return False, 0, False
         if ok:
             _log(f"✅ Completed & updated GAS extractstatus='เสร็จแล้ว' for {label}")
         else:
@@ -821,12 +867,16 @@ def main() -> None:
             # Priority 1: Glossary update jobs (always run immediately without translate cooldown)
             if ready_glossary:
                 job = ready_glossary[0]
-                ok, _ = process_one_glossary_item(
-                    job,
-                    provider=args.provider,
-                    gas_url=args.gas_url,
-                    passcode=args.gas_passcode,
-                )
+                try:
+                    ok, _ = process_one_glossary_item(
+                        job,
+                        provider=args.provider,
+                        gas_url=args.gas_url,
+                        passcode=args.gas_passcode,
+                    )
+                except Exception as exc:
+                    _log(f"❌ Unexpected glossary worker error for Queue {job['queue_id']}: {exc}", level=logging.ERROR)
+                    ok = False
                 if ok:
                     retry_tracker.record_success("glossary", job["queue_id"])
                 else:
@@ -877,14 +927,18 @@ def main() -> None:
                 cooldown_deadline = 0.0
 
             first = ready_translate[0]
-            ok, _, skipped = process_one_item(
-                first,
-                provider=args.provider,
-                output_dir=args.output_dir,
-                gas_url=args.gas_url,
-                passcode=args.gas_passcode,
-                lock_status=args.lock_status,
-            )
+            try:
+                ok, _, skipped = process_one_item(
+                    first,
+                    provider=args.provider,
+                    output_dir=args.output_dir,
+                    gas_url=args.gas_url,
+                    passcode=args.gas_passcode,
+                    lock_status=args.lock_status,
+                )
+            except Exception as exc:
+                _log(f"❌ Unexpected translate worker error for Queue {first['queue_id']}: {exc}", level=logging.ERROR)
+                ok, skipped = False, False
             if ok:
                 retry_tracker.record_success("translate", first["queue_id"])
             else:
