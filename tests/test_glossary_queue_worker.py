@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import threading
 import unittest
+import urllib.error
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -941,6 +942,211 @@ class TestAdaptiveDelayAndCooldown(unittest.TestCase):
         self.assertIn("[switch]$AdaptiveDelay", content)
         self.assertIn('if (-not $AdaptiveDelay)', content)
         self.assertIn("--no-adaptive-delay", content)
+
+
+class _FakeResponse:
+    def __init__(self, body: dict) -> None:
+        self._raw = json.dumps(body).encode("utf-8")
+
+    def read(self) -> bytes:
+        return self._raw
+
+    def __enter__(self) -> "_FakeResponse":
+        return self
+
+    def __exit__(self, _exc_type, _exc, _tb) -> bool:
+        return False
+
+
+class TestPostGasRetryAndWorkerGuards(unittest.TestCase):
+    def test_post_gas_retries_winerror_10054_and_succeeds_with_backoff(self) -> None:
+        sleeps: list[float] = []
+        seen_requests: list[urllib.request.Request] = []
+        reset_err = urllib.error.URLError(ConnectionResetError(10054, "An existing connection was forcibly closed"))
+        outcomes = [reset_err, TimeoutError("timed out"), _FakeResponse({"status": "success"})]
+
+        def fake_urlopen(req, timeout=45):
+            seen_requests.append(req)
+            self.assertFalse(hasattr(req, "redirect_dict"))
+            outcome = outcomes.pop(0)
+            if isinstance(outcome, BaseException):
+                req.redirect_dict = {"https://script.googleusercontent.com/macros/echo": 1}
+                raise outcome
+            return outcome
+
+        with patch.object(local_worker.urllib.request, "urlopen", side_effect=fake_urlopen) as mock_open:
+            res = local_worker.post_gas(
+                "UPDATE_QUEUE_STEP",
+                {"queueId": "Q1"},
+                max_retries=3,
+                backoff_base=1.0,
+                sleep_fn=sleeps.append,
+            )
+
+        self.assertEqual(res, {"status": "success"})
+        self.assertEqual(mock_open.call_count, 3)
+        self.assertEqual(len({id(r) for r in seen_requests}), 3)
+        self.assertEqual(sleeps, [1.0, 2.0])
+
+    def test_post_gas_retries_http_429_and_5xx_only(self) -> None:
+        sleeps: list[float] = []
+        err_429 = urllib.error.HTTPError("https://example.com", 429, "Too Many Requests", {}, None)
+        err_502 = urllib.error.HTTPError("https://example.com", 502, "Bad Gateway", {}, None)
+        with patch.object(
+            local_worker.urllib.request,
+            "urlopen",
+            side_effect=[err_429, err_502, _FakeResponse({"status": "success"})],
+        ) as mock_open:
+            res = local_worker.post_gas(
+                "UPDATE_QUEUE_STEP",
+                {"queueId": "Q1"},
+                max_retries=3,
+                backoff_base=0.5,
+                sleep_fn=sleeps.append,
+            )
+
+        self.assertEqual(res, {"status": "success"})
+        self.assertEqual(mock_open.call_count, 3)
+        self.assertEqual(sleeps, [0.5, 1.0])
+
+        for code in (400, 401, 403, 404):
+            sleeps.clear()
+            err = urllib.error.HTTPError("https://example.com", code, "Client Error", {}, None)
+            with patch.object(local_worker.urllib.request, "urlopen", side_effect=err) as mock_open:
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    local_worker.post_gas(
+                        "UPDATE_QUEUE_STEP",
+                        {"queueId": "Q1"},
+                        max_retries=3,
+                        backoff_base=1.0,
+                        sleep_fn=sleeps.append,
+                    )
+            self.assertEqual(ctx.exception.code, code)
+            self.assertEqual(mock_open.call_count, 1)
+            self.assertEqual(sleeps, [])
+
+    def test_post_gas_raises_after_exhausting_retries(self) -> None:
+        sleeps: list[float] = []
+        reset_err = urllib.error.URLError(ConnectionResetError(10054, "reset"))
+        with patch.object(local_worker.urllib.request, "urlopen", side_effect=reset_err) as mock_open:
+            with self.assertRaises(urllib.error.URLError):
+                local_worker.post_gas(
+                    "UPDATE_QUEUE_STEP",
+                    {"queueId": "Q1"},
+                    max_retries=2,
+                    backoff_base=1.0,
+                    sleep_fn=sleeps.append,
+                )
+
+        self.assertEqual(mock_open.call_count, 3)
+        self.assertEqual(sleeps, [1.0, 2.0])
+
+    def test_process_one_item_catches_update_status_error_on_success_and_skip(self) -> None:
+        item = {
+            "queue_id": "Q10",
+            "manga_id": "M1",
+            "manga_name": "Test",
+            "chapter": "5",
+            "folder_id": "F1234567890",
+            "doc_url": "https://docs.google.com/document/d/D10/edit",
+            "session_slug": "manga-M1",
+        }
+        reset_err = urllib.error.URLError(ConnectionResetError(10054, "reset"))
+        logged: list[tuple[str, int]] = []
+
+        with (
+            patch.object(local_worker, "find_existing_translated_file", return_value=""),
+            patch.object(local_worker.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)),
+            patch.object(local_worker, "update_extract_status", side_effect=reset_err),
+            patch.object(local_worker, "_log", side_effect=lambda msg, level=logging.INFO: logged.append((msg, level))),
+        ):
+            ok, rc, skipped = local_worker.process_one_item(item)
+
+        self.assertEqual((ok, rc, skipped), (False, 0, False))
+        self.assertTrue(any(lvl == logging.WARNING and "10054" in msg for msg, lvl in logged))
+
+        logged.clear()
+        with (
+            patch.object(local_worker, "find_existing_translated_file", return_value="5 (ชั่วคราว ห้ามใช้ลงคำ).txt"),
+            patch.object(local_worker, "update_extract_status", side_effect=reset_err),
+            patch.object(local_worker, "_log", side_effect=lambda msg, level=logging.INFO: logged.append((msg, level))),
+        ):
+            ok, rc, skipped = local_worker.process_one_item(item)
+
+        self.assertEqual((ok, rc, skipped), (False, 0, True))
+        self.assertTrue(any(lvl == logging.WARNING and "10054" in msg for msg, lvl in logged))
+
+    def test_process_one_glossary_item_catches_update_status_error_on_success(self) -> None:
+        item = {
+            "queue_id": "QG1",
+            "manga_id": "M1",
+            "manga_name": "Test",
+            "chapter": "5",
+            "doc_url": "https://docs.google.com/document/d/D10/edit",
+            "session_slug": "manga-M1",
+        }
+        reset_err = urllib.error.URLError(ConnectionResetError(10054, "reset"))
+        logged: list[tuple[str, int]] = []
+
+        with (
+            patch.object(local_worker.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)),
+            patch.object(local_worker, "update_extract_status", side_effect=[True, reset_err]),
+            patch.object(local_worker, "_log", side_effect=lambda msg, level=logging.INFO: logged.append((msg, level))),
+        ):
+            ok, rc = local_worker.process_one_glossary_item(item)
+
+        self.assertEqual((ok, rc), (False, 0))
+        self.assertTrue(any(lvl == logging.WARNING and "10054" in msg for msg, lvl in logged))
+
+    def test_main_survives_unexpected_worker_exceptions_and_backs_off(self) -> None:
+        glossary_item = {
+            "queue_id": "G_ERR",
+            "manga_id": "M1",
+            "manga_name": "Alpha",
+            "chapter": "1",
+            "folder_id": "",
+            "doc_url": "https://docs.google.com/document/d/D1/edit",
+            "session_slug": "manga-M1",
+        }
+        translate_item = {
+            "queue_id": "T_ERR",
+            "manga_id": "M2",
+            "manga_name": "Beta",
+            "chapter": "2",
+            "folder_id": "F1234567890",
+            "doc_url": "https://docs.google.com/document/d/D2/edit",
+            "session_slug": "manga-M2",
+        }
+        now = [1000.0]
+        fetch_step = [0]
+        sleep_calls: list[float] = []
+
+        def fake_fetch(**_kwargs):
+            fetch_step[0] += 1
+            if fetch_step[0] <= 3:
+                return [glossary_item], [translate_item]
+            raise KeyboardInterrupt
+
+        def fake_sleep(secs: float) -> None:
+            sleep_calls.append(secs)
+            now[0] += secs
+
+        with (
+            patch.object(local_worker, "setup_logging"),
+            patch.object(local_worker, "fetch_data_version", side_effect=lambda **_k: f"v{len(sleep_calls)}"),
+            patch.object(local_worker, "fetch_pending_jobs", side_effect=fake_fetch),
+            patch.object(local_worker, "process_one_glossary_item", side_effect=RuntimeError("boom glossary")) as mock_g,
+            patch.object(local_worker, "process_one_item", side_effect=RuntimeError("boom translate")) as mock_t,
+            patch.object(local_worker.time, "monotonic", side_effect=lambda: now[0]),
+            patch.object(local_worker.time, "sleep", side_effect=fake_sleep),
+            patch("sys.argv", ["local_worker", "--no-lease", "--delay-seconds", "30"]),
+        ):
+            local_worker.main()
+
+        self.assertEqual(fetch_step[0], 4)
+        self.assertEqual(sleep_calls, [30])
+        self.assertEqual(mock_g.call_count, 1)
+        self.assertEqual(mock_t.call_count, 1)
 
 
 if __name__ == "__main__":
