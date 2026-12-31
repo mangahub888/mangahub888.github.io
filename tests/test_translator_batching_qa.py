@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import io
+import logging
 import subprocess
 import tempfile
 import unittest
@@ -734,6 +736,128 @@ class TestRound1ReviewRegressions(unittest.TestCase):
             _make_translated_block([2], part2_rows=["| alpha | อัลฟา | ศัพท์ | 1-#2 | สูง | - |"]),
         ])
         self.assertEqual(merged.lower().count("| alpha |"), 1)
+
+
+class TestTranslatorInfoLogging(unittest.TestCase):
+    def test_configure_translator_logging_sets_info_without_duplicate_handlers(self) -> None:
+        pkg_logger = logging.getLogger("tools.translator")
+        orig_handlers = list(pkg_logger.handlers)
+        orig_level = pkg_logger.level
+        orig_propagate = pkg_logger.propagate
+        orig_stdout = cli.sys.stdout
+        try:
+            pkg_logger.handlers.clear()
+            buf1 = io.StringIO()
+            buf2 = io.StringIO()
+            cli.sys.stdout = buf1
+            cli.configure_translator_logging()
+            first_count = len(pkg_logger.handlers)
+            cli.sys.stdout = buf2
+            cli.configure_translator_logging()
+
+            self.assertEqual(pkg_logger.level, logging.INFO)
+            self.assertFalse(pkg_logger.propagate)
+            self.assertEqual(first_count, 1)
+            self.assertEqual(len(pkg_logger.handlers), 1)
+            self.assertEqual(pkg_logger.handlers[0].formatter._fmt, "%(message)s")
+            logging.getLogger("tools.translator.engine").info("redirected-ok")
+            self.assertEqual(buf1.getvalue(), "")
+            self.assertEqual(buf2.getvalue(), "redirected-ok\n")
+        finally:
+            cli.sys.stdout = orig_stdout
+            pkg_logger.handlers[:] = orig_handlers
+            pkg_logger.setLevel(orig_level)
+            pkg_logger.propagate = orig_propagate
+
+    def test_translate_chapter_logs_batch_progress_qa_and_pass2_info(self) -> None:
+        engine = _make_engine()
+        b1_ok = _make_translated_block([1, 2], th_prefix="หนึ่ง_")
+        b2_warn = (
+            "ส่วนที่ 1 คำแปล\n"
+            "[#3] 你好3\n"
+            "[#3] สวัสดี 你好\n\n"
+            "ส่วนที่ 2 คำศัพท์ใหม่/เสนอแก้\nไม่มี\n\n"
+            "ส่วนที่ 3 บันทึกข้อสงสัย\nไม่มี"
+        )
+        pass2_ok = (
+            "ส่วนที่ 1 คำแปล\n"
+            "[#1] 你好1\n"
+            "[#1] ขัดเกลา_1\n\n"
+            "[#2] 你好2\n"
+            "[#2] ขัดเกลา_2\n\n"
+            "[#3] 你好3\n"
+            "[#3] ขัดเกลา_3"
+        )
+        engine._generate.side_effect = [b1_ok, b2_warn, pass2_ok]
+
+        with self.assertLogs("tools.translator.engine", level="INFO") as cm:
+            engine.translate_chapter(
+                source_text=_make_source_balloons(3),
+                chapter_num="40",
+                glossary=_make_glossary(),
+                reference_tabs={},
+                rolling_context=RollingContext(doc_id="d1"),
+                mode="modern",
+                batch_size=2,
+                tail_size=1,
+                passes=2,
+            )
+
+        output = "\n".join(cm.output)
+        self.assertIn("Adaptive batching: 3 balloons -> 2 batch(es) (batch_size=2, tail=1)", output)
+        self.assertIn("[Batch 1/2] Translating 2 balloon(s) ([#1]..[#2])...", output)
+        self.assertIn("[Batch 1/2] QA passed", output)
+        self.assertIn("[Batch 2/2] Translating 1 balloon(s) ([#3]..[#3])...", output)
+        self.assertIn("[Batch 2/2] QA completed with warnings", output)
+        self.assertIn("[Pass 2] Running whole-chapter polish...", output)
+        self.assertIn("[Pass 2] Polish complete", output)
+
+    def test_translate_chapter_logs_single_shot_info_with_and_without_ids(self) -> None:
+        engine = _make_engine()
+        engine._generate.side_effect = [
+            _make_translated_block([1, 2]),
+            _make_translated_block([1, 2]),
+            "แปลแล้ว",
+        ]
+
+        with self.assertLogs("tools.translator.engine", level="INFO") as cm_ids:
+            engine.translate_chapter(
+                source_text=_make_source_balloons(2),
+                chapter_num="41",
+                glossary=_make_glossary(),
+                reference_tabs={},
+                rolling_context=RollingContext(doc_id="d1"),
+                mode="modern",
+                batch_size=5,
+            )
+        self.assertIn("Single-shot translation: 2 balloon(s) (<= 5)", "\n".join(cm_ids.output))
+
+        with self.assertLogs("tools.translator.engine", level="INFO") as cm_disabled:
+            engine.translate_chapter(
+                source_text=_make_source_balloons(2),
+                chapter_num="41",
+                glossary=_make_glossary(),
+                reference_tabs={},
+                rolling_context=RollingContext(doc_id="d1"),
+                mode="modern",
+                batch_size=0,
+            )
+        self.assertIn(
+            "Single-shot translation: 2 balloon(s) (batching disabled)",
+            "\n".join(cm_disabled.output),
+        )
+
+        with self.assertLogs("tools.translator.engine", level="INFO") as cm_no_ids:
+            engine.translate_chapter(
+                source_text="ไม่มีเลขบอลลูนเลย",
+                chapter_num="42",
+                glossary=_make_glossary(),
+                reference_tabs={},
+                rolling_context=RollingContext(doc_id="d1"),
+                mode="modern",
+                batch_size=5,
+            )
+        self.assertIn("Single-shot translation (no [#id] markers)", "\n".join(cm_no_ids.output))
 
 
 if __name__ == "__main__":
