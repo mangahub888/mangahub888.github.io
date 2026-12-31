@@ -46,3 +46,8 @@
 - Disposition: New (No durable architecture article needed; one-flag transport fix)
 - Live probing on `agy 1.6.7` showed `--server` is rejected in `--print` mode (`--server is only supported for interactive local sessions`) and `agy server start` hits stale `cli-server.lock` / PID mismatch races across back-to-back calls.
 - Added `--no-server` right after `agy_bin` in `_generate_via_antigravity()` in `tools/translator/engine.py` (verified 2/2 back-to-back live calls `RC=0`, `STATUS=SUCCESS`), keeping `stream-json` stdin and `DEFAULT_MAX_REF_CHAPTERS = 2` unchanged.
+
+## [2026-12-31] feature | Ticket 0075 Mirror Mode B Structure in Mode A Translation Rules
+- Disposition: New (No durable architecture article needed; narrow prompt-rule parity update)
+- Updated `MODE_A_INSTRUCTIONS` in `tools/translator/rules.py` with `จังหวะเว็บตูนยืดหยุ่น (ยังไง / เหรอ / ครับ-ค่ะ / หางเสียงธรรมชาติ):`, formal vs casual split, anti-mixing/stacking examples, and Mode A `Use Cases`, while preserving all Mode A pronouns/bans/UI/likay rules and the user's `MODE_B_INSTRUCTIONS` and `WUXIA_MARKERS` edits.
+- Updated `tests/test_translator_rules.py` to verify the new Mode A rules and align `MODE_B_INSTRUCTIONS` particle checks with its updated list.
