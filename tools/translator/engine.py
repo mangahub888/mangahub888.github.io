@@ -11,12 +11,14 @@ import shutil
 import subprocess
 import tempfile
 import time
+from collections import Counter
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
-from .context_store import RollingContext
+from .context_store import RollingContext, extract_recent_tail
 from .gdocs_client import GlossaryData, GlossaryEntry
-from .glossary_reconciler import TermConflict
+from .glossary_reconciler import TermConflict, _any_variant_in_text, split_variants
 from .rules import (
     GLOSSARY_EXTRACTION_SYSTEM_INSTRUCTION,
     build_translation_system_instruction,
@@ -28,8 +30,307 @@ DEFAULT_AGY_MODEL = "gemini-4-neon-low"
 DEFAULT_AGY_PRINT_TIMEOUT = "540s"
 DEFAULT_AGY_SUBPROCESS_TIMEOUT = 600
 DEFAULT_AGY_RETRY_STEP_SECONDS = 30.0
+DEFAULT_MAX_REF_CHAPTERS = 10
+DEFAULT_BATCH_SIZE = 80
+DEFAULT_TAIL_SIZE = 12
+DEFAULT_BATCH_MAX_RETRIES = 2
+DEFAULT_TRANSLATE_TEMPERATURE = 0.2
+DEFAULT_POLISH_TEMPERATURE = 0.4
+
+_BALLOON_ID_RE = re.compile(r"^\s*(\[#[^\s\]]+\])\s*(.*)$")
+_CJK_RE = re.compile(r"[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af\U00020000-\U0002a6df]")
+_THAI_RE = re.compile(r"[\u0e00-\u0e7f]")
+_PART2_HEADER_RE = re.compile(r"(?m)^\s*(?:#+\s*)?ส่วนที่\s*2[^\n]*$")
+_PART3_HEADER_RE = re.compile(r"(?m)^\s*(?:#+\s*)?ส่วนที่\s*3[^\n]*$")
+_PART1_HEADER_RE = re.compile(r"\A\s*(?:#+\s*)?ส่วนที่\s*1[^\n]*\n?")
+_DEFAULT_PART2_HEADER = "| จีน | ไทยที่เสนอ | ประเภท | ตอน-บอลลูนที่เจอ | ความมั่นใจ | ตัวเลือกอื่น |"
+_DEFAULT_PART2_SEP = "| --- | --- | --- | --- | --- | --- |"
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass
+class BatchQAResult:
+    """Result of deterministic QA checks on a translated batch or chapter."""
+
+    missing_ids: list[str]
+    cjk_leaks: list[str]
+    glossary_mismatches: list[str]
+
+    @property
+    def has_issues(self) -> bool:
+        return bool(self.missing_ids or self.cjk_leaks or self.glossary_mismatches)
+
+    def format_warnings(self, label: str = "") -> list[str]:
+        prefix = f"[QA {label}]" if label else "[QA]"
+        warnings: list[str] = []
+        if self.missing_ids:
+            warnings.append(f"- {prefix} Missing IDs: {', '.join(self.missing_ids)}")
+        if self.cjk_leaks:
+            warnings.append(f"- {prefix} CJK leak: {'; '.join(self.cjk_leaks)}")
+        if self.glossary_mismatches:
+            warnings.append(f"- {prefix} Glossary mismatch: {'; '.join(self.glossary_mismatches)}")
+        return warnings
+
+
+def _parse_source_with_markers(source_text: str) -> tuple[str, list[tuple[str, str]]]:
+    """Parse source text into (leading_preamble, ordered [(bubble_id, chunk_text), ...]) preserving non-blank inter-balloon markers."""
+    preamble_lines: list[str] = []
+    pending_markers: list[str] = []
+    balloons: list[tuple[str, str]] = []
+    current_id: str | None = None
+    current_lines: list[str] = []
+
+    for raw_line in source_text.splitlines():
+        line = raw_line.rstrip()
+        m = _BALLOON_ID_RE.match(line)
+        if m:
+            if current_id is not None:
+                balloons.append((current_id, "\n".join(current_lines)))
+            current_id = m.group(1)
+            if pending_markers:
+                current_lines = [*pending_markers, line]
+                pending_markers = []
+            else:
+                current_lines = [line]
+        elif current_id is not None:
+            if line.strip():
+                current_lines.append(line)
+            else:
+                balloons.append((current_id, "\n".join(current_lines)))
+                current_id = None
+                current_lines = []
+        elif line.strip():
+            if not balloons:
+                preamble_lines.append(line)
+            else:
+                pending_markers.append(line)
+
+    if current_id is not None:
+        balloons.append((current_id, "\n".join(current_lines)))
+    elif pending_markers and balloons:
+        last_id, last_block = balloons[-1]
+        balloons[-1] = (last_id, last_block + "\n\n" + "\n".join(pending_markers))
+
+    return "\n".join(preamble_lines), balloons
+
+
+def parse_source_balloons(source_text: str) -> list[tuple[str, str]]:
+    """Parse source text into ordered (bubble_id, block_text) tuples for [#id] balloons."""
+    _, balloons = _parse_source_with_markers(source_text)
+    return balloons
+
+
+def _group_output_balloons(part1_text: str) -> list[tuple[str, list[str]]]:
+    """Group Part 1 lines by [#id] balloon ID in order of appearance, keeping unprefixed continuation lines."""
+    groups: list[tuple[str, list[str]]] = []
+    current_id: str | None = None
+    current_lines: list[str] = []
+
+    for raw_line in part1_text.splitlines():
+        line = raw_line.rstrip()
+        m = _BALLOON_ID_RE.match(line)
+        if m:
+            bid = m.group(1)
+            if current_id is None:
+                current_id = bid
+                current_lines = [line]
+            elif bid == current_id:
+                current_lines.append(line)
+            else:
+                groups.append((current_id, current_lines))
+                current_id = bid
+                current_lines = [line]
+        elif current_id is not None:
+            if line.strip():
+                current_lines.append(line)
+            else:
+                groups.append((current_id, current_lines))
+                current_id = None
+                current_lines = []
+
+    if current_id is not None:
+        groups.append((current_id, current_lines))
+    return groups
+
+
+def _split_output_parts(translated_output: str) -> tuple[str, str, str]:
+    """Split a 3-part translation output into (part1_body, part2_body, part3_body)."""
+    text = translated_output.strip()
+    m2 = _PART2_HEADER_RE.search(text)
+    m3 = _PART3_HEADER_RE.search(text)
+
+    markers = sorted(
+        ([(m2.start(), m2.end(), 2)] if m2 else [])
+        + ([(m3.start(), m3.end(), 3)] if m3 else []),
+        key=lambda item: item[0],
+    )
+    if not markers:
+        part1_raw = text
+        part2_body = ""
+        part3_body = ""
+    else:
+        part1_raw = text[: markers[0][0]].strip()
+        bodies: dict[int, str] = {2: "", 3: ""}
+        for idx, (_, end, num) in enumerate(markers):
+            next_start = markers[idx + 1][0] if idx + 1 < len(markers) else len(text)
+            bodies[num] = text[end:next_start].strip()
+        part2_body = bodies[2]
+        part3_body = bodies[3]
+
+    part1_body = _PART1_HEADER_RE.sub("", part1_raw, count=1).strip()
+    return part1_body, part2_body, part3_body
+
+
+def _extract_part2_rows(part2_body: str) -> list[str]:
+    if not part2_body or part2_body.strip() == "ไม่มี":
+        return []
+    rows: list[str] = []
+    for raw_line in part2_body.splitlines():
+        line = raw_line.strip()
+        if not line.startswith("|") or not line.endswith("|"):
+            continue
+        cols = [c.strip() for c in line.strip("|").split("|")]
+        if not cols or cols[0] in ("จีน", "ต้นฉบับ", "Source", "ไม่มี"):
+            continue
+        if all(set(c.replace("-", "").replace(":", "").strip()) == set() for c in cols):
+            continue
+        rows.append(line)
+    return rows
+
+
+def _extract_part3_notes(part3_body: str) -> list[str]:
+    if not part3_body or part3_body.strip() == "ไม่มี":
+        return []
+    return [ln.strip() for ln in part3_body.splitlines() if ln.strip() and ln.strip() != "ไม่มี"]
+
+
+def _format_three_part_output(
+    part1: str,
+    part2_rows: list[str],
+    part3_notes: list[str],
+) -> str:
+    part2_block = (
+        "\n".join([_DEFAULT_PART2_HEADER, _DEFAULT_PART2_SEP, *part2_rows])
+        if part2_rows
+        else "ไม่มี"
+    )
+    part3_block = "\n".join(part3_notes) if part3_notes else "ไม่มี"
+    return (
+        f"ส่วนที่ 1 คำแปล\n{part1.strip()}\n\n"
+        f"ส่วนที่ 2 คำศัพท์ใหม่/เสนอแก้\n{part2_block}\n\n"
+        f"ส่วนที่ 3 บันทึกข้อสงสัย\n{part3_block}"
+    )
+
+
+def _merge_batch_outputs(outputs: list[str]) -> str:
+    """Merge multi-batch outputs into a single standard 3-part output."""
+    part1_chunks: list[str] = []
+    part2_rows: list[str] = []
+    seen_sources: set[str] = set()
+    part3_notes: list[str] = []
+    seen_notes: set[str] = set()
+
+    for output in outputs:
+        p1, p2, p3 = _split_output_parts(output)
+        if p1:
+            part1_chunks.append(p1)
+        for row in _extract_part2_rows(p2):
+            src_key = row.strip("|").split("|")[0].strip().lower()
+            if src_key and src_key not in seen_sources:
+                seen_sources.add(src_key)
+                part2_rows.append(row)
+        for note in _extract_part3_notes(p3):
+            if note not in seen_notes:
+                seen_notes.add(note)
+                part3_notes.append(note)
+
+    return _format_three_part_output("\n\n".join(part1_chunks), part2_rows, part3_notes)
+
+
+def _append_part3_warnings(translated_output: str, warnings: list[str]) -> str:
+    if not warnings:
+        return translated_output
+    p1, p2, p3 = _split_output_parts(translated_output)
+    part2_rows = _extract_part2_rows(p2)
+    notes = _extract_part3_notes(p3)
+    for w in warnings:
+        if w not in notes:
+            notes.append(w)
+    return _format_three_part_output(p1, part2_rows, notes)
+
+
+def _strip_balloon_prefix(line: str) -> str:
+    return _BALLOON_ID_RE.sub(r"\2", line, count=1).strip()
+
+
+def _split_balloon_source_thai(lines: list[str]) -> tuple[str, str]:
+    """Split a balloon's grouped lines into (source_text, thai_text), handling multi-line source and continuation lines."""
+    if len(lines) == 1:
+        return "", _strip_balloon_prefix(lines[0])
+    thai_idx = next((i for i in range(1, len(lines)) if _THAI_RE.search(lines[i])), None)
+    if thai_idx is None:
+        thai_idx = 1
+    src_text = " ".join(_strip_balloon_prefix(ln) for ln in lines[:thai_idx]).strip()
+    thai_text = " ".join(_strip_balloon_prefix(ln) for ln in lines[thai_idx:]).strip()
+    return src_text, thai_text
+
+
+def validate_batch_translation(
+    expected_ids: list[str],
+    translated_output: str,
+    locked_glossary: list[GlossaryEntry] | None = None,
+) -> BatchQAResult:
+    """Run deterministic QA checks: missing [#id] counts, CJK leaks in Thai lines, and locked glossary mismatches."""
+    part1, _, _ = _split_output_parts(translated_output)
+    groups = _group_output_balloons(part1)
+
+    present_counts = Counter(bid for bid, _ in groups)
+    missing_ids: list[str] = []
+    for bid in expected_ids:
+        if present_counts[bid] > 0:
+            present_counts[bid] -= 1
+        else:
+            missing_ids.append(bid)
+
+    locked_parsed: list[tuple[GlossaryEntry, list[str], list[str]]] = []
+    for entry in locked_glossary or []:
+        src_vars = split_variants(entry.source)
+        thai_vars = split_variants(entry.thai)
+        if src_vars and thai_vars:
+            locked_parsed.append((entry, src_vars, thai_vars))
+
+    cjk_leaks: list[str] = []
+    glossary_mismatches: list[str] = []
+
+    for bid, lines in groups:
+        src_text, thai_text = _split_balloon_source_thai(lines)
+        scoped_cjk_exemptions: list[str] = []
+
+        if src_text and locked_parsed:
+            for entry, src_vars, thai_vars in locked_parsed:
+                if _any_variant_in_text(src_vars, src_text):
+                    if not _any_variant_in_text(thai_vars, thai_text):
+                        glossary_mismatches.append(
+                            f"{bid}: '{entry.source}' should be '{entry.thai}'"
+                        )
+                    for tv in thai_vars:
+                        if _CJK_RE.search(tv):
+                            scoped_cjk_exemptions.append(tv)
+
+        scrubbed = thai_text
+        for term in sorted(set(scoped_cjk_exemptions), key=len, reverse=True):
+            scrubbed = scrubbed.replace(term, "")
+        leaked = _CJK_RE.findall(scrubbed)
+        if leaked:
+            sample = "".join(leaked[:12])
+            cjk_leaks.append(f"{bid}: {sample}")
+
+    return BatchQAResult(
+        missing_ids=missing_ids,
+        cjk_leaks=cjk_leaks,
+        glossary_mismatches=glossary_mismatches,
+    )
 
 
 class GeminiTranslatorEngine:
@@ -321,6 +622,132 @@ class GeminiTranslatorEngine:
                 resolved[src] = thai
         return resolved
 
+    def _build_translation_prompt(
+        self,
+        source_text: str,
+        chapter_num: str,
+        glossary: GlossaryData,
+        recent_ref_tabs: dict[str, str],
+        rolling_context: RollingContext,
+        characters_profile: str = "",
+        synopsis_md: str = "",
+        memory_md: str = "",
+        glossary_md: str = "",
+    ) -> str:
+        sections: list[str] = []
+
+        locked_lines = [
+            f"- {e.source} => {e.thai} ({e.category})"
+            for e in glossary.locked
+        ]
+        sections.append(
+            "=== Glossary (สถานะ: ล็อกแล้ว — บังคับใช้ตามนี้เท่านั้น) ===\n"
+            + ("\n".join(locked_lines) if locked_lines else "(ไม่มีรายการ)")
+        )
+
+        if synopsis_md and synopsis_md.strip():
+            sections.append(
+                "=== เรื่องย่อ & บริบทโลก/โทนเรื่อง (เรื่องย่อ.md) ===\n"
+                + synopsis_md.strip()[:4000]
+            )
+
+        if characters_profile and characters_profile.strip():
+            sections.append(
+                "=== โปรไฟล์น้ำเสียงและระดับความสุภาพตัวละครหลัก (characters.md) ===\n"
+                + characters_profile.strip()[:6000]
+            )
+
+        if glossary_md and glossary_md.strip():
+            sections.append(
+                "=== คลังคำศัพท์จาก Session (glossary.md — ใช้เสริมความสม่ำเสมอ หากขัดกับแท็บ Glossary ที่ล็อกแล้ว ให้แท็บ Glossary ชนะ) ===\n"
+                + glossary_md.strip()[:6000]
+            )
+
+        if memory_md and memory_md.strip():
+            sections.append(
+                "=== ความทรงจำเนื้อเรื่องและสรรพนามล่าสุดจาก Session (memory.md) ===\n"
+                + memory_md.strip()[-6000:]
+            )
+
+        if glossary.pending:
+            pending_lines = [
+                f"- {e.source} => {e.thai} ({e.category}) [รอยืนยัน]"
+                for e in glossary.pending
+            ]
+            sections.append(
+                "=== Glossary (สถานะ: รอยืนยัน — ห้ามบังคับใช้ ให้แสดงเป็นตัวเลือกในส่วนที่ 2 หากพบในตอนนี้) ===\n"
+                + "\n".join(pending_lines)
+            )
+
+        rc_block = rolling_context.format_for_prompt()
+        if rc_block:
+            sections.append(rc_block)
+
+        if recent_ref_tabs:
+            ref_blocks = [
+                f"--- ตัวอย่างสำนวน: {title} ---\n{text[:6000]}"
+                for title, text in recent_ref_tabs.items()
+            ]
+            sections.append(
+                "=== ตอนอ้างอิง (ใช้เป็นแบบอย่างสำนวนและน้ำเสียงเท่านั้น ถ้าขัดกับ Glossary ให้ Glossary ชนะ) ===\n"
+                + "\n\n".join(ref_blocks)
+            )
+
+        sections.append(
+            f"=== ต้นฉบับที่ต้องแปล (ตอนที่ {chapter_num}) ===\n{source_text.strip()}"
+        )
+        return "\n\n".join(sections)
+
+    def _run_batch_with_qa_retry(
+        self,
+        prompt: str,
+        system_instruction: str,
+        expected_ids: list[str],
+        locked_glossary: list[GlossaryEntry],
+        temperature: float,
+        max_retries: int,
+        label: str = "",
+    ) -> tuple[str, BatchQAResult]:
+        output = self._generate(
+            contents=prompt,
+            system_instruction=system_instruction,
+            temperature=temperature,
+        )
+        if not expected_ids:
+            return output, BatchQAResult([], [], [])
+
+        qa = validate_batch_translation(expected_ids, output, locked_glossary)
+        best_output, best_qa = output, qa
+        retries = 0
+        while qa.missing_ids and retries < max_retries:
+            retries += 1
+            reminder = (
+                f"\n\n=== ข้อควรระวัง (ลองใหม่ครั้งที่ {retries}) ===\n"
+                f"ผลแปลรอบก่อนหน้าตกบอลลูนต่อไปนี้: {', '.join(qa.missing_ids)}\n"
+                "กรุณาแปลให้ครบทุกบอลลูนในชุดนี้ ห้ามข้ามหรือรวมบอลลูน "
+                "และใส่เลข [#n] นำหน้าทั้งบรรทัดต้นฉบับและบรรทัดคำแปลทุกคู่"
+            )
+            logger.warning(
+                "QA missing IDs%s (%s); retrying %d/%d",
+                f" [{label}]" if label else "",
+                ", ".join(qa.missing_ids),
+                retries,
+                max_retries,
+            )
+            output = self._generate(
+                contents=prompt + reminder,
+                system_instruction=system_instruction,
+                temperature=temperature,
+            )
+            qa = validate_batch_translation(expected_ids, output, locked_glossary)
+            cand_has_p1 = bool(_split_output_parts(output)[0].strip())
+            best_has_p1 = bool(_split_output_parts(best_output)[0].strip())
+            if len(qa.missing_ids) < len(best_qa.missing_ids) or (
+                len(qa.missing_ids) == len(best_qa.missing_ids) and cand_has_p1 and not best_has_p1
+            ):
+                best_output, best_qa = output, qa
+        return best_output, best_qa
+
     def translate_chapter(
         self,
         source_text: str,
@@ -333,79 +760,19 @@ class GeminiTranslatorEngine:
         synopsis_md: str = "",
         memory_md: str = "",
         glossary_md: str = "",
+        max_ref_chapters: int = DEFAULT_MAX_REF_CHAPTERS,
+        batch_size: int = DEFAULT_BATCH_SIZE,
+        tail_size: int = DEFAULT_TAIL_SIZE,
+        batch_max_retries: int = DEFAULT_BATCH_MAX_RETRIES,
+        passes: int = 1,
+        translate_temperature: float = DEFAULT_TRANSLATE_TEMPERATURE,
+        polish_temperature: float = DEFAULT_POLISH_TEMPERATURE,
     ) -> str:
-        """Case ข: Translate a chapter with locked Glossary, Reference style, and Rolling Context."""
-        sections: list[str] = []
-
-        # 1. Locked Glossary
-        locked_lines = [
-            f"- {e.source} => {e.thai} ({e.category})"
-            for e in glossary.locked
-        ]
-        sections.append(
-            "=== Glossary (สถานะ: ล็อกแล้ว — บังคับใช้ตามนี้เท่านั้น) ===\n"
-            + ("\n".join(locked_lines) if locked_lines else "(ไม่มีรายการ)")
-        )
-
-        # 1b. Story & World Context (เรื่องย่อ.md)
-        if synopsis_md and synopsis_md.strip():
-            sections.append(
-                "=== เรื่องย่อ & บริบทโลก/โทนเรื่อง (เรื่องย่อ.md) ===\n"
-                + synopsis_md.strip()[:4000]
-            )
-
-        # 1c. Character Voice & Politeness Profile (characters.md)
-        if characters_profile and characters_profile.strip():
-            sections.append(
-                "=== โปรไฟล์น้ำเสียงและระดับความสุภาพตัวละครหลัก (characters.md) ===\n"
-                + characters_profile.strip()[:6000]
-            )
-
-        # 1d. Session Glossary Snapshot (glossary.md)
-        if glossary_md and glossary_md.strip():
-            sections.append(
-                "=== คลังคำศัพท์จาก Session (glossary.md — ใช้เสริมความสม่ำเสมอ หากขัดกับแท็บ Glossary ที่ล็อกแล้ว ให้แท็บ Glossary ชนะ) ===\n"
-                + glossary_md.strip()[:6000]
-            )
-
-        # 1e. Session Rolling Memory (memory.md — latest chapters)
-        if memory_md and memory_md.strip():
-            sections.append(
-                "=== ความทรงจำเนื้อเรื่องและสรรพนามล่าสุดจาก Session (memory.md) ===\n"
-                + memory_md.strip()[-6000:]
-            )
-
-        # 2. Pending Glossary (candidates only)
-        if glossary.pending:
-            pending_lines = [
-                f"- {e.source} => {e.thai} ({e.category}) [รอยืนยัน]"
-                for e in glossary.pending
-            ]
-            sections.append(
-                "=== Glossary (สถานะ: รอยืนยัน — ห้ามบังคับใช้ ให้แสดงเป็นตัวเลือกในส่วนที่ 2 หากพบในตอนนี้) ===\n"
-                + "\n".join(pending_lines)
-            )
-
-        # 3. Rolling Context
-        rc_block = rolling_context.format_for_prompt()
-        if rc_block:
-            sections.append(rc_block)
-
-        # 4. Reference Tabs (latest 10 chapters for style/tone & vocabulary)
-        recent_ref_tabs = dict(list(reference_tabs.items())[-10:]) if reference_tabs else {}
-        if recent_ref_tabs:
-            ref_blocks = [
-                f"--- ตัวอย่างสำนวน: {title} ---\n{text[:6000]}"
-                for title, text in reference_tabs.items()
-            ]
-            sections.append(
-                "=== ตอนอ้างอิง (ใช้เป็นแบบอย่างสำนวนและน้ำเสียงเท่านั้น ถ้าขัดกับ Glossary ให้ Glossary ชนะ) ===\n"
-                + "\n\n".join(ref_blocks)
-            )
-
-        # 5. Source chapter to translate
-        sections.append(
-            f"=== ต้นฉบับที่ต้องแปล (ตอนที่ {chapter_num}) ===\n{source_text.strip()}"
+        """Case ข: Translate a chapter with locked Glossary, Reference style, adaptive batching, QA gate, and optional Pass 2 polish."""
+        recent_ref_tabs = (
+            dict(list(reference_tabs.items())[-max_ref_chapters:])
+            if reference_tabs and max_ref_chapters > 0
+            else (dict(reference_tabs) if reference_tabs else {})
         )
 
         resolved_mode = mode
@@ -413,7 +780,7 @@ class GeminiTranslatorEngine:
             detected, stats = detect_style_mode(
                 reference_tabs=recent_ref_tabs,
                 glossary_terms=[e.thai for e in glossary.locked],
-                max_chapters=10,
+                max_chapters=max_ref_chapters,
             )
             resolved_mode = detected
             print(
@@ -422,11 +789,192 @@ class GeminiTranslatorEngine:
                 f"wuxia={stats['wuxia']}, modern={stats['modern']})"
             )
         system_instruction = build_translation_system_instruction(resolved_mode)
-        return self._generate(
-            contents="\n\n".join(sections),
-            system_instruction=system_instruction,
-            temperature=0.35,
+
+        preamble, balloons = _parse_source_with_markers(source_text)
+        use_batching = batch_size > 0 and len(balloons) > batch_size
+        all_warnings: list[str] = []
+
+        if use_batching:
+            batches = [
+                balloons[i : i + batch_size]
+                for i in range(0, len(balloons), batch_size)
+            ]
+            batch_outputs: list[str] = []
+            prev_tail: list[str] = list(rolling_context.recent_tail)
+            for idx, batch in enumerate(batches, start=1):
+                batch_ids = [bid for bid, _ in batch]
+                batch_text = "\n\n".join(block for _, block in batch)
+                if idx == 1 and preamble:
+                    batch_text = f"{preamble}\n\n{batch_text}"
+                if idx == 1:
+                    batch_rc = rolling_context
+                else:
+                    batch_rc = RollingContext(
+                        doc_id=rolling_context.doc_id,
+                        last_chapter=chapter_num,
+                        summary=rolling_context.summary,
+                        recent_tail=prev_tail,
+                    )
+                prompt = self._build_translation_prompt(
+                    source_text=batch_text,
+                    chapter_num=chapter_num,
+                    glossary=glossary,
+                    recent_ref_tabs=recent_ref_tabs,
+                    rolling_context=batch_rc,
+                    characters_profile=characters_profile,
+                    synopsis_md=synopsis_md,
+                    memory_md=memory_md,
+                    glossary_md=glossary_md,
+                )
+                label = f"batch {idx}/{len(batches)}"
+                out, qa = self._run_batch_with_qa_retry(
+                    prompt=prompt,
+                    system_instruction=system_instruction,
+                    expected_ids=batch_ids,
+                    locked_glossary=glossary.locked,
+                    temperature=translate_temperature,
+                    max_retries=batch_max_retries,
+                    label=label,
+                )
+                batch_outputs.append(out)
+                new_tail = extract_recent_tail(out, max_bubbles=tail_size)
+                if new_tail:
+                    prev_tail = new_tail
+                if qa.has_issues:
+                    all_warnings.extend(qa.format_warnings(label=label))
+            result = _merge_batch_outputs(batch_outputs)
+        else:
+            expected_ids = [bid for bid, _ in balloons]
+            prompt = self._build_translation_prompt(
+                source_text=source_text,
+                chapter_num=chapter_num,
+                glossary=glossary,
+                recent_ref_tabs=recent_ref_tabs,
+                rolling_context=rolling_context,
+                characters_profile=characters_profile,
+                synopsis_md=synopsis_md,
+                memory_md=memory_md,
+                glossary_md=glossary_md,
+            )
+            result, qa = self._run_batch_with_qa_retry(
+                prompt=prompt,
+                system_instruction=system_instruction,
+                expected_ids=expected_ids,
+                locked_glossary=glossary.locked,
+                temperature=translate_temperature,
+                max_retries=batch_max_retries,
+            )
+            if qa.has_issues:
+                all_warnings.extend(qa.format_warnings())
+
+        result = _append_part3_warnings(result, all_warnings)
+
+        if passes == 2:
+            result = self._run_pass2_polish(
+                pass1_output=result,
+                chapter_num=chapter_num,
+                glossary=glossary,
+                characters_profile=characters_profile,
+                system_instruction=system_instruction,
+                polish_temperature=polish_temperature,
+            )
+
+        return result
+
+    def _run_pass2_polish(
+        self,
+        pass1_output: str,
+        chapter_num: str,
+        glossary: GlossaryData,
+        characters_profile: str,
+        system_instruction: str,
+        polish_temperature: float,
+    ) -> str:
+        part1, part2_body, part3_body = _split_output_parts(pass1_output)
+        pass1_groups = _group_output_balloons(part1)
+        pass1_ids = [bid for bid, _ in pass1_groups]
+        pass1_paired = Counter(
+            bid
+            for bid, lines in pass1_groups
+            if sum(1 for ln in lines if _BALLOON_ID_RE.match(ln)) >= 2
         )
+
+        locked_lines = [
+            f"- {e.source} => {e.thai} ({e.category})"
+            for e in glossary.locked
+        ]
+        polish_sections = [
+            "=== ภารกิจ Pass 2: ขัดเกลาสำนวนทั้งตอน ===",
+            "โปรดขัดเกลาบทแปลส่วนที่ 1 ด้านล่างให้ลื่นไหลเป็นธรรมชาติ เชื่อมรอยต่อระหว่างช่วงให้เนียน "
+            "ตรวจสรรพนามและระดับความสุภาพให้สม่ำเสมอ และกระชับพอดีกับบอลลูนมังงะ "
+            "ห้ามตัด รวม หรือสลับลำดับเลขบอลลูน [#n] และต้องคงบรรทัดต้นฉบับคู่กับบรรทัดคำแปลทุกคู่",
+            "=== Glossary (สถานะ: ล็อกแล้ว — ห้ามเปลี่ยนคำเหล่านี้) ===\n"
+            + ("\n".join(locked_lines) if locked_lines else "(ไม่มีรายการ)"),
+        ]
+        if characters_profile and characters_profile.strip():
+            polish_sections.append(
+                "=== โปรไฟล์น้ำเสียงและระดับความสุภาพตัวละครหลัก (characters.md) ===\n"
+                + characters_profile.strip()[:6000]
+            )
+        polish_sections.append(
+            f"=== ส่วนที่ 1 คำแปลฉบับร่าง (ตอนที่ {chapter_num}) ===\n{part1}"
+        )
+
+        polished_raw = self._generate(
+            contents="\n\n".join(polish_sections),
+            system_instruction=system_instruction,
+            temperature=polish_temperature,
+        )
+        polished_part1, _, _ = _split_output_parts(polished_raw)
+        if not polished_part1.strip():
+            logger.warning("Pass 2 polish returned empty output; falling back to Pass 1 output")
+            return _append_part3_warnings(
+                pass1_output,
+                ["- [QA pass2] Polish skipped (empty output); kept Pass 1 output"],
+            )
+
+        qa = validate_batch_translation(pass1_ids, polished_part1, glossary.locked)
+        if qa.missing_ids:
+            logger.warning(
+                "Pass 2 polish dropped IDs (%s); falling back to Pass 1 output",
+                ", ".join(qa.missing_ids),
+            )
+            return _append_part3_warnings(
+                pass1_output,
+                [f"- [QA pass2] Polish skipped (dropped IDs: {', '.join(qa.missing_ids)}); kept Pass 1 output"],
+            )
+
+        if pass1_paired:
+            pass2_paired = Counter(
+                bid
+                for bid, lines in _group_output_balloons(polished_part1)
+                if sum(1 for ln in lines if _BALLOON_ID_RE.match(ln)) >= 2
+            )
+            lost_pairs: list[str] = []
+            for bid, count in pass1_paired.items():
+                if pass2_paired[bid] < count:
+                    lost_pairs.extend([bid] * (count - pass2_paired[bid]))
+            if lost_pairs:
+                logger.warning(
+                    "Pass 2 polish lost paired source lines (%s); falling back to Pass 1 output",
+                    ", ".join(lost_pairs),
+                )
+                return _append_part3_warnings(
+                    pass1_output,
+                    [f"- [QA pass2] Polish skipped (lost paired source line for: {', '.join(lost_pairs)}); kept Pass 1 output"],
+                )
+
+        cleaned_notes = [
+            note for note in _extract_part3_notes(part3_body) if not note.startswith("- [QA")
+        ]
+        merged = _format_three_part_output(
+            polished_part1,
+            _extract_part2_rows(part2_body),
+            cleaned_notes,
+        )
+        if qa.has_issues:
+            merged = _append_part3_warnings(merged, qa.format_warnings(label="pass2"))
+        return merged
 
     def update_rolling_summary(
         self,

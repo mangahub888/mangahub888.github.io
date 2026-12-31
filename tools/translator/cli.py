@@ -202,6 +202,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model", default="", help="Gemini model ID (overrides GEMINI_MODEL env)")
     parser.add_argument("--effort", default="", help="Optional reasoning effort passed to Antigravity CLI (--effort)")
     parser.add_argument("--provider", default="api", choices=["api", "antigravity"], help="LLM backend: api or antigravity (default: api)")
+    parser.add_argument("--batch-size", type=int, default=80, help="Max [#n] balloons per batch before splitting (default: 80)")
+    parser.add_argument("--passes", type=int, choices=[1, 2], default=1, help="Translation passes: 1 (default) or 2 (add whole-chapter polish)")
+    parser.add_argument("--translate-temp", type=float, default=0.2, help="Sampling temperature for Pass 1 translation (API provider only, default: 0.2)")
+    parser.add_argument("--polish-temp", type=float, default=0.4, help="Sampling temperature for Pass 2 polish (API provider only, default: 0.4)")
     parser.add_argument("--glossary-only", action="store_true", help="Extract/reconcile Tab 1 Glossary from Docs tabs and sync glossary.md without translating")
     parser.add_argument("--session-slug", default="", help="Ephemeral session title slug (pulls/pushes .md memory from Drive and cleans up)")
     parser.add_argument("--memory-folder-id", default=DEFAULT_MEMORY_FOLDER_ID, help="Google Drive folder ID for per-title .md memory")
@@ -365,6 +369,10 @@ def main(argv: list[str] | None = None) -> int:
                     if session_dir is not None and (session_dir / "glossary.md").exists()
                     else ""
                 ),
+                batch_size=args.batch_size,
+                passes=args.passes,
+                translate_temperature=args.translate_temp,
+                polish_temperature=args.polish_temp,
             )
 
             out_name = build_output_filename(chapter_num)
