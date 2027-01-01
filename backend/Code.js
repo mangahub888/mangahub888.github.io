@@ -10648,7 +10648,23 @@ function searchComixOnline(payload) {
 function getPayoutClaims() {
   try {
     const data = readSheetData(PAYOUT_CLAIMS_SHEET_NAME);
-    return data.reverse();
+    const normalizeClaimDate = (val) => {
+      if (val === undefined || val === null || val === '') return val;
+      if (typeof val === 'string') {
+        const trimmed = val.trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+      }
+      const d = val instanceof Date ? val : new Date(val);
+      if (isNaN(d.getTime())) return val;
+      return Utilities.formatDate(d, 'GMT+7', 'yyyy-MM-dd');
+    };
+    return data.map((row) => {
+      if (!row || typeof row !== 'object') return row;
+      return Object.assign({}, row, {
+        startdate: normalizeClaimDate(row.startdate),
+        enddate: normalizeClaimDate(row.enddate)
+      });
+    }).reverse();
   } catch (err) {
     console.error('getPayoutClaims error:', err);
     return [];

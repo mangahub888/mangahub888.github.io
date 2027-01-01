@@ -39,6 +39,9 @@ import {
   resolveMangaName,
   resolveTypesetterName,
   isTranslatePayoutExcluded,
+  normalizeDateOnlyBangkok,
+  addDaysToYmd,
+  resolvePayoutClaimPeriod,
 } from "@/lib/utils"
 import { callGasApi } from "@/api/gasClient"
 import { toast } from "sonner"
@@ -350,41 +353,21 @@ export function ExpensesView({
     return set
   }, [payoutClaims])
 
-  // Helper to parse start/end dates from a claim (handles startdate/enddate and fallback daterange)
   const getClaimPeriod = React.useCallback(
-    (claim: any): { start: Date | null; end: Date | null; label: string } => {
-      let s: Date | null = null
-      let e: Date | null = null
-
-      if (claim.startdate) {
-        const cleanStart = String(claim.startdate).split("T")[0]
-        const d = new Date(cleanStart + "T00:00:00")
-        if (!isNaN(d.getTime())) s = d
+    (claim: any): { start: Date | null; end: Date | null; startYmd: string | null; endYmd: string | null; label: string } => {
+      const resolved = resolvePayoutClaimPeriod(claim)
+      if (resolved) return resolved
+      return {
+        start: null,
+        end: null,
+        startYmd: null,
+        endYmd: null,
+        label: claim?.daterange || "รอบเบิก",
       }
-      if (claim.enddate) {
-        const cleanEnd = String(claim.enddate).split("T")[0]
-        const d = new Date(cleanEnd + "T23:59:59.999")
-        if (!isNaN(d.getTime())) e = d
-      }
-
-      if ((!s || !e) && claim.daterange) {
-        const matches = String(claim.daterange).match(/\d{4}-\d{2}-\d{2}/g)
-        if (matches && matches.length >= 2) {
-          if (!s) s = new Date(matches[0] + "T00:00:00")
-          if (!e) e = new Date(matches[1] + "T23:59:59.999")
-        }
-      }
-
-      const startLabel = s ? s.toLocaleDateString("th-TH") : claim.startdate || "?"
-      const endLabel = e ? e.toLocaleDateString("th-TH") : claim.enddate || "?"
-      const label = s && e ? `${startLabel} - ${endLabel}` : claim.daterange || "รอบเบิก"
-
-      return { start: s, end: e, label }
     },
     []
   )
 
-  // Previous non-rejected claims for the selected staff
   const staffPreviousClaims = React.useMemo(() => {
     if (!claimStaffName) return []
     const clean = claimStaffName.trim().toLowerCase()
@@ -393,55 +376,44 @@ export function ExpensesView({
     )
   }, [claimStaffName, payoutClaims])
 
-  // Automatically initialize claimStartDate to the day after the latest claim's end date
   React.useEffect(() => {
     if (!claimStaffName) return
 
     let maxEndTime = 0
-    let latestEndStr = ""
+    let latestEndYmd = ""
 
     staffPreviousClaims.forEach((c) => {
       const p = getClaimPeriod(c)
-      if (p.end && p.end.getTime() > maxEndTime) {
+      if (p.end && p.endYmd && p.end.getTime() > maxEndTime) {
         maxEndTime = p.end.getTime()
-        if (c.enddate) {
-          latestEndStr = c.enddate
-        } else {
-          const d = p.end
-          latestEndStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
-        }
+        latestEndYmd = p.endYmd
       }
     })
 
-    if (maxEndTime > 0 && latestEndStr) {
-      // Add 1 day to the previous end date
-      const prevEnd = new Date(latestEndStr + "T00:00:00")
-      const nextDay = new Date(prevEnd.getTime() + 86400000)
-      const nextDayStr = `${nextDay.getFullYear()}-${String(nextDay.getMonth() + 1).padStart(2, "0")}-${String(nextDay.getDate()).padStart(2, "0")}`
-      setClaimStartDate(nextDayStr)
+    const todayStr = normalizeDateOnlyBangkok(new Date()) || ""
 
-      const now = new Date()
-      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`
-      if (todayStr >= nextDayStr) {
-        setClaimEndDate(todayStr)
-      } else {
-        setClaimEndDate(nextDayStr)
+    if (maxEndTime > 0 && latestEndYmd) {
+      const nextDayStr = addDaysToYmd(latestEndYmd, 1)
+      if (nextDayStr) {
+        setClaimStartDate(nextDayStr)
+        setClaimEndDate(todayStr && todayStr >= nextDayStr ? todayStr : nextDayStr)
+        return
       }
-    } else {
-      const now = new Date()
-      setClaimStartDate(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`)
-      setClaimEndDate(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`)
+    }
+
+    if (todayStr) {
+      setClaimStartDate(`${todayStr.slice(0, 7)}-01`)
+      setClaimEndDate(todayStr)
     }
   }, [claimStaffName, staffPreviousClaims, getClaimPeriod])
 
-  // Check if selected [claimStartDate, claimEndDate] overlaps with any previous claim for this staff
   const dateOverlapInfo = React.useMemo(() => {
     if (!claimStaffName || !claimStartDate || !claimEndDate) {
       return { hasOverlap: false, overlappingClaim: null, invalidRange: false, prevLabel: "" }
     }
 
-    const currentStart = new Date(claimStartDate + "T00:00:00").getTime()
-    const currentEnd = new Date(claimEndDate + "T23:59:59.999").getTime()
+    const currentStart = new Date(`${claimStartDate}T00:00:00+07:00`).getTime()
+    const currentEnd = new Date(`${claimEndDate}T23:59:59.999+07:00`).getTime()
 
     if (isNaN(currentStart) || isNaN(currentEnd) || currentStart > currentEnd) {
       return { hasOverlap: false, overlappingClaim: null, invalidRange: true, prevLabel: "" }
@@ -453,7 +425,6 @@ export function ExpensesView({
         const prevStart = p.start.getTime()
         const prevEnd = p.end.getTime()
 
-        // Overlap: currentStart <= prevEnd && currentEnd >= prevStart
         if (currentStart <= prevEnd && currentEnd >= prevStart) {
           return {
             hasOverlap: true,
@@ -741,8 +712,8 @@ export function ExpensesView({
         if ((c.staffname || "").trim().toLowerCase() !== cleanSupportName) return false
         const p = getClaimPeriod(c)
         if (!p.start || !p.end) return false
-        const startBoundary = claimStartDate ? new Date(claimStartDate + "T00:00:00").getTime() : null
-        const endBoundary = claimEndDate ? new Date(claimEndDate + "T23:59:59.999").getTime() : null
+        const startBoundary = claimStartDate ? new Date(`${claimStartDate}T00:00:00+07:00`).getTime() : null
+        const endBoundary = claimEndDate ? new Date(`${claimEndDate}T23:59:59.999+07:00`).getTime() : null
         if (startBoundary && endBoundary) {
           return startBoundary <= p.end.getTime() && endBoundary >= p.start.getTime()
         }
@@ -2864,6 +2835,7 @@ export function ExpensesView({
                         const isApproved = claim.status === "Approved"
                         const isPaid = claim.status === "Paid"
                         const isRejected = claim.status === "Rejected"
+                        const claimPeriod = getClaimPeriod(claim)
 
                         return (
                           <TableRow key={claim.claimid} className="border-[#26334d]/60 hover:bg-[#151d2f]/50 text-xs">
@@ -2876,8 +2848,8 @@ export function ExpensesView({
                               <span className="block text-[10px] text-slate-400 font-normal">{claim.role}</span>
                             </TableCell>
                             <TableCell className="text-slate-300">
-                              {claim.startdate && claim.enddate
-                                ? `${claim.startdate} ถึง ${claim.enddate}`
+                              {claimPeriod.startYmd && claimPeriod.endYmd
+                                ? `${claimPeriod.startYmd} ถึง ${claimPeriod.endYmd}`
                                 : claim.daterange || "-"}
                             </TableCell>
                             <TableCell className="text-center font-bold text-amber-300">
@@ -2994,9 +2966,12 @@ export function ExpensesView({
                 <div>
                   <span className="text-slate-400 block">รอบเวลา:</span>
                   <span className="font-semibold text-slate-200">
-                    {selectedClaimDetail.startdate && selectedClaimDetail.enddate
-                      ? `${selectedClaimDetail.startdate} ถึง ${selectedClaimDetail.enddate}`
-                      : selectedClaimDetail.daterange || "-"}
+                    {(() => {
+                      const detailPeriod = getClaimPeriod(selectedClaimDetail)
+                      return detailPeriod.startYmd && detailPeriod.endYmd
+                        ? `${detailPeriod.startYmd} ถึง ${detailPeriod.endYmd}`
+                        : selectedClaimDetail.daterange || "-"
+                    })()}
                   </span>
                 </div>
                 <div>

@@ -999,3 +999,93 @@ export function getActorRoleShortLabel(actorRole: string | null | undefined): st
   const byStep = ACTOR_ROLE_OPTIONS.find((opt) => opt.step === step)
   return byStep ? byStep.shortLabel : ""
 }
+
+const BANGKOK_YMD_FORMATTER = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Bangkok",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+})
+
+export function normalizeDateOnlyBangkok(val?: string | Date | null): string | null {
+  if (val === undefined || val === null) return null
+  if (typeof val === "string") {
+    const trimmed = val.trim()
+    if (!trimmed) return null
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed
+    const parsed = new Date(trimmed)
+    if (isNaN(parsed.getTime())) return null
+    return BANGKOK_YMD_FORMATTER.format(parsed)
+  }
+  if (val instanceof Date) {
+    if (isNaN(val.getTime())) return null
+    return BANGKOK_YMD_FORMATTER.format(val)
+  }
+  return null
+}
+
+export function addDaysToYmd(ymd: string, days: number): string | null {
+  if (typeof ymd !== "string" || !Number.isFinite(days)) return null
+  const match = ymd.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (!match) return null
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const base = new Date(Date.UTC(year, month - 1, day))
+  if (
+    isNaN(base.getTime()) ||
+    base.getUTCFullYear() !== year ||
+    base.getUTCMonth() !== month - 1 ||
+    base.getUTCDate() !== day
+  ) {
+    return null
+  }
+  const next = new Date(Date.UTC(year, month - 1, day + days))
+  if (isNaN(next.getTime())) return null
+  return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}-${String(next.getUTCDate()).padStart(2, "0")}`
+}
+
+function formatYmdToThaiBE(ymd: string): string {
+  const [year, month, day] = ymd.split("-").map(Number)
+  return `${day}/${month}/${year + 543}`
+}
+
+export interface PayoutClaimPeriod {
+  start: Date
+  end: Date
+  startYmd: string
+  endYmd: string
+  label: string
+}
+
+export function resolvePayoutClaimPeriod(claim: {
+  startdate?: string
+  enddate?: string
+  daterange?: string
+}): PayoutClaimPeriod | null {
+  if (!claim) return null
+  let startYmd = normalizeDateOnlyBangkok(claim.startdate)
+  let endYmd = normalizeDateOnlyBangkok(claim.enddate)
+
+  if ((!startYmd || !endYmd) && claim.daterange) {
+    const matches = String(claim.daterange).match(/\d{4}-\d{2}-\d{2}/g)
+    if (matches && matches.length >= 2) {
+      if (!startYmd) startYmd = matches[0]
+      if (!endYmd) endYmd = matches[1]
+    }
+  }
+
+  if (!startYmd || !endYmd) return null
+
+  const start = new Date(`${startYmd}T00:00:00+07:00`)
+  const end = new Date(`${endYmd}T23:59:59.999+07:00`)
+  if (isNaN(start.getTime()) || isNaN(end.getTime())) return null
+
+  return {
+    start,
+    end,
+    startYmd,
+    endYmd,
+    label: `${formatYmdToThaiBE(startYmd)} - ${formatYmdToThaiBE(endYmd)}`,
+  }
+}
