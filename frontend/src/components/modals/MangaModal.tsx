@@ -17,12 +17,16 @@ import {
   RELEASE_DAYS,
   TARGET_PLATFORMS,
   TYPESET_DIFFICULTIES,
+  TRANSLATION_MODES,
   parsePlatforms,
   isUrgentManga,
   isTranslatePayoutExcluded,
   isAutoTranslateInProgress,
   getMangaTypesetDifficulty,
   setLocalTypesetDifficulty,
+  getMangaTranslationMode,
+  getTranslationModeMeta,
+  setLocalTranslationMode,
 } from "@/lib/utils"
 import { callGasApi } from "@/api/gasClient"
 import { toast } from "sonner"
@@ -64,6 +68,7 @@ const mangaSchema = z.object({
   excludetranslatepayout: z.boolean().default(false),
   autotranslateinprogress: z.boolean().default(false),
   typesetdifficulty: z.string().optional(),
+  translationmode: z.string().optional(),
   platforms: z.union([z.array(z.string()), z.string()]).optional(),
 })
 
@@ -119,6 +124,7 @@ export function MangaModal({
       excludetranslatepayout: false,
       autotranslateinprogress: false,
       typesetdifficulty: "",
+      translationmode: "",
     },
   })
 
@@ -230,6 +236,7 @@ export function MangaModal({
           excludetranslatepayout: isTranslatePayoutExcluded(editItem),
           autotranslateinprogress: isAutoTranslateInProgress(editItem),
           typesetdifficulty: getMangaTypesetDifficulty(editItem),
+          translationmode: getMangaTranslationMode(editItem),
         })
         if (editItem.releaseday && editItem.releaseday !== "None") {
           setSelectedDays(
@@ -264,6 +271,7 @@ export function MangaModal({
           excludetranslatepayout: false,
           autotranslateinprogress: false,
           typesetdifficulty: "",
+          translationmode: "",
         })
         setSelectedDays([])
         const rawPlats = editItem?.platforms || editItem?.Platforms || ""
@@ -336,6 +344,7 @@ export function MangaModal({
     setSubmitting(true)
     try {
       const diffVal = values.typesetdifficulty || ""
+      const modeVal = values.translationmode || ""
       const payload = {
         ...values,
         platforms: selectedPlatforms.join(", "),
@@ -346,6 +355,8 @@ export function MangaModal({
         AutoTranslateInProgress: Boolean(values.autotranslateinprogress),
         typesetdifficulty: diffVal,
         TypesetDifficulty: diffVal,
+        translationmode: modeVal,
+        TranslationMode: modeVal,
         releaseday: selectedDays.length > 0 ? selectedDays.join(", ") : "None",
       }
 
@@ -355,11 +366,18 @@ export function MangaModal({
           id: editItem.mangaid,
           data: payload,
         })
+        setLocalTranslationMode(editItem.mangaid, modeVal)
         toast.success("อัปเดตข้อมูลมังงะเรียบร้อยแล้ว")
         const mergedList = Array.isArray(updatedList)
           ? updatedList.map((m: any) =>
               String(m.mangaid) === String(editItem.mangaid)
-                ? { ...m, typesetdifficulty: diffVal, TypesetDifficulty: diffVal }
+                ? {
+                    ...m,
+                    typesetdifficulty: diffVal,
+                    TypesetDifficulty: diffVal,
+                    translationmode: modeVal,
+                    TranslationMode: modeVal,
+                  }
                 : m
             )
           : []
@@ -368,12 +386,19 @@ export function MangaModal({
         const res = await callGasApi("ADD_MANGA", payload)
         if (res?.mangaId != null) {
           setLocalTypesetDifficulty(res.mangaId, diffVal)
+          setLocalTranslationMode(res.mangaId, modeVal)
         }
         toast.success("เพิ่มมังงะใหม่เรียบร้อยแล้ว")
         const mergedList = Array.isArray(res?.list)
           ? res.list.map((m: any) =>
               res?.mangaId != null && String(m.mangaid) === String(res.mangaId)
-                ? { ...m, typesetdifficulty: diffVal, TypesetDifficulty: diffVal }
+                ? {
+                    ...m,
+                    typesetdifficulty: diffVal,
+                    TypesetDifficulty: diffVal,
+                    translationmode: modeVal,
+                    TranslationMode: modeVal,
+                  }
                 : m
             )
           : []
@@ -397,6 +422,8 @@ export function MangaModal({
   const excludeTranslatePayout = watch("excludetranslatepayout")
   const autoTranslateInProgress = watch("autotranslateinprogress")
   const typesetDifficulty = watch("typesetdifficulty") || ""
+  const translationMode = watch("translationmode") || ""
+  const translationModeMeta = getTranslationModeMeta(translationMode)
 
   return (
     <>
@@ -826,6 +853,46 @@ export function MangaModal({
                 </p>
               </div>
             </label>
+
+            <div className="rounded-lg border border-sky-500/30 bg-[#0b1120]/90 p-3 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <Label className="flex items-center gap-1.5 text-sm font-semibold text-sky-200">
+                  <Languages className="h-4 w-4 text-sky-400" />
+                  โหมดแปล (ปัจจุบัน / ย้อนยุค)
+                </Label>
+                <span
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${translationModeMeta.badgeClass}`}
+                >
+                  <span className={`h-1.5 w-1.5 rounded-full ${translationModeMeta.dotClass}`} />
+                  {translationModeMeta.label}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {TRANSLATION_MODES.map((tm) => {
+                  const isSelected = translationMode === tm.id
+                  return (
+                    <button
+                      key={tm.id || "auto"}
+                      type="button"
+                      onClick={() =>
+                        setValue("translationmode", tm.id, {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        })
+                      }
+                      className={`flex items-center justify-center gap-1.5 h-10 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
+                        isSelected
+                          ? tm.activeCardClass
+                          : "border-slate-800 bg-[#0b1120] text-slate-300 hover:border-slate-700 hover:bg-slate-900/60"
+                      }`}
+                    >
+                      <span className={`h-2 w-2 rounded-full ${tm.dotClass}`} />
+                      {tm.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
           </div>
 
           <div className="space-y-1.5">

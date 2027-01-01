@@ -23,6 +23,11 @@ import {
   getMangaTypesetDifficulty,
   getTypesetDifficultyMeta,
   setLocalTypesetDifficulty,
+  TRANSLATION_MODES,
+  TranslationModeId,
+  getMangaTranslationMode,
+  getTranslationModeMeta,
+  setLocalTranslationMode,
   parsePlatforms,
 } from "@/lib/utils"
 import { callGasApi, DEFAULT_GAS_URL, getGasUrl, setGasUrl } from "@/api/gasClient"
@@ -66,12 +71,14 @@ export function MangaSettingsView({
   const [gasUrlInput, setGasUrlInput] = React.useState(getGasUrl())
   const [updatingPayoutId, setUpdatingPayoutId] = React.useState<string | number | null>(null)
   const [updatingDiffId, setUpdatingDiffId] = React.useState<string | number | null>(null)
+  const [updatingTranslationModeId, setUpdatingTranslationModeId] = React.useState<string | number | null>(null)
   const [updatingStatusId, setUpdatingStatusId] = React.useState<string | number | null>(null)
   const [searchQuery, setSearchQuery] = React.useState("")
   const [filterProjectMode, setFilterProjectMode] = React.useState<"all" | "active" | "dropped">("all")
   const [filterPayout, setFilterPayout] = React.useState<"all" | "excluded" | "included">("all")
   const [filterPlatform, setFilterPlatform] = React.useState<string>("all")
   const [filterDifficulty, setFilterDifficulty] = React.useState<"all" | "easy" | "hard" | "unset">("all")
+  const [filterTranslationMode, setFilterTranslationMode] = React.useState<"all" | "auto" | "modern" | "wuxia">("all")
 
   const handleSetProjectMode = async (manga: any, targetStatus: "Ongoing" | "Drop") => {
     const mangaId = manga.mangaid
@@ -164,6 +171,50 @@ export function MangaSettingsView({
     }
   }
 
+  const handleSetTranslationMode = async (manga: any, targetMode: TranslationModeId) => {
+    const mangaId = manga.mangaid
+    const currentMode = getMangaTranslationMode(manga)
+    if (currentMode === targetMode) return
+
+    setUpdatingTranslationModeId(mangaId)
+    setLocalTranslationMode(mangaId, targetMode)
+
+    const updatedList = mangaList.map((m) =>
+      String(m.mangaid) === String(mangaId)
+        ? { ...m, translationmode: targetMode, TranslationMode: targetMode }
+        : m
+    )
+    onMangaChange(updatedList)
+
+    try {
+      const payload = {
+        ...manga,
+        translationmode: targetMode,
+        TranslationMode: targetMode,
+      }
+      const res = await callGasApi("UPDATE_MANGA", {
+        id: mangaId,
+        data: payload,
+      })
+      if (Array.isArray(res)) {
+        const merged = res.map((m: any) =>
+          String(m.mangaid) === String(mangaId)
+            ? { ...m, translationmode: targetMode, TranslationMode: targetMode }
+            : m
+        )
+        onMangaChange(merged)
+      }
+      const meta = getTranslationModeMeta(targetMode)
+      toast.success(`ตั้งค่าโหมดแปล "${manga.manganame}": ${meta.label}`)
+    } catch (err: any) {
+      setLocalTranslationMode(mangaId, currentMode)
+      onMangaChange(mangaList)
+      toast.error(err.message || "เกิดข้อผิดพลาดในการอัปเดตโหมดแปล")
+    } finally {
+      setUpdatingTranslationModeId(null)
+    }
+  }
+
   const handleToggleExcludePayout = async (manga: any) => {
     const mangaId = manga.mangaid
     const currentExcluded = isTranslatePayoutExcluded(manga)
@@ -227,6 +278,17 @@ export function MangaSettingsView({
     return counts
   }, [mangaList])
 
+  const translationModeCounts = React.useMemo(() => {
+    const counts = { auto: 0, modern: 0, wuxia: 0 }
+    mangaList.forEach((m) => {
+      const mode = getMangaTranslationMode(m)
+      if (mode === "modern") counts.modern++
+      else if (mode === "wuxia") counts.wuxia++
+      else counts.auto++
+    })
+    return counts
+  }, [mangaList])
+
   const projectModeCounts = React.useMemo(() => {
     let active = 0
     let dropped = 0
@@ -243,6 +305,8 @@ export function MangaSettingsView({
       const plats = parsePlatforms(m.platforms || m.Platforms)
       const diff = getMangaTypesetDifficulty(m)
       const diffMeta = getTypesetDifficultyMeta(diff)
+      const mode = getMangaTranslationMode(m)
+      const modeMeta = getTranslationModeMeta(mode)
       const dropped = isMangaDropped(m)
 
       if (filterProjectMode === "active" && dropped) return false
@@ -256,6 +320,10 @@ export function MangaSettingsView({
       if (filterDifficulty === "hard" && diff !== "hard") return false
       if (filterDifficulty === "unset" && diff !== "") return false
 
+      if (filterTranslationMode === "auto" && mode !== "") return false
+      if (filterTranslationMode === "modern" && mode !== "modern") return false
+      if (filterTranslationMode === "wuxia" && mode !== "wuxia") return false
+
       const matchQuery =
         !q ||
         (m.manganame && m.manganame.toLowerCase().includes(q)) ||
@@ -264,6 +332,7 @@ export function MangaSettingsView({
         (m.scangroup && m.scangroup.toLowerCase().includes(q)) ||
         (m.lockedtranslator && String(m.lockedtranslator).toLowerCase().includes(q)) ||
         (diffMeta && diffMeta.label.toLowerCase().includes(q)) ||
+        (modeMeta && modeMeta.label.toLowerCase().includes(q)) ||
         plats.some((p) => p.includes(q))
 
       if (!matchQuery) return false
@@ -273,7 +342,7 @@ export function MangaSettingsView({
       if (filterPayout === "included") return !isExcluded
       return true
     })
-  }, [mangaList, searchQuery, filterProjectMode, filterPayout, filterPlatform, filterDifficulty])
+  }, [mangaList, searchQuery, filterProjectMode, filterPayout, filterPlatform, filterDifficulty, filterTranslationMode])
 
   const totalExcluded = React.useMemo(() => {
     return mangaList.filter((m) => isTranslatePayoutExcluded(m)).length
@@ -480,6 +549,41 @@ export function MangaSettingsView({
             ยังไม่ระบุ ({difficultyCounts.unset})
           </Button>
         </div>
+
+        <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-slate-800/80">
+          <span className="text-xs text-slate-400 flex items-center gap-1 mr-1">
+            <Languages className="h-3.5 w-3.5 text-slate-400" /> โหมดแปล:
+          </span>
+          <Button
+            type="button"
+            variant={filterTranslationMode === "all" ? "default" : "outline"}
+            size="sm"
+            onClick={() => setFilterTranslationMode("all")}
+            className="text-xs h-7 px-2.5"
+          >
+            ทั้งหมด ({mangaList.length})
+          </Button>
+          {TRANSLATION_MODES.map((tm) => {
+            const filterKey = tm.id === "" ? "auto" : tm.id
+            const isSelected = filterTranslationMode === filterKey
+            const count = translationModeCounts[filterKey] || 0
+            return (
+              <Button
+                key={filterKey}
+                type="button"
+                variant={isSelected ? "default" : "outline"}
+                size="sm"
+                onClick={() => setFilterTranslationMode(isSelected ? "all" : filterKey)}
+                className={`text-xs h-7 px-2.5 flex items-center gap-1.5 ${
+                  isSelected ? "" : tm.badgeClass
+                }`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${tm.dotClass}`} />
+                {tm.label} ({count})
+              </Button>
+            )
+          })}
+        </div>
       </div>
 
       {/* Manga Table */}
@@ -499,6 +603,11 @@ export function MangaSettingsView({
                   <Tag className="h-3.5 w-3.5" /> ระดับงานลงคำ
                 </span>
               </TableHead>
+              <TableHead className="text-center min-w-[215px] bg-sky-500/5">
+                <span className="flex items-center justify-center gap-1 text-sky-300 font-semibold">
+                  <Languages className="h-3.5 w-3.5" /> โหมดแปล
+                </span>
+              </TableHead>
               <TableHead className="text-center min-w-[170px] bg-amber-500/5">
                 <span className="flex items-center justify-center gap-1 text-amber-300 font-semibold">
                   <Coins className="h-3.5 w-3.5" /> เกณฑ์เบิกจ่าย (แปล)
@@ -512,10 +621,10 @@ export function MangaSettingsView({
             {filteredMangaList.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={11}
+                  colSpan={12}
                   className="text-center py-12 text-slate-400"
                 >
-                  {searchQuery || filterProjectMode !== "all" || filterPayout !== "all" || filterPlatform !== "all" || filterDifficulty !== "all"
+                  {searchQuery || filterProjectMode !== "all" || filterPayout !== "all" || filterPlatform !== "all" || filterDifficulty !== "all" || filterTranslationMode !== "all"
                     ? "ไม่พบข้อมูลที่ตรงกับเงื่อนไขการค้นหา/ตัวกรอง"
                     : "ไม่มีข้อมูลแสดงผล"}
                 </TableCell>
@@ -530,6 +639,8 @@ export function MangaSettingsView({
                 const scanGroup = m.scangroup || m.ScanGroup || ""
                 const diff = getMangaTypesetDifficulty(m)
                 const diffMeta = getTypesetDifficultyMeta(diff)
+                const translationMode = getMangaTranslationMode(m)
+                const translationModeMeta = getTranslationModeMeta(translationMode)
                 return (
                   <TableRow key={m.mangaid} className={dropped ? "opacity-65 bg-rose-950/10" : undefined}>
                     <TableCell>
@@ -552,6 +663,15 @@ export function MangaSettingsView({
                           >
                             <span className={`h-1.5 w-1.5 rounded-full ${diffMeta.dotClass}`} />
                             {diffMeta.label}
+                          </span>
+                        )}
+                        {translationMode !== "" && (
+                          <span
+                            className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold shadow-sm ${translationModeMeta.badgeClass}`}
+                            title={`โหมดแปล: ${translationModeMeta.label}`}
+                          >
+                            <span className={`h-1.5 w-1.5 rounded-full ${translationModeMeta.dotClass}`} />
+                            {translationModeMeta.label}
                           </span>
                         )}
                         {scanGroup && (
@@ -759,6 +879,43 @@ export function MangaSettingsView({
                           <span className="h-1.5 w-1.5 rounded-full bg-rose-400 shrink-0" />
                           <span>ลงคำยาก</span>
                         </button>
+                      </div>
+                    </TableCell>
+
+                    <TableCell className="text-center bg-sky-500/5">
+                      <div className="inline-flex items-center gap-1 rounded-lg bg-[#0b1120] p-1 border border-slate-800">
+                        {TRANSLATION_MODES.map((tm) => {
+                          const isActive = translationMode === tm.id
+                          const activeClass =
+                            tm.id === "modern"
+                              ? "bg-sky-500/25 text-sky-300 border-sky-500/60 shadow-sm"
+                              : tm.id === "wuxia"
+                              ? "bg-amber-500/25 text-amber-300 border-amber-500/60 shadow-sm"
+                              : "bg-slate-600/30 text-slate-100 border-slate-500/60 shadow-sm"
+                          const hoverClass =
+                            tm.id === "modern"
+                              ? "hover:text-sky-300 hover:bg-sky-500/10"
+                              : tm.id === "wuxia"
+                              ? "hover:text-amber-300 hover:bg-amber-500/10"
+                              : "hover:text-slate-200 hover:bg-slate-700/40"
+                          return (
+                            <button
+                              key={tm.id || "auto"}
+                              type="button"
+                              disabled={updatingTranslationModeId === m.mangaid}
+                              onClick={() => handleSetTranslationMode(m, tm.id)}
+                              title={`โหมดแปล: ${tm.label}`}
+                              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer border ${
+                                isActive
+                                  ? activeClass
+                                  : `bg-transparent text-slate-400 border-transparent ${hoverClass}`
+                              }`}
+                            >
+                              <span className={`h-1.5 w-1.5 rounded-full ${tm.dotClass} shrink-0`} />
+                              <span>{tm.label}</span>
+                            </button>
+                          )
+                        })}
                       </div>
                     </TableCell>
 
