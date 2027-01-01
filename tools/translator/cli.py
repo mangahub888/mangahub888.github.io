@@ -16,7 +16,7 @@ from .gdocs_client import (
     extract_folder_id,
 )
 from .glossary_reconciler import reconcile_glossary
-from .rules import detect_style_mode
+from .rules import detect_style_mode, normalize_style_mode_setting
 from .session import (
     read_locked_mode,
     write_locked_mode,
@@ -339,9 +339,14 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(f"Pulled ephemeral session from Drive: {session_dir}")
 
-    effective_mode = args.mode
-    if effective_mode == "auto" and session_dir is not None:
-        locked_mode = read_locked_mode(session_dir)
+    requested_mode = normalize_style_mode_setting(args.mode)
+    if requested_mode in ("modern", "wuxia"):
+        effective_mode = requested_mode
+        if session_dir is not None and read_locked_mode(session_dir) != effective_mode:
+            write_locked_mode(session_dir, effective_mode, 0)
+            print(f"Synced Mode.md to explicit style mode '{effective_mode}'")
+    else:
+        locked_mode = read_locked_mode(session_dir) if session_dir is not None else None
         if locked_mode:
             effective_mode = locked_mode
             print(f"Loaded locked style mode from Mode.md: '{effective_mode}'")
@@ -357,13 +362,16 @@ def main(argv: list[str] | None = None) -> int:
                 f"(scanned {stats['chapters_scanned']} ref chapter(s); "
                 f"wuxia={stats['wuxia']}, modern={stats['modern']})"
             )
-            if stats["chapters_scanned"] >= 5:
+            if session_dir is not None and stats["chapters_scanned"] >= 5:
                 write_locked_mode(session_dir, effective_mode, stats["chapters_scanned"])
                 print(f"Saved locked Mode.md ({effective_mode}) for future runs")
 
     try:
         for chapter_num, source_text in jobs:
-            print(f"🚀 Translating Chapter {chapter_num} using model '{engine.model}' (mode={args.mode})...")
+            print(
+                f"🚀 Translating Chapter {chapter_num} using model '{engine.model}' "
+                f"(mode={effective_mode} (arg={args.mode}))..."
+            )
             translated = engine.translate_chapter(
                 source_text=source_text,
                 chapter_num=chapter_num,

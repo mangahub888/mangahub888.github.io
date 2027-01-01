@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 MODE_A_INSTRUCTIONS = """
 โหมดสไตล์: Mode A (สำนวนปัจจุบัน)
 - สไตล์: แฟนตาซีร่วมสมัย ฮันเตอร์ ระบบเกม/เลเวลอัป โรงเรียนเวทมนตร์
@@ -145,10 +147,37 @@ WUXIA_MARKERS = (
     "จอมยุทธ์", "ยุทธภพ", "กระบี่", "ตระกูล", "ปรมาจารย์",
 )
 MODERN_MARKERS = (
-    "ผม", "ครับ", "ค่ะ", "นาย", "เลเวล", "ดันเจี้ยน",
+    "ผม", "ฉัน", "เธอ", "คุณ", "แก", "ครับ", "ค่ะ", "นาย", "เลเวล", "ดันเจี้ยน",
     "สกิล", "ระบบ", "ฮันเตอร์", "สเตตัส", "คูลดาวน์",
     "ไอเทม", "บอส", "มอนสเตอร์", "บัฟ", "ผู้ตื่นรู้",
 )
+
+_MARKER_PATTERNS: dict[str, re.Pattern[str]] = {
+    "ข้า": re.compile(
+        r"(?<!เ)ข้า(?!"
+        r"ง(?!ง)|"
+        r"ม(?![าีิืุู]|อง|ั่น|อบ|ัก|ัน)|"
+        r"ว(?!่า|าง|ัง|ิ|ี|ุ|ู)|"
+        r"ราช|ศึก|พเจ้า|หลวง|ไท"
+        r")"
+    ),
+    "เจ้า": re.compile(
+        r"(?<!พระ)(?<!ข้าพ)เจ้า(?!"
+        r"ของ|ตัว|เงา|หญิง|ชาย|เมือง|พ่อ|แม่|หน้าที่|บ่าว|สาว|หนี้|มือ|ภาพ|บ้าน|ถิ่น|ป่า|"
+        r"เล่ห์|ชู้|กี้|คิด|อารมณ์|ปัญหา|แผนการ|เดิม|เก่า|ประจำ|นาย|บ้า|โง่|หนู|เด็ก|หมอ|พวก|นี่|นั่น"
+        r")"
+    ),
+    "นาง": re.compile(r"นาง(?!เอก|ฟ้า|แบบ|สาว|ร้าย|พญา)"),
+    "คุณ": re.compile(r"(?<!บุญ)(?<!ขอบ)คุณ(?!ชาย|หนู|ภาพ|สมบัติ|ธรรม|ค่า|ประโยชน์|วิเศษ|ไสย|ลักษณะ)"),
+    "แก": re.compile(r"แก(?![่้๊๋งวนบะ]|ล้ง|ร่ง|ลเล|รนด์|ลบ)"),
+}
+
+
+def _count_marker(corpus: str, marker: str) -> int:
+    pattern = _MARKER_PATTERNS.get(marker)
+    if pattern is not None:
+        return len(pattern.findall(corpus))
+    return corpus.count(marker)
 
 
 def detect_style_mode(
@@ -168,8 +197,8 @@ def detect_style_mode(
     if not corpus.strip():
         return "modern", {"wuxia": 0, "modern": 0, "chapters_scanned": 0}
 
-    wuxia_score = sum(corpus.count(m) for m in WUXIA_MARKERS)
-    modern_score = sum(corpus.count(m) for m in MODERN_MARKERS)
+    wuxia_score = sum(_count_marker(corpus, m) for m in WUXIA_MARKERS)
+    modern_score = sum(_count_marker(corpus, m) for m in MODERN_MARKERS)
     mode = "wuxia" if wuxia_score > modern_score and wuxia_score >= 3 else "modern"
     return mode, {
         "wuxia": wuxia_score,
@@ -178,15 +207,25 @@ def detect_style_mode(
     }
 
 
+def normalize_style_mode_setting(value: str | None) -> str:
+    """Normalize a MangaList or CLI style mode setting to 'modern', 'wuxia', or 'auto'."""
+    if not value or not str(value).strip():
+        return "auto"
+    m = str(value).strip().lower()
+    if m in ("modern", "a", "mode_a", "mode a", "ปัจจุบัน", "ชุดนี้แปลสำนวนปัจจุบัน"):
+        return "modern"
+    if m in ("wuxia", "b", "mode_b", "mode b", "ย้อนยุค", "กำลังภายใน", "ชุดนี้แปลสำนวนย้อนยุค"):
+        return "wuxia"
+    if m in ("auto", "อัตโนมัติ"):
+        return "auto"
+    return "auto"
+
+
 def normalize_mode(mode: str | None) -> tuple[str, bool]:
     """Return canonical mode ('modern' or 'wuxia') and whether fallback was used."""
-    if not mode or not mode.strip():
-        return "modern", True
-    m = mode.strip().lower()
-    if m in ("modern", "a", "mode_a", "mode a", "ปัจจุบัน", "ชุดนี้แปลสำนวนปัจจุบัน"):
-        return "modern", False
-    if m in ("wuxia", "b", "mode_b", "mode b", "ย้อนยุค", "ชุดนี้แปลสำนวนย้อนยุค"):
-        return "wuxia", False
+    setting = normalize_style_mode_setting(mode)
+    if setting in ("modern", "wuxia"):
+        return setting, False
     return "modern", True
 
 

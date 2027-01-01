@@ -225,6 +225,113 @@ export function getTypesetDifficultyMeta(mangaOrVal: any) {
   return TYPESET_DIFFICULTIES.find((d) => d.id === diff) || null
 }
 
+export const TRANSLATION_MODES = [
+  {
+    id: "",
+    label: "อัตโนมัติ",
+    shortLabel: "อัตโนมัติ",
+    badgeClass: "bg-slate-500/20 text-slate-300 border-slate-500/40",
+    activeCardClass: "border-slate-400/70 bg-slate-500/15 ring-1 ring-slate-400/40 text-slate-100",
+    dotClass: "bg-slate-400",
+  },
+  {
+    id: "modern",
+    label: "ปัจจุบัน",
+    shortLabel: "ปัจจุบัน",
+    badgeClass: "bg-sky-500/20 text-sky-300 border-sky-500/40",
+    activeCardClass: "border-sky-500/70 bg-sky-500/15 ring-1 ring-sky-500/40 text-sky-200",
+    dotClass: "bg-sky-400",
+  },
+  {
+    id: "wuxia",
+    label: "ย้อนยุค",
+    shortLabel: "ย้อนยุค",
+    badgeClass: "bg-amber-500/20 text-amber-300 border-amber-500/40",
+    activeCardClass: "border-amber-500/70 bg-amber-500/15 ring-1 ring-amber-500/40 text-amber-200",
+    dotClass: "bg-amber-400",
+  },
+] as const
+
+export type TranslationModeId = "modern" | "wuxia" | ""
+
+const STORAGE_TRANSLATION_MODE_KEY = "mangahub_translation_mode_map"
+
+export function normalizeTranslationMode(val: any): TranslationModeId {
+  if (val === undefined || val === null) return ""
+  const s = String(val).trim().toLowerCase()
+  if (s === "modern" || s === "ปัจจุบัน" || s === "สมัยใหม่" || s === "contemporary") return "modern"
+  if (
+    s === "wuxia" ||
+    s === "ย้อนยุค" ||
+    s === "จีนโบราณ" ||
+    s === "กำลังภายใน" ||
+    s === "historical" ||
+    s === "murim" ||
+    s === "xianxia"
+  ) {
+    return "wuxia"
+  }
+  return ""
+}
+
+function getLocalTranslationModeMap(): Record<string, TranslationModeId> {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return {}
+    const raw = window.localStorage.getItem(STORAGE_TRANSLATION_MODE_KEY)
+    if (!raw) return {}
+    return JSON.parse(raw) || {}
+  } catch {
+    return {}
+  }
+}
+
+export function setLocalTranslationMode(mangaId: string | number | undefined | null, val: any) {
+  try {
+    if (mangaId === undefined || mangaId === null) return
+    if (typeof window === "undefined" || !window.localStorage) return
+    const key = String(mangaId).trim()
+    if (!key) return
+    const map = getLocalTranslationModeMap()
+    const normalized = normalizeTranslationMode(val)
+    map[key] = normalized
+    window.localStorage.setItem(STORAGE_TRANSLATION_MODE_KEY, JSON.stringify(map))
+  } catch {
+  }
+}
+
+export function getMangaTranslationMode(manga: any): TranslationModeId {
+  if (!manga) return ""
+  const raw =
+    manga.translationmode !== undefined
+      ? manga.translationmode
+      : manga.TranslationMode !== undefined
+      ? manga.TranslationMode
+      : manga.translationMode !== undefined
+      ? manga.translationMode
+      : manga.translation_mode
+
+  if (raw !== undefined && raw !== null) {
+    return normalizeTranslationMode(raw)
+  }
+
+  const mid = manga.mangaid != null ? String(manga.mangaid).trim() : ""
+  if (mid) {
+    const map = getLocalTranslationModeMap()
+    if (mid in map) {
+      return normalizeTranslationMode(map[mid])
+    }
+  }
+  return ""
+}
+
+export function getTranslationModeMeta(mangaOrVal: any) {
+  const mode: TranslationModeId =
+    typeof mangaOrVal === "object" && mangaOrVal !== null
+      ? getMangaTranslationMode(mangaOrVal)
+      : normalizeTranslationMode(mangaOrVal)
+  return TRANSLATION_MODES.find((m) => m.id === mode) || TRANSLATION_MODES[0]
+}
+
 /**
  * Global Fallback Dictionary for unlisted/historical Manga IDs
  * Ensures that whenever a manga ID is not in live MangaList, the system can still resolve its true name.

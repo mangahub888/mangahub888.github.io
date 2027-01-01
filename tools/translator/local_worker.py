@@ -28,6 +28,8 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from tools.translator.rules import normalize_style_mode_setting
+
 DEFAULT_GAS_URL = (
     "https://script.google.com/macros/s/"
     "AKfycbzG1H1eBoTsF7Omfso8v23N6HidWXU4kS-yyf0xDunb2BoZgPiUYPIOO2vMLSvYWwHsnw/exec"
@@ -420,6 +422,9 @@ def fetch_pending_jobs(
         manga = manga_by_id.get(manga_id)
         doc_url = extract_doc_url(manga, item)
         manga_name = (manga.get("manganame") if manga else "") or str(item.get("manganame") or "")
+        translation_mode = normalize_style_mode_setting(
+            (manga.get("translationmode") or manga.get("TranslationMode")) if manga else ""
+        )
         chapter_raw = str(item.get("chapter") or "").strip()
         chapter_clean = re.sub(r"[^\d.]", "", chapter_raw) or chapter_raw
         queue_id = str(item.get("queueid") or item.get("id") or "").strip()
@@ -458,6 +463,7 @@ def fetch_pending_jobs(
                 "folder_id": folder_id,
                 "doc_url": doc_url,
                 "session_slug": session_slug,
+                "translation_mode": translation_mode,
             })
 
     return glossary_ready, translate_ready
@@ -511,6 +517,7 @@ def build_translate_command(
     provider: str = "antigravity",
     output_dir: str = "./translated_output",
 ) -> List[str]:
+    mode = normalize_style_mode_setting(item.get("translation_mode"))
     return [
         sys.executable,
         "-u",
@@ -519,7 +526,7 @@ def build_translate_command(
         "--provider",
         provider,
         "--mode",
-        "auto",
+        mode,
         "--session-slug",
         item["session_slug"],
         "--doc-url",

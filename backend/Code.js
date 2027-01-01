@@ -982,6 +982,7 @@ function ensureSheetHeaders(sheet, name) {
       ensureCol('ExcludeTranslatePayout', false);
       ensureCol('TypesetDifficulty', '');
       ensureCol('AutoTranslateInProgress', false);
+      ensureCol('TranslationMode', '');
     }
   }
 
@@ -1058,7 +1059,7 @@ function getSheet(name = SHEET_NAME) {
       sheet.appendRow([
         'MangaID', 'MangaName', 'OriginalName', 'OriginalUrl', 'Status',
         'LastChapter', 'LastUpdated', 'NeedsExtract', 'ReleaseDay',
-        'CostPerChapter', 'LockedTranslator', 'NotifyOnAdd', 'Slug', 'IsUrgent', 'TranslationDocUrl', 'ScanGroup', 'LockedTypesetter', 'LockedPublisher', 'LockedPoster', 'ExcludeTranslatePayout', 'TypesetDifficulty', 'AutoTranslateInProgress'
+        'CostPerChapter', 'LockedTranslator', 'NotifyOnAdd', 'Slug', 'IsUrgent', 'TranslationDocUrl', 'ScanGroup', 'LockedTypesetter', 'LockedPublisher', 'LockedPoster', 'ExcludeTranslatePayout', 'TypesetDifficulty', 'AutoTranslateInProgress', 'TranslationMode'
       ]);
       sheet.getRange(1, 1, 1, 15).setFontWeight('bold').setBackground('#4f46e5').setFontColor('#ffffff');
     } else if (name === QUEUE_SHEET_NAME) {
@@ -1198,6 +1199,14 @@ function parseBooleanParam(val, fallback = false) {
   return fallback;
 }
 
+function normalizeTranslationMode_(val) {
+  if (val === undefined || val === null) return '';
+  const s = String(val).trim().toLowerCase();
+  if (s === 'modern' || s === 'ปัจจุบัน' || s === 'สมัยใหม่' || s === 'contemporary') return 'modern';
+  if (s === 'wuxia' || s === 'ย้อนยุค' || s === 'จีนโบราณ' || s === 'กำลังภายใน' || s === 'historical' || s === 'murim' || s === 'xianxia') return 'wuxia';
+  return '';
+}
+
 /**
  * READ: ดึงข้อมูลและแปลงเป็น Object ตามหัวตาราง
  */
@@ -1245,6 +1254,11 @@ function getMangaList() {
       if (rawDiff !== undefined) {
         obj.typesetdifficulty = String(rawDiff || '').trim();
         obj.TypesetDifficulty = obj.typesetdifficulty;
+      }
+      const rawMode = obj.translationmode !== undefined ? obj.translationmode : obj.TranslationMode;
+      if (rawMode !== undefined) {
+        obj.translationmode = normalizeTranslationMode_(rawMode);
+        obj.TranslationMode = obj.translationmode;
       }
       return obj;
     }).filter(item => item.manganame);
@@ -1318,6 +1332,15 @@ function addManga(manga) {
       headers.push('autotranslateinprogress');
     }
 
+    if (headers.indexOf('translationmode') === -1) {
+      const newCol = sheet.getLastColumn() + 1;
+      sheet.getRange(1, newCol).setValue('TranslationMode');
+      if (sheet.getLastRow() > 1) {
+        sheet.getRange(2, newCol, sheet.getLastRow() - 1, 1).setValue('');
+      }
+      headers.push('translationmode');
+    }
+
     const id = getNextId();
     const timestamp = new Date();
     
@@ -1367,6 +1390,14 @@ function addManga(manga) {
               ? manga.AutoTranslateInProgress
               : (manga.autoTranslateInProgress !== undefined ? manga.autoTranslateInProgress : undefined));
         return parseBooleanParam(rawVal, false);
+      }
+      if (header === 'translationmode') {
+        const rawMode = manga.translationmode !== undefined
+          ? manga.translationmode
+          : (manga.TranslationMode !== undefined
+              ? manga.TranslationMode
+              : (manga.translationMode !== undefined ? manga.translationMode : manga.translation_mode));
+        return normalizeTranslationMode_(rawMode);
       }
       return '';
     });
@@ -1485,6 +1516,15 @@ function updateManga(id, updatedManga) {
       }
       headers.push('autotranslateinprogress');
     }
+
+    if (headers.indexOf('translationmode') === -1) {
+      const newCol = sheet.getLastColumn() + 1;
+      sheet.getRange(1, newCol).setValue('TranslationMode');
+      if (sheet.getLastRow() > 1) {
+        sheet.getRange(2, newCol, sheet.getLastRow() - 1, 1).setValue('');
+      }
+      headers.push('translationmode');
+    }
     
     for (let i = 1; i < data.length; i++) {
       if (data[i][0].toString() === id.toString()) {
@@ -1539,6 +1579,16 @@ function updateManga(id, updatedManga) {
                   ? updatedManga.AutoTranslateInProgress
                   : (updatedManga.autoTranslateInProgress !== undefined ? updatedManga.autoTranslateInProgress : undefined));
             sheet.getRange(rowNum, colNum).setValue(parseBooleanParam(rawVal, false));
+          }
+          if (header === 'translationmode') {
+            const rawMode = updatedManga.translationmode !== undefined
+              ? updatedManga.translationmode
+              : (updatedManga.TranslationMode !== undefined
+                  ? updatedManga.TranslationMode
+                  : (updatedManga.translationMode !== undefined ? updatedManga.translationMode : updatedManga.translation_mode));
+            if (rawMode !== undefined) {
+              sheet.getRange(rowNum, colNum).setValue(normalizeTranslationMode_(rawMode));
+            }
           }
         });
         invalidateCache('mangaList');

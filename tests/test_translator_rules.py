@@ -189,9 +189,21 @@ class TestExistingHelpersPreserved(unittest.TestCase):
         self.assertEqual(rules.normalize_mode("wuxia"), ("wuxia", False))
         self.assertEqual(rules.normalize_mode("b"), ("wuxia", False))
         self.assertEqual(rules.normalize_mode("ชุดนี้แปลสำนวนย้อนยุค"), ("wuxia", False))
+        self.assertEqual(rules.normalize_mode("กำลังภายใน"), ("wuxia", False))
         self.assertEqual(rules.normalize_mode(None), ("modern", True))
         self.assertEqual(rules.normalize_mode("   "), ("modern", True))
         self.assertEqual(rules.normalize_mode("unknown-style"), ("modern", True))
+
+    def test_normalize_style_mode_setting(self) -> None:
+        for val in ("modern", "MODERN", "ปัจจุบัน", "mode a", "Mode A", "a", "mode_a"):
+            with self.subTest(modern=val):
+                self.assertEqual(rules.normalize_style_mode_setting(val), "modern")
+        for val in ("wuxia", "WUXIA", "ย้อนยุค", "กำลังภายใน", "mode b", "Mode B", "b", "mode_b"):
+            with self.subTest(wuxia=val):
+                self.assertEqual(rules.normalize_style_mode_setting(val), "wuxia")
+        for val in (None, "", "   ", "auto", "AUTO", "อัตโนมัติ", "unknown"):
+            with self.subTest(auto=val):
+                self.assertEqual(rules.normalize_style_mode_setting(val), "auto")
 
     def test_build_translation_system_instruction_mode_routing_and_default_note(self) -> None:
         modern = rules.build_translation_system_instruction("modern")
@@ -230,6 +242,68 @@ class TestExistingHelpersPreserved(unittest.TestCase):
         self.assertEqual(mode_m, "modern")
         self.assertGreater(stats_m["modern"], stats_m["wuxia"])
         self.assertEqual(stats_m["chapters_scanned"], 1)
+
+    def test_detect_style_mode_avoids_modern_wuxia_substring_false_positives(self) -> None:
+        modern_hunter_text = (
+            "เจ้าเงาตัวน้อยรีบพุ่งไปข้างหน้าเพื่อช่วยเจ้าของ "
+            "เจ้าตัวกระโดดข้ามสะพานและข้ามกำแพงแล้วเข้าข้างและเข้ามาในหอคอย "
+            "เจ้าหญิงกับเจ้าชายและเจ้าเมืองต่างตกใจ พระเจ้าช่วยด้วย "
+            "เจ้าพ่อกับเจ้าแม่กินข้าวสารเสร็จแล้ว ข้าราชการสู้ข้าศึก ข้าพเจ้าขอรายงานสถานการณ์ "
+            "ฉันกับเธอและคุณต้องจัดการแกให้ได้"
+        )
+        mode, stats = rules.detect_style_mode({"ch1": modern_hunter_text})
+        self.assertEqual(mode, "modern")
+        self.assertEqual(stats["wuxia"], 0)
+        self.assertGreaterEqual(stats["modern"], 4)
+
+    def test_detect_style_mode_preserves_genuine_wuxia(self) -> None:
+        wuxia_text = (
+            "ข้าจะสังหารเจ้า ท่านผู้อาวุโสแห่งสำนักกระบี่ "
+            "ลมปราณของเจ้าสำนักแข็งแกร่งนัก คุณชายกับคุณหนูต่างสำนึกบุญคุณและเตรียมแก้แค้น "
+            "แก่นแท้แห่งวิชาเซียนอยู่ในมือข้า คุณวิเศษ คุณไสย คุณลักษณะ แกลเลอรี แกรนด์ แกลบ"
+        )
+        mode, stats = rules.detect_style_mode({"ch1": wuxia_text})
+        self.assertEqual(mode, "wuxia")
+        self.assertGreater(stats["wuxia"], stats["modern"])
+        self.assertEqual(stats["modern"], 0)
+
+    def test_detect_style_mode_preserves_wuxia_khaa_followed_by_ng_m_w_verbs(self) -> None:
+        mode, stats = rules.detect_style_mode(
+            {"ch1": "ข้ามาที่นี่เพื่อล้างแค้นให้ตระกูล เจ้าอย่าคิดว่าจะหนีรอดไปได้"}
+        )
+        self.assertEqual(mode, "wuxia")
+        self.assertGreaterEqual(stats["wuxia"], 3)
+        self.assertEqual(stats["modern"], 0)
+
+        for clause in (
+            "ข้ามีเรื่องจะบอก",
+            "ข้ามองไม่เห็น",
+            "ข้ามั่นใจว่าเจ้าชนะแน่",
+            "ข้ามอบกระบี่เล่มนี้ให้เจ้า",
+            "ข้าว่าเจ้าคิดผิดแล้ว",
+            "ข้างงไปหมดแล้ว",
+            "ข้าวางแผนไว้หมดแล้ว",
+        ):
+            with self.subTest(clause=clause):
+                self.assertEqual(rules._count_marker(clause, "ข้า"), 1)
+
+        for non_wuxia in (
+            "ข้างหน้า",
+            "ข้ามสะพาน",
+            "ข้าวสาร",
+            "เข้าข้าง",
+            "ข้าราชการ",
+            "ข้าศึก",
+            "ข้าพเจ้า",
+        ):
+            with self.subTest(non_wuxia=non_wuxia):
+                self.assertEqual(rules._count_marker(non_wuxia, "ข้า"), 0)
+                self.assertEqual(rules._count_marker(non_wuxia, "เจ้า"), 0)
+
+        for non_modern in ("คุณวิเศษ", "คุณไสย", "คุณลักษณะ", "แกลเลอรี", "แกรนด์", "แกลบ"):
+            with self.subTest(non_modern=non_modern):
+                self.assertEqual(rules._count_marker(non_modern, "คุณ"), 0)
+                self.assertEqual(rules._count_marker(non_modern, "แก"), 0)
 
     def test_glossary_extraction_instruction_preserved(self) -> None:
         self.assertIn("JSON Array", rules.GLOSSARY_EXTRACTION_SYSTEM_INSTRUCTION)
