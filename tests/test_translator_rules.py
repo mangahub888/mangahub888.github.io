@@ -46,7 +46,8 @@ class TestRule1PronounsAndEndings(unittest.TestCase):
         for rough in ("แก", "ไอ้", "วะ"):
             self.assertIn(rough, text)
         self.assertIn("ห้ามใช้: มึง และ กู เด็ดขาด", text)
-        self.assertIn("ห้ามซ้อนหางเสียงหรือปนระดับภาษาในประโยคเดียวกัน", text)
+        built = rules.build_translation_system_instruction("modern")
+        self.assertIn("ห้ามซ้อนหางเสียงหรือปนระดับภาษาในประโยคเดียวกัน", built)
 
     def test_mode_b_pronouns_royal_and_modern_bans(self) -> None:
         text = rules.MODE_B_INSTRUCTIONS
@@ -107,43 +108,46 @@ class TestRule3FlexibleWebtoonRhythm(unittest.TestCase):
 
     def test_spoken_particles_allowed_in_both_modes_and_flavor(self) -> None:
         for label, text, expected in (
-            ("mode_a", rules.MODE_A_INSTRUCTIONS, SPOKEN_PARTICLES),
-            ("mode_b", rules.MODE_B_INSTRUCTIONS, MODE_B_SPOKEN_PARTICLES),
             ("built_modern", rules.build_translation_system_instruction("modern"), SPOKEN_PARTICLES),
-            ("built_wuxia", rules.build_translation_system_instruction("wuxia"), SPOKEN_PARTICLES),
+            ("built_wuxia", rules.build_translation_system_instruction("wuxia"), MODE_B_SPOKEN_PARTICLES),
         ):
             with self.subTest(label=label):
                 for particle in expected:
                     self.assertIn(particle, text)
 
-    def test_mode_a_mirrors_mode_b_flexible_rhythm_and_use_cases(self) -> None:
+    def test_mode_a_flexible_rhythm_and_use_cases(self) -> None:
         text = rules.MODE_A_INSTRUCTIONS
-        self.assertIn("จังหวะเว็บตูนยืดหยุ่น (ยังไง / เหรอ / ครับ-ค่ะ / หางเสียงธรรมชาติ):", text)
         self.assertIn("ห้ามลงท้ายประโยคด้วย `อย่างไร` และ `หรือ`", text)
         for allowed_question in ("ใช่หรือไม่", "...หรือไม่", "...หรือเปล่า", "A หรือ B"):
             self.assertIn(allowed_question, text)
-        self.assertNotIn("ใช้ `หรือ` / `อย่างไร` / `แบบนี้` + `ครับ` / `ค่ะ`", text)
         for formal_marker in ("ใช่หรือไม่", "...หรือเปล่า", "ยังไง", "แบบนี้", "ครับ", "ค่ะ"):
             self.assertIn(formal_marker, text)
-        self.assertIn("ห้ามลงท้ายประโยคด้วย `อย่างไร` หรือ `...หรือ` ห้วนๆ", text)
+        self.assertIn("ห้ามลงท้าย `อย่างไร` หรือ `...หรือ` ห้วนๆ", text)
         for casual_marker in ("ยังไง", "เหรอ", "รึไง", "แบบนี้"):
             self.assertIn(casual_marker, text)
-        self.assertIn("กัน", text)
-        self.assertIn("ห้ามซ้อนหางเสียงหรือปนระดับภาษาในประโยคเดียวกัน", text)
-        self.assertIn("ห้ามปนระดับภาษาในประโยคเดียวกัน", text)
-        self.assertIn("ตัวอย่างที่ถูกต้อง", text)
         for example in ("เป็นไปได้ยังไง", "ทำได้ยังไงกัน", "จะหนีแล้วเหรอ", "ไม่เอาชีวิตแล้วรึไง"):
             self.assertIn(example, text)
 
-    def test_mode_b_splits_formal_and_casual_and_forbids_mixing(self) -> None:
+    def test_mode_b_relaxed_particles_bookish_avoidance_and_modern_thought(self) -> None:
         text = rules.MODE_B_INSTRUCTIONS
-        for formal_marker in ("หรือ", "รึ", "อย่างไร", "เช่นนี้", "ขอรับ", "เจ้าค่ะ"):
-            self.assertIn(formal_marker, text)
-        for casual_marker in ("ยังไง", "รึไง", "เหรอ", "แบบนี้"):
-            self.assertIn(casual_marker, text)
-        self.assertIn("ห้ามปนระดับภาษาในประโยคเดียวกัน", text)
-        self.assertIn("ยังไงเหรอขอรับ?", text)
-        self.assertIn("จริงๆ น่ะงั้นเหรอ?", text)
+        self.assertNotIn("สง่างามพอเหมาะ", text)
+        self.assertIn("กระชับ ลื่นไหล อ่านทันจังหวะ เป็นภาษาพูดไทยที่คงกลิ่นอายยุทธภพ", text)
+        for particle in ("หรือ", "รึ", "งั้นรึ", "หรือเปล่า", "ไหม"):
+            self.assertIn(particle, text)
+        for connector_fix in (
+            "ทว่า → แต่",
+            "ครั้น → ตอนที่",
+            "เมื่อนั้น → ถึงจะ",
+            "เพราะฉะนั้น → เพราะงั้น",
+            "ด้วยตนเอง → เองกับมือ",
+        ):
+            self.assertIn(connector_fix, text)
+        self.assertIn("ครีปปี้พาสต้า", text)
+        self.assertIn("(นี่มันตัวบ้าอะไรกันอีกเนี่ย)", text)
+        built = rules.build_translation_system_instruction("wuxia")
+        self.assertIn("ห้ามซ้อนหางเสียงหรือปนระดับภาษาในประโยคเดียวกัน", built)
+        self.assertIn("ยังไงเหรอขอรับ?", built)
+        self.assertIn("จริงๆ น่ะงั้นเหรอ?", built)
 
 
 class TestRule4FourLevelRegisterSplit(unittest.TestCase):
@@ -167,11 +171,15 @@ class TestRule4FourLevelRegisterSplit(unittest.TestCase):
 
 
 class TestRule5AntiTranslationeseAndToneAnchor(unittest.TestCase):
-    def test_anti_translationese_examples_and_reference_anchor(self) -> None:
+    def test_anti_translationese_anti_calque_and_lean_prompt_budget(self) -> None:
         for mode in ("modern", "wuxia"):
             with self.subTest(mode=mode):
                 built = rules.build_translation_system_instruction(mode)
                 self.assertIn("Anti-Translationese", built)
+                self.assertIn("Anti-Calque", built)
+                self.assertIn("ใกล้ลงโลง", built)
+                self.assertIn("ไอ้สารเลว", built)
+                self.assertIn("สุนัขคลั่ง", built)
                 self.assertIn("ไม่มีเวลาหรูหรา", built)
                 self.assertIn("ความทรงจำที่เก่าแก่ที่สุด", built)
                 self.assertIn("หาก... ก็จะ...", built)
@@ -179,6 +187,9 @@ class TestRule5AntiTranslationeseAndToneAnchor(unittest.TestCase):
                 self.assertIn("ตอนอ้างอิง", built)
                 self.assertIn("Reference Chapters", built)
                 self.assertIn("Glossary", built)
+                self.assertIn("[#n] คำแปล", built)
+                self.assertGreaterEqual(len(built), 4000)
+                self.assertLessEqual(len(built), 4900)
 
 
 class TestExistingHelpersPreserved(unittest.TestCase):

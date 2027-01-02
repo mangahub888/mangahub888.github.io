@@ -17,6 +17,7 @@ from tools.translator.engine import (
     BatchQAResult,
     GeminiTranslatorEngine,
     _merge_batch_outputs,
+    _repair_single_line_output,
     _split_output_parts,
     parse_source_balloons,
     validate_batch_translation,
@@ -721,11 +722,11 @@ class TestRound1ReviewRegressions(unittest.TestCase):
         self.assertIn("แปลแล้วนะ", out)
         self.assertIn("empty output", out)
 
-    def test_pass2_falls_back_when_paired_source_lines_dropped(self) -> None:
+    def test_pass2_repairs_single_line_output_with_pass1_sources(self) -> None:
         engine = _make_engine()
         pass1 = _make_translated_block([1, 2], th_prefix="รอบหนึ่ง_")
-        pass2_thai_only = "ส่วนที่ 1 คำแปล\n[#1] อาฮ่าวสวัสดี\n\n[#2] บ๊ายบาย"
-        engine._generate.side_effect = [pass1, pass2_thai_only]
+        pass2_single_line = "ส่วนที่ 1 คำแปล\n[#1] อาฮ่าวสวัสดี\n\n[#2] บ๊ายบาย"
+        engine._generate.side_effect = [pass1, pass2_single_line]
 
         out = engine.translate_chapter(
             source_text=_make_source_balloons(2),
@@ -737,10 +738,10 @@ class TestRound1ReviewRegressions(unittest.TestCase):
             passes=2,
         )
 
-        self.assertIn("[#1] รอบหนึ่ง_1", out)
-        self.assertIn("[#2] รอบหนึ่ง_2", out)
-        self.assertEqual(len(parse_paired_balloons(out)), 2)
-        self.assertIn("lost paired source line", out.split("ส่วนที่ 3 บันทึกข้อสงสัย", 1)[1])
+        self.assertIn("[#1] 你好1\n[#1] อาฮ่าวสวัสดี", out)
+        self.assertIn("[#2] 你好2\n[#2] บ๊ายบาย", out)
+        self.assertEqual(parse_paired_balloons(out), [("你好1", "อาฮ่าวสวัสดี"), ("你好2", "บ๊ายบาย")])
+        self.assertNotIn("lost paired source line", out.split("ส่วนที่ 3 บันทึกข้อสงสัย", 1)[1])
 
     def test_pass2_falls_back_when_thai_line_drops_id_prefix(self) -> None:
         engine = _make_engine()
@@ -1059,6 +1060,132 @@ class TestTranslatorInfoLogging(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("--input-format") + 1], "stream-json")
         self.assertEqual(cmd[cmd.index("--output-format") + 1], "stream-json")
         self.assertEqual(cmd[-2:], ["--print", ""])
+
+
+class TestSingleLineRepairAndEnOcrWiring(unittest.TestCase):
+    def test_repair_single_line_output_pairs_single_line_and_keeps_paired_unchanged(self) -> None:
+        balloons = [("[#1]", "[#1] 江浩你好"), ("[#2]", "[#2] 第一行\n第二行")]
+        single_line = (
+            "ส่วนที่ 1 คำแปล\n"
+            "[#1] เจียงฮ่าวสวัสดี\n\n"
+            "[#2] บรรทัดหนึ่งสอง\n\n"
+            "ส่วนที่ 2 คำศัพท์ใหม่/เสนอแก้\nไม่มี\n\n"
+            "ส่วนที่ 3 บันทึกข้อสงสัย\nไม่มี"
+        )
+        repaired = _repair_single_line_output(single_line, balloons)
+        self.assertIn("[#1] 江浩你好\n[#1] เจียงฮ่าวสวัสดี", repaired)
+        self.assertIn("[#2] 第一行 第二行\n[#2] บรรทัดหนึ่งสอง", repaired)
+        self.assertEqual(
+            parse_paired_balloons(repaired),
+            [("江浩你好", "เจียงฮ่าวสวัสดี"), ("第一行 第二行", "บรรทัดหนึ่งสอง")],
+        )
+
+        already_paired = _make_translated_block([1, 2])
+        self.assertEqual(
+            _repair_single_line_output(already_paired, [("[#1]", "[#1] 你好1"), ("[#2]", "[#2] 你好2")]),
+            already_paired,
+        )
+
+    def test_translate_chapter_repairs_single_line_before_qa_and_glossary_check(self) -> None:
+        engine = _make_engine()
+        locked = [("江浩", "เจียงฮ่าว", "ชื่อคน")]
+        single_line_out = (
+            "ส่วนที่ 1 คำแปล\n"
+            "[#1] อาฮ่าวสวัสดี\n\n"
+            "[#2] ลาก่อน\n\n"
+            "ส่วนที่ 2 คำศัพท์ใหม่/เสนอแก้\nไม่มี\n\n"
+            "ส่วนที่ 3 บันทึกข้อสงสัย\nไม่มี"
+        )
+        engine._generate.return_value = single_line_out
+
+        out = engine.translate_chapter(
+            source_text="[#1] 江浩你好\n\n[#2] 再见",
+            chapter_num="50",
+            glossary=_make_glossary(locked=locked),
+            reference_tabs={},
+            rolling_context=RollingContext(doc_id="d1"),
+            mode="modern",
+        )
+
+        self.assertIn("[#1] 江浩你好\n[#1] อาฮ่าวสวัสดี", out)
+        self.assertIn("[#2] 再见\n[#2] ลาก่อน", out)
+        part3 = out.split("ส่วนที่ 3 บันทึกข้อสงสัย", 1)[1]
+        self.assertIn("Glossary mismatch", part3)
+        self.assertIn("江浩", part3)
+
+    def test_translate_chapter_runs_en_ocr_cleaner_with_glossary_md_and_can_disable(self) -> None:
+        engine = _make_engine()
+        engine._generate.return_value = (
+            "ส่วนที่ 1 คำแปล\n"
+            "[#2] โซวอลพูดกับข้า\n\n"
+            "ส่วนที่ 2 คำศัพท์ใหม่/เสนอแก้\nไม่มี\n\n"
+            "ส่วนที่ 3 บันทึกข้อสงสัย\nไม่มี"
+        )
+        en_source = "[#1] ASURASCANS.COM\n\n[#2] SOWOL SPOKE TOMY HEART IN THISFOUL-SMELLINGMARTIALWORLD."
+        glossary_md = "| Source | Thai |\n| --- | --- |\n| SOWOL | โซวอล |\n"
+
+        out = engine.translate_chapter(
+            source_text=en_source,
+            chapter_num="51",
+            glossary=_make_glossary(),
+            reference_tabs={},
+            rolling_context=RollingContext(doc_id="d1"),
+            mode="wuxia",
+            glossary_md=glossary_md,
+        )
+
+        sent_prompt = engine._generate.call_args.kwargs["contents"]
+        self.assertNotIn("ASURASCANS.COM", sent_prompt)
+        self.assertIn("SOWOL SPOKE TO MY HEART IN THIS FOUL-SMELLING MARTIAL WORLD.", sent_prompt)
+        self.assertIn("[#2] SOWOL SPOKE TO MY HEART IN THIS FOUL-SMELLING MARTIAL WORLD.\n[#2] โซวอลพูดกับข้า", out)
+
+        engine._generate.reset_mock()
+        engine._generate.return_value = (
+            "ส่วนที่ 1 คำแปล\n"
+            "[#1] ลายน้ำ\n\n"
+            "[#2] โซวอลพูดกับข้า\n\n"
+            "ส่วนที่ 2 คำศัพท์ใหม่/เสนอแก้\nไม่มี\n\n"
+            "ส่วนที่ 3 บันทึกข้อสงสัย\nไม่มี"
+        )
+        engine.translate_chapter(
+            source_text=en_source,
+            chapter_num="51",
+            glossary=_make_glossary(),
+            reference_tabs={},
+            rolling_context=RollingContext(doc_id="d1"),
+            mode="wuxia",
+            clean_en_ocr=False,
+        )
+        raw_prompt = engine._generate.call_args.kwargs["contents"]
+        self.assertIn("ASURASCANS.COM", raw_prompt)
+        self.assertIn("THISFOUL-SMELLINGMARTIALWORLD", raw_prompt)
+
+    def test_repair_single_line_handles_wrapped_lines_and_preamble_header(self) -> None:
+        balloons = [("[#1]", "[#1] 你好1"), ("[#2]", "[#2] 你好2")]
+        wrapped_with_preamble = (
+            "โอเคครับ แปลให้แล้ว\n"
+            "ส่วนที่ 1 คำแปล\n"
+            "[#1] สวัสดีชาวโลก\n"
+            "บรรทัดที่สอง\n\n"
+            "[#2] ลาก่อน\n\n"
+            "ส่วนที่ 2 คำศัพท์ใหม่/เสนอแก้\nไม่มี\n\n"
+            "ส่วนที่ 3 บันทึกข้อสงสัย\nไม่มี"
+        )
+        repaired = _repair_single_line_output(wrapped_with_preamble, balloons)
+        self.assertTrue(repaired.startswith("ส่วนที่ 1 คำแปล\n"))
+        self.assertIn("[#1] 你好1\n[#1] สวัสดีชาวโลก\nบรรทัดที่สอง", repaired)
+        self.assertIn("[#2] 你好2\n[#2] ลาก่อน", repaired)
+
+    def test_validate_batch_skips_glossary_mismatch_for_unreadable_balloon(self) -> None:
+        locked = [GlossaryEntry(source="SOWOL", thai="โซวอล", category="ชื่อคน", status="ล็อกแล้ว", note="")]
+        repaired = _repair_single_line_output(
+            "ส่วนที่ 1 คำแปล\n[#1] ดึงคำไม่สำเร็จ ให้ตรวจทานด้วยตนเอง\n\nส่วนที่ 2 คำศัพท์ใหม่/เสนอแก้\nไม่มี\n\nส่วนที่ 3 บันทึกข้อสงสัย\nไม่มี",
+            [("[#1]", "[#1] SOWOL Hello")],
+        )
+        qa = validate_batch_translation(["[#1]"], repaired, locked)
+        self.assertEqual(qa.missing_ids, [])
+        self.assertEqual(qa.glossary_mismatches, [])
+        self.assertEqual(qa.cjk_leaks, [])
 
 
 if __name__ == "__main__":
