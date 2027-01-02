@@ -40,6 +40,7 @@ import {
   Scissors,
   Coins,
   Crown,
+  Swords,
 } from "lucide-react"
 import {
   normalizeKuaikanImageUrl,
@@ -47,6 +48,7 @@ import {
 } from "@/components/modals/KuaiKanLoginModal"
 import { ThunderScansModal } from "@/components/modals/ThunderScansModal"
 import { ComixModal } from "@/components/modals/ComixModal"
+import { AsuraScansModal } from "@/components/modals/AsuraScansModal"
 import { KuaikanCoinWarningBanner } from "@/components/ui/KuaikanCoinWarningBanner"
 import { useKuaikanCoinAlert } from "@/lib/kuaikanCoinAlert"
 import { useThunderscansWallet } from "@/lib/thunderscansWallet"
@@ -73,6 +75,7 @@ export function ConnectorsView({ mangaList }: ConnectorsViewProps) {
     checkWallet: checkThunderWallet,
   } = useThunderscansWallet()
   const [comixModalOpen, setComixModalOpen] = React.useState(false)
+  const [asuraModalOpen, setAsuraModalOpen] = React.useState(false)
 
   // KuaiKan Coin & Wallet Alert Hook
   const {
@@ -696,6 +699,17 @@ export function ConnectorsView({ mangaList }: ConnectorsViewProps) {
       color: "from-amber-500/20 to-yellow-500/20 border-amber-500/40 text-amber-400",
     },
     {
+      id: "asurascans",
+      name: "⚔️ Asura Scans (asurascans.com)",
+      region: "en",
+      active: true,
+      status: "ready",
+      statusLabel: "⚔️ พร้อมใช้งาน (ไม่ต้องล็อกอิน)",
+      desc: "ดึงรายการตอนและภาพต้นฉบับจาก asurascans.com รองรับทั้งลิงก์เรื่องและลิงก์ตอน ข้ามหน้าเครดิตได้ พร้อมเย็บ 20 หน้าลง แปลจนเมื่อย",
+      icon: Swords,
+      color: "from-cyan-500/20 to-sky-500/20 border-cyan-500/40 text-cyan-400",
+    },
+    {
       id: "kuaikan",
       name: "KuaiKan Manhua (快看漫画)",
       region: "cn",
@@ -825,7 +839,7 @@ export function ConnectorsView({ mangaList }: ConnectorsViewProps) {
               : "bg-[#151d2f] text-slate-400 hover:text-slate-200 border border-[#26334d]"
           }`}
         >
-          ⚡ สแกนอังกฤษ (Comix.to, ThunderScans)
+          ⚡ สแกนอังกฤษ (Comix.to, ThunderScans, Asura Scans)
         </button>
         <button
           onClick={() => setFilterCategory("cn")}
@@ -1509,6 +1523,68 @@ export function ConnectorsView({ mangaList }: ConnectorsViewProps) {
             </div>
           </CardContent>
         </Card>
+
+        <Card className="border-cyan-500/40 bg-[#0d1322] shadow-xl overflow-hidden mt-6">
+          <div className="border-b border-cyan-500/20 bg-gradient-to-r from-cyan-950/40 via-[#151d2f] to-[#0d1322] p-5 sm:p-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex items-start gap-4">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-cyan-500/20 border border-cyan-500/40 text-cyan-400 shadow-md">
+                  <Swords className="h-6 w-6" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <h3 className="text-lg font-bold text-white">⚔️ Asura Scans (asurascans.com)</h3>
+                    <Badge variant="outline" className="border-cyan-500/40 bg-cyan-500/10 text-cyan-300 text-xs font-semibold">
+                      Series &amp; Chapter Fetch
+                    </Badge>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-xs font-semibold text-emerald-400 border border-emerald-500/30">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      พร้อมใช้งาน (ไม่ต้องล็อกอิน)
+                    </span>
+                    <Badge variant="outline" className="border-slate-700 bg-slate-800/60 text-slate-300 text-[11px]">
+                      Root: แปลจนเมื่อย
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-slate-400 mt-1">
+                    ดึงรายการตอนฟรี/Premium จากหน้าเรื่องหรือดึงตอนตรง • ตัวเลือกข้ามหน้าแรก (ป้ายเครดิต) • เย็บแนวตั้ง 20 หน้าลง Google Drive + WorkQueue
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  onClick={() => setAsuraModalOpen(true)}
+                  className="bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs shadow-md cursor-pointer"
+                >
+                  <Swords className="h-3.5 w-3.5 mr-1.5" />
+                  เปิดเครื่องมือ Asura Scans
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          <CardContent className="p-4 sm:p-5 bg-[#0b0f19]/60">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2 text-slate-300 flex-wrap">
+                <BookOpen className="h-4 w-4 text-cyan-400 shrink-0" />
+                <span>
+                  รองรับ URL: <strong className="text-cyan-300 font-mono">asurascans.com/comics/&lt;slug&gt;</strong> และ <strong className="text-cyan-300 font-mono">.../chapter/&lt;num&gt;</strong>
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setAsuraModalOpen(true)}
+                  className="h-8 border-[#26334d] bg-[#151d2f] text-slate-200 hover:text-white text-xs cursor-pointer"
+                >
+                  <Scissors className="h-3.5 w-3.5 mr-1.5 text-cyan-400" />
+                  ทดสอบดึงภาพ &amp; เย็บ 20 หน้า
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Upcoming Connectors Grid */}
@@ -1528,27 +1604,30 @@ export function ConnectorsView({ mangaList }: ConnectorsViewProps) {
             .filter((c) => c.id !== "kuaikan")
             .map((conn) => {
               const Icon = conn.icon
-              const isThunder = conn.id === "thunderscans" || conn.id === "comix"
+              const isActiveShelf =
+                conn.id === "thunderscans" ||
+                conn.id === "comix" ||
+                conn.id === "asurascans"
               return (
                 <Card
                   key={conn.id}
-                  className={`border-[#26334d] bg-[#0d1322] hover:border-[#384869] transition-all duration-200 relative overflow-hidden group ${isThunder ? "border-amber-500/40 hover:border-amber-500/70" : ""}`}
+                  className={`border-[#26334d] bg-[#0d1322] hover:border-[#384869] transition-all duration-200 relative overflow-hidden group ${isActiveShelf ? "border-amber-500/40 hover:border-amber-500/70" : ""}`}
                 >
                   <CardHeader className="p-5">
                     <div className="flex items-start justify-between gap-3">
-                      <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${isThunder ? "bg-amber-500/20 border border-amber-500/40 text-amber-400" : "bg-slate-800/80 border border-slate-700/60 text-slate-400 group-hover:text-white"} transition-colors`}>
+                      <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${isActiveShelf ? "bg-amber-500/20 border border-amber-500/40 text-amber-400" : "bg-slate-800/80 border border-slate-700/60 text-slate-400 group-hover:text-white"} transition-colors`}>
                         <Icon className="h-5 w-5" />
                       </div>
                       <Badge
                         variant="outline"
-                        className={`${isThunder ? "border-amber-500/40 bg-amber-500/10 text-amber-300" : "border-slate-700 bg-slate-800/50 text-slate-400"} text-[10px] font-medium`}
+                        className={`${isActiveShelf ? "border-amber-500/40 bg-amber-500/10 text-amber-300" : "border-slate-700 bg-slate-800/50 text-slate-400"} text-[10px] font-medium`}
                       >
                         {conn.statusLabel}
                       </Badge>
                     </div>
 
                     <div className="mt-3">
-                      <CardTitle className={`text-sm font-bold ${isThunder ? "text-amber-200" : "text-white"} group-hover:text-amber-300 transition-colors`}>
+                      <CardTitle className={`text-sm font-bold ${isActiveShelf ? "text-amber-200" : "text-white"} group-hover:text-amber-300 transition-colors`}>
                         {conn.name}
                       </CardTitle>
                       <CardDescription className="text-xs text-slate-400 mt-1 line-clamp-2">
@@ -1562,11 +1641,15 @@ export function ConnectorsView({ mangaList }: ConnectorsViewProps) {
                       <span className="text-[11px] text-slate-500 font-mono">
                         {conn.region === "en" ? "🇬🇧 English / Scan" : conn.region === "cn" ? "🇨🇳 China" : "🇰🇷 Korea"}
                       </span>
-                      {isThunder ? (
+                      {isActiveShelf ? (
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => conn.id === "comix" ? setComixModalOpen(true) : setThunderModalOpen(true)}
+                          onClick={() => {
+                            if (conn.id === "comix") setComixModalOpen(true)
+                            else if (conn.id === "asurascans") setAsuraModalOpen(true)
+                            else setThunderModalOpen(true)
+                          }}
                           className="h-7 text-xs bg-amber-500/10 border-amber-500/40 text-amber-300 hover:bg-amber-500 hover:text-slate-950 font-semibold cursor-pointer"
                         >
                           <Zap className="h-3 w-3 mr-1" />
@@ -1598,6 +1681,11 @@ export function ConnectorsView({ mangaList }: ConnectorsViewProps) {
       <ComixModal
         open={comixModalOpen}
         onClose={() => setComixModalOpen(false)}
+      />
+      <AsuraScansModal
+        open={asuraModalOpen}
+        onClose={() => setAsuraModalOpen(false)}
+        mangaList={mangaList}
       />
     </div>
   )

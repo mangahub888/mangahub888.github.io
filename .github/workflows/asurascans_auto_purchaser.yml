@@ -1,0 +1,84 @@
+name: Asura Scans (asurascans.com) 24/7 Pipeline (5-Min Cooldown)
+
+on:
+  schedule:
+    - cron: '30 * * * *'
+  workflow_dispatch:
+    inputs:
+      chapter_url:
+        description: 'Specific Chapter or Series URL to process (leave empty for all pending)'
+        required: false
+        default: ''
+      max_chapters:
+        description: 'Maximum chapters to process (0 = all pending chapters)'
+        required: false
+        default: '0'
+      cooldown_seconds:
+        description: 'Cooldown delay between chapters in seconds (default: 300 = 5 minutes)'
+        required: false
+        default: '300'
+      dry_run:
+        description: 'Download and stitch in memory without uploading to Drive/GAS'
+        type: boolean
+        required: false
+        default: false
+      skip_credit_banner:
+        description: 'Skip leading landscape credit banner page if present'
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  group: raw-pipeline-master-queue
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  asurascans-pipeline:
+    name: Asura Scans 24/7 Auto-Pipeline (5-Min Delay)
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: 'requirements.txt'
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Asura Scans 24/7 Pipeline
+        env:
+          PYTHONUNBUFFERED: '1'
+          GAS_URL: ${{ secrets.GAS_URL || 'https://script.google.com/macros/s/AKfycbzG1H1eBoTsF7Omfso8v23N6HidWXU4kS-yyf0xDunb2BoZgPiUYPIOO2vMLSvYWwHsnw/exec' }}
+          PASSCODE: ${{ secrets.PASSCODE || '10211032' }}
+          COOLDOWN_SECONDS: ${{ github.event.inputs.cooldown_seconds || '300' }}
+          ASURASCANS_COOLDOWN_SECONDS: ${{ github.event.inputs.cooldown_seconds || '300' }}
+          MAX_CHAPTERS: ${{ github.event.inputs.max_chapters || '0' }}
+          INPUT_CHAPTER_URL: ${{ github.event.inputs.chapter_url }}
+          INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
+          INPUT_SKIP_CREDIT_BANNER: ${{ github.event.inputs.skip_credit_banner }}
+        run: |
+          ARGS=()
+          if [ -n "$INPUT_CHAPTER_URL" ]; then
+            ARGS+=("$INPUT_CHAPTER_URL")
+          else
+            ARGS+=(--run-all)
+          fi
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
+            ARGS+=(--dry-run)
+          fi
+          if [ "$INPUT_SKIP_CREDIT_BANNER" = "true" ]; then
+            ARGS+=(--skip-credit-banner)
+          fi
+          python tools/asurascans_purchaser.py "${ARGS[@]}"

@@ -772,6 +772,12 @@ export function RawTrackerView({
           color: "text-emerald-300 bg-emerald-500/10 border-emerald-500/30",
         }
       }
+      if (u.includes("asurascans.com") || u.includes("asurascans")) {
+        return {
+          label: "Asura Scans",
+          color: "text-cyan-300 bg-cyan-500/10 border-cyan-500/30",
+        }
+      }
       const host = new URL(urlStr).hostname.replace(/^www\./, "")
       return {
         label: host,

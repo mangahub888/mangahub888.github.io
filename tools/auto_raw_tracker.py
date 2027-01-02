@@ -394,7 +394,7 @@ def main():
         except Exception as e:
             print(f"   ⚠️ ตรวจสอบเว็บต้นทางผิดพลาด ({e}) ข้ามไปยังคิวงานเดิม...")
 
-    print("\n1. Scanning RawTracker pending chapters (KuaiKan and ThunderScans; Tencent/Comix run locally)...")
+    print("\n1. Scanning RawTracker pending chapters (KuaiKan, ThunderScans, and Asura Scans; Tencent/Comix run locally)...")
     tasks = []
     res = call_gas("GET_RAW_TRACKER_PENDING_CHAPTERS", {"trackerId": target_tracker_id})
     if res.get("status") == "success" and res.get("data"):
@@ -415,6 +415,16 @@ def main():
             tasks.extend(thunder_tasks)
     except Exception as th_err:
         print(f"   ⚠️ ไม่สามารถดึงคิวงาน ThunderScans: {th_err}")
+
+    try:
+        from asurascans_purchaser import get_pending_asurascans_tasks, process_single_asurascans_chapter
+        asura_tasks = get_pending_asurascans_tasks()
+        if asura_tasks:
+            if target_tracker_id:
+                asura_tasks = [t for t in asura_tasks if str(t.get("trackerId")) == str(target_tracker_id)]
+            tasks.extend(asura_tasks)
+    except Exception as asura_err:
+        print(f"   ⚠️ ไม่สามารถดึงคิวงาน Asura Scans: {asura_err}")
 
     # Tencent (ac.qq.com) and Comix.to are skipped in Cloud Pipeline (handled by local scripts)
 
@@ -442,6 +452,8 @@ def main():
 
         if conn == "thunderscans":
             success = process_single_thunderscans_chapter(task)
+        elif conn == "asurascans":
+            success = process_single_asurascans_chapter(task)
         elif conn == "comix":
             success = process_single_comix_chapter(task)
         elif conn in ["tencent", "qq"]:
@@ -453,7 +465,12 @@ def main():
 
         if idx < total_tasks - 1:
             if success:
-                cd_sec = int(os.environ.get("THUNDERSCANS_COOLDOWN_SECONDS", str(COOLDOWN_SECONDS))) if conn in ["thunderscans", "tencent", "qq"] else COOLDOWN_SECONDS
+                if conn == "asurascans":
+                    cd_sec = int(os.environ.get("ASURASCANS_COOLDOWN_SECONDS", str(COOLDOWN_SECONDS)))
+                elif conn in ["thunderscans", "tencent", "qq"]:
+                    cd_sec = int(os.environ.get("THUNDERSCANS_COOLDOWN_SECONDS", str(COOLDOWN_SECONDS)))
+                else:
+                    cd_sec = COOLDOWN_SECONDS
                 countdown_sleep(cd_sec)
             else:
                 print("   ⏩ ข้ามการพักสำหรับตอนที่ไม่สำเร็จ เริ่มตอนถัดไปทันที...")
