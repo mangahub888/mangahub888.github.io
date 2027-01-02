@@ -764,6 +764,14 @@ function doPost(e) {
         result = proxyComixImage(payload);
         break;
 
+      // --- ASURASCANS.COM CONNECTOR ---
+      case 'TEST_ASURASCANS_CHAPTER':
+        result = testAsuraScansChapter(payload);
+        break;
+      case 'PROXY_ASURASCANS_IMAGE':
+        result = proxyAsuraScansImage(payload);
+        break;
+
       case 'UPLOAD_TEXT_TO_DRIVE_FOLDER':
       case 'UPLOAD_OCR_TXT_TO_DRIVE':
         result = uploadTextToDriveFolder(payload);
@@ -5360,6 +5368,9 @@ function extractComicIdFromUrl(url) {
   // ThunderScans: /comics/12345 or /series/xyz
   m = clean.match(/thunderscans\.com\/(?:comics|series)\/([^\/?#]+)/i);
   if (m) return m[1].toLowerCase();
+  // Asura Scans: /comics/<slug>
+  m = clean.match(/asurascans\.com\/comics\/([^\/?#]+)/i);
+  if (m) return m[1].toLowerCase();
   // Generic numeric ID at end of path
   m = clean.match(/\/(\d+)(?:\/|\.html)?$/);
   if (m) return m[1];
@@ -5764,6 +5775,9 @@ function extractChapterNumberFromTitle(title) {
 function scrapeRawUrl(url, pattern, scanGroup) {
   if (url && typeof url === 'string' && url.toLowerCase().indexOf('comix.to') !== -1) {
     return scrapeComixTitleUrl(url.trim(), scanGroup);
+  }
+  if (url && typeof url === 'string' && url.toLowerCase().indexOf('asurascans.com') !== -1) {
+    return scrapeAsuraScansTitleUrl_(url.trim());
   }
   if (!url || typeof url !== 'string' || !url.trim().startsWith('http')) {
     return { success: false, error: 'URL ไม่ถูกต้อง' };
@@ -9595,6 +9609,594 @@ function proxyThunderScansImage(payload) {
   } catch (err) {
     console.error('proxyThunderScansImage error:', err);
     return { error: err.toString() };
+  }
+}
+
+// ==========================================
+// ASURASCANS.COM CONNECTOR (Astro SSR)
+// ==========================================
+
+const ASURASCANS_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+
+function getAsuraScansHtmlHeaders_() {
+  return {
+    'User-Agent': ASURASCANS_USER_AGENT,
+    'Referer': 'https://asurascans.com/',
+    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+    'Accept-Language': 'en-US,en;q=0.9'
+  };
+}
+
+function getAsuraScansImageHeaders_() {
+  return {
+    'User-Agent': ASURASCANS_USER_AGENT,
+    'Referer': 'https://asurascans.com/',
+    'Accept': 'image/webp,image/apng,image/*,*/*;q=0.8'
+  };
+}
+
+function isAllowedAsuraScansUrl_(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  const trimmed = rawUrl.trim();
+  const m = trimmed.match(/^https:\/\/([^\/?#\\]+)(?:[\/?#]|$)/i);
+  if (!m) return false;
+  const authority = m[1];
+  if (authority.indexOf('@') !== -1) return false;
+  const host = authority.split(':')[0].toLowerCase();
+  return host === 'asurascans.com' || host.endsWith('.asurascans.com');
+}
+
+function fetchAsuraScansHtmlWithAllowlist_(startUrl) {
+  let currentUrl = String(startUrl || '').trim();
+  const headers = getAsuraScansHtmlHeaders_();
+  for (let hop = 0; hop < 4; hop++) {
+    if (!isAllowedAsuraScansUrl_(currentUrl)) {
+      return { ok: false, error: 'Blocked URL outside asurascans.com allowlist' };
+    }
+    const resp = UrlFetchApp.fetch(currentUrl, {
+      method: 'get',
+      muteHttpExceptions: true,
+      followRedirects: false,
+      headers: headers
+    });
+    const code = resp.getResponseCode();
+    if (code >= 300 && code < 400) {
+      const respHeaders = resp.getHeaders ? (resp.getHeaders() || {}) : {};
+      const location = String(respHeaders.Location || respHeaders.location || '').trim();
+      if (!location) {
+        return { ok: false, error: 'Blocked redirect without Location (HTTP ' + code + ')' };
+      }
+      let nextUrl = '';
+      if (/^https?:\/\//i.test(location)) {
+        nextUrl = location;
+      } else if (location.startsWith('/')) {
+        const originMatch = currentUrl.match(/^(https:\/\/[^\/?#\\]+)/i);
+        nextUrl = (originMatch ? originMatch[1] : 'https://asurascans.com') + location;
+      }
+      if (!nextUrl || !isAllowedAsuraScansUrl_(nextUrl)) {
+        return { ok: false, error: 'Blocked redirect outside asurascans.com allowlist (HTTP ' + code + ')' };
+      }
+      currentUrl = nextUrl;
+      continue;
+    }
+    return { ok: true, response: resp, code: code, finalUrl: currentUrl };
+  }
+  return { ok: false, error: 'Too many redirects fetching Asura Scans page' };
+}
+
+function unescapeHtmlEntities_(str) {
+  if (typeof str !== 'string') return '';
+  return str
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&#x27;/gi, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
+function decodeAstroPropsValue_(val) {
+  if (val === null || val === undefined) return val;
+  if (Array.isArray(val)) {
+    if (val.length === 1 && val[0] === 0) return null;
+    if (val.length === 2 && val[0] === 0) return decodeAstroPropsValue_(val[1]);
+    if (val.length === 2 && val[0] === 1 && Array.isArray(val[1])) {
+      return val[1].map(decodeAstroPropsValue_);
+    }
+    return val.map(decodeAstroPropsValue_);
+  }
+  if (typeof val === 'object') {
+    const out = {};
+    const keys = Object.keys(val);
+    for (let i = 0; i < keys.length; i++) {
+      out[keys[i]] = decodeAstroPropsValue_(val[keys[i]]);
+    }
+    return out;
+  }
+  return val;
+}
+
+function extractAstroIslandProps_(html, componentKeyword) {
+  if (!html || typeof html !== 'string' || !componentKeyword) return null;
+  const kwLower = String(componentKeyword).toLowerCase();
+  const islandRegex = /<astro-island\b([^>]*)>/gi;
+  let match;
+  while ((match = islandRegex.exec(html)) !== null) {
+    const attrs = match[1] || '';
+    const compMatch = attrs.match(/\bcomponent-url=(?:"([^"]*)"|'([^']*)')/i);
+    if (!compMatch) continue;
+    const compUrl = compMatch[1] !== undefined ? compMatch[1] : (compMatch[2] || '');
+    if (compUrl.toLowerCase().indexOf(kwLower) === -1) continue;
+
+    const propsMatch = attrs.match(/\bprops=(?:"([^"]*)"|'([^']*)')/i);
+    if (!propsMatch) return {};
+    const rawProps = propsMatch[1] !== undefined ? propsMatch[1] : (propsMatch[2] || '');
+    try {
+      const parsed = JSON.parse(unescapeHtmlEntities_(rawProps));
+      return decodeAstroPropsValue_(parsed);
+    } catch (e) {
+      return null;
+    }
+  }
+  return null;
+}
+
+function extractAsuraScansSlugFromUrl_(url) {
+  if (!url || typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  const m = trimmed.match(/asurascans\.com\/comics\/([^\/?#]+)/i) ||
+            (trimmed.startsWith('/comics/') ? trimmed.match(/^\/comics\/([^\/?#]+)/i) : null);
+  return m ? m[1] : '';
+}
+
+function normalizeAsuraScansChapterUrl_(publicSlug, chNumber, rawUrl) {
+  if (rawUrl && typeof rawUrl === 'string') {
+    const trimmed = rawUrl.trim();
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    if (trimmed.startsWith('/')) return 'https://asurascans.com' + trimmed;
+  }
+  if (publicSlug && chNumber !== null && chNumber !== undefined && chNumber !== '') {
+    return 'https://asurascans.com/comics/' + publicSlug + '/chapter/' + chNumber;
+  }
+  return '';
+}
+
+function parseAsuraScansSeriesHtml_(html, url) {
+  const cleanUrl = String(url || '').trim();
+  const listProps = extractAstroIslandProps_(html, 'ChapterListReact') ||
+                    extractAstroIslandProps_(html, 'ChapterList') || {};
+  const descProps = extractAstroIslandProps_(html, 'DescriptionModal') || {};
+
+  const publicSlug = String(
+    extractAsuraScansSlugFromUrl_(listProps.publicUrl) ||
+    extractAsuraScansSlugFromUrl_(descProps.publicUrl) ||
+    listProps.publicSlug || descProps.publicSlug ||
+    extractAsuraScansSlugFromUrl_(cleanUrl) ||
+    listProps.seriesSlug || listProps.series_slug || listProps.slug ||
+    descProps.seriesSlug || descProps.slug || ''
+  ).trim();
+
+  let seriesName = String(
+    listProps.seriesName || listProps.seriesTitle || listProps.title ||
+    descProps.seriesName || descProps.seriesTitle || descProps.title || descProps.name || ''
+  ).trim();
+  if (!seriesName && html) {
+    const h1m = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+    if (h1m) seriesName = unescapeHtmlEntities_(h1m[1].replace(/<[^>]+>/g, '').trim());
+  }
+  if (!seriesName && html) {
+    const tm = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    if (tm) seriesName = unescapeHtmlEntities_(tm[1].replace(/\s*[-|–]\s*Asura\s*Scans.*$/i, '').trim());
+  }
+
+  let coverUrl = String(
+    listProps.coverUrl || listProps.cover ||
+    descProps.coverUrl || descProps.cover || descProps.image || ''
+  ).trim();
+  if (!coverUrl && html) {
+    const ogm = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
+                html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+    if (ogm) coverUrl = unescapeHtmlEntities_(ogm[1].trim());
+  }
+
+  const rawChapters = Array.isArray(listProps.chapters) ? listProps.chapters : [];
+  const chapters = rawChapters.map(function(ch) {
+    const rawNum = ch.number !== undefined ? ch.number :
+      (ch.chapter_number !== undefined ? ch.chapter_number : ch.chapterNumber);
+    const parsedNum = parseFloat(rawNum);
+    const number = !isNaN(parsedNum) ? parsedNum : rawNum;
+    const isPremium = Boolean(
+      ch.isPremium || ch.is_premium || ch.isLocked || ch.is_locked ||
+      ch.earlyAccess || ch.early_access || ch.premium
+    );
+    const pageCount = Number(ch.pageCount !== undefined ? ch.pageCount : (ch.page_count || 0)) || 0;
+    const timeAgo = String(ch.timeAgo || ch.time_ago || ch.publishedAt || ch.published_at || ch.date || '').trim();
+    const chUrl = normalizeAsuraScansChapterUrl_(publicSlug, number, ch.url);
+    return {
+      number: number,
+      title: String(ch.title || ch.name || ('Chapter ' + number)).trim(),
+      url: chUrl,
+      isPremium: isPremium,
+      isLocked: isPremium,
+      pageCount: pageCount,
+      timeAgo: timeAgo,
+      unlockTime: ch.unlockTime || ch.unlock_time || ch.unlockAt || ch.unlock_at || null
+    };
+  });
+
+  chapters.sort(function(a, b) {
+    const na = parseFloat(a.number);
+    const nb = parseFloat(b.number);
+    if (isNaN(na) && isNaN(nb)) return 0;
+    if (isNaN(na)) return 1;
+    if (isNaN(nb)) return -1;
+    return nb - na;
+  });
+
+  const latestChapter = chapters.length > 0 ? chapters[0] : null;
+  let latestFreeChapter = null;
+  for (let i = 0; i < chapters.length; i++) {
+    if (!chapters[i].isPremium && !chapters[i].isLocked) {
+      latestFreeChapter = chapters[i];
+      break;
+    }
+  }
+
+  return {
+    ok: true,
+    mode: 'series',
+    url: cleanUrl,
+    seriesSlug: publicSlug,
+    seriesName: seriesName,
+    title: seriesName,
+    coverUrl: coverUrl,
+    totalChapters: chapters.length,
+    latestChapter: latestChapter,
+    latestFreeChapter: latestFreeChapter,
+    chapters: chapters
+  };
+}
+
+function parseAsuraScansChapterHtml_(html, url) {
+  const cleanUrl = String(url || '').trim();
+  const readerProps = extractAstroIslandProps_(html, 'ChapterReader') || {};
+
+  const seriesSlug = String(
+    extractAsuraScansSlugFromUrl_(readerProps.publicUrl) ||
+    readerProps.publicSlug ||
+    extractAsuraScansSlugFromUrl_(cleanUrl) ||
+    readerProps.seriesSlug || readerProps.series_slug || ''
+  ).trim();
+
+  let seriesName = String(
+    readerProps.seriesName || readerProps.series_name || readerProps.seriesTitle || ''
+  ).trim();
+
+  let chapterNumber = readerProps.chapterNumber !== undefined ? readerProps.chapterNumber :
+    (readerProps.chapter_number !== undefined ? readerProps.chapter_number : readerProps.number);
+  if (chapterNumber === undefined || chapterNumber === null || chapterNumber === '') {
+    const cm = cleanUrl.match(/\/chapter\/([\d.]+)/i);
+    if (cm) chapterNumber = parseFloat(cm[1]);
+  } else {
+    const parsed = parseFloat(chapterNumber);
+    if (!isNaN(parsed)) chapterNumber = parsed;
+  }
+
+  const chapterTitle = String(
+    readerProps.chapterTitle || readerProps.chapter_title || readerProps.title || ''
+  ).trim();
+
+  if (!seriesName && html) {
+    const tm = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    if (tm) {
+      seriesName = unescapeHtmlEntities_(
+        tm[1].replace(/\s*[-|–]\s*(?:Chapter\s*[\d.]+.*|Asura\s*Scans.*)$/i, '').trim()
+      );
+    }
+  }
+
+  let images = [];
+  if (Array.isArray(readerProps.pages) && readerProps.pages.length > 0) {
+    images = readerProps.pages.map(function(p) {
+      if (typeof p === 'string') return p.trim();
+      return p && typeof p === 'object' ? String(p.url || p.src || p.image || p.imageUrl || '').trim() : '';
+    }).filter(Boolean);
+  } else if (Array.isArray(readerProps.images) && readerProps.images.length > 0) {
+    images = readerProps.images.map(function(p) {
+      if (typeof p === 'string') return p.trim();
+      return p && typeof p === 'object' ? String(p.url || p.src || p.image || '').trim() : '';
+    }).filter(Boolean);
+  }
+
+  if (images.length === 0 && html) {
+    const fallbackImgs = [];
+    const imgRegex = /<img\b([^>]*)>/gi;
+    let im;
+    while ((im = imgRegex.exec(html)) !== null) {
+      const attrs = im[1] || '';
+      const idxMatch = attrs.match(/\bdata-page-index=(?:"(\d+)"|'(\d+)'|(\d+))/i);
+      if (!idxMatch) continue;
+      const pageIdx = parseInt(idxMatch[1] || idxMatch[2] || idxMatch[3], 10);
+      const srcMatch = attrs.match(/\b(?:src|data-src)=(?:"([^"]+)"|'([^']+)')/i);
+      if (!srcMatch) continue;
+      const imgSrc = unescapeHtmlEntities_((srcMatch[1] || srcMatch[2] || '').trim());
+      if (imgSrc) fallbackImgs.push({ idx: pageIdx, url: imgSrc });
+    }
+    fallbackImgs.sort(function(a, b) { return a.idx - b.idx; });
+    images = fallbackImgs.map(function(item) { return item.url; });
+  }
+
+  const isPremium = Boolean(
+    readerProps.isPremium || readerProps.is_premium ||
+    readerProps.earlyAccess || readerProps.early_access
+  );
+  let isLocked;
+  if (readerProps.isLocked !== undefined) {
+    isLocked = Boolean(readerProps.isLocked);
+  } else if (readerProps.is_locked !== undefined) {
+    isLocked = Boolean(readerProps.is_locked);
+  } else if (readerProps.locked !== undefined) {
+    isLocked = Boolean(readerProps.locked);
+  } else {
+    isLocked = Boolean((isPremium && images.length === 0) ||
+      (images.length === 0 && /chapter\s+is\s+locked|early\s+access|unlock\s+in/i.test(html || '')));
+  }
+
+  const unlockTime = readerProps.unlockTime || readerProps.unlock_time ||
+                     readerProps.unlockAt || readerProps.unlock_at || null;
+
+  const normalizeNavChapter = function(nav) {
+    if (nav === null || nav === undefined || nav === '') return null;
+    if (typeof nav === 'string') {
+      if (/^https?:\/\//i.test(nav)) return nav;
+      if (nav.startsWith('/')) return 'https://asurascans.com' + nav;
+      return normalizeAsuraScansChapterUrl_(seriesSlug, nav, '');
+    }
+    if (typeof nav === 'number') {
+      return normalizeAsuraScansChapterUrl_(seriesSlug, nav, '');
+    }
+    if (typeof nav === 'object') {
+      const n = nav.number !== undefined ? nav.number : (nav.chapter_number !== undefined ? nav.chapter_number : nav.chapterNumber);
+      const u = normalizeAsuraScansChapterUrl_(seriesSlug, n, nav.url);
+      return Object.assign({}, nav, { number: n, url: u });
+    }
+    return nav;
+  };
+
+  const prevChapter = normalizeNavChapter(
+    readerProps.prevChapter !== undefined ? readerProps.prevChapter :
+      (readerProps.prev_chapter !== undefined ? readerProps.prev_chapter : readerProps.previousChapter)
+  );
+  const nextChapter = normalizeNavChapter(
+    readerProps.nextChapter !== undefined ? readerProps.nextChapter : readerProps.next_chapter
+  );
+
+  const rawChapters = Array.isArray(readerProps.chapterList)
+    ? readerProps.chapterList
+    : (Array.isArray(readerProps.chapters) ? readerProps.chapters : []);
+  const chapters = rawChapters.map(function(ch) {
+    const rawNum = ch.number !== undefined ? ch.number : (ch.chapter_number !== undefined ? ch.chapter_number : ch.chapterNumber);
+    const parsedNum = parseFloat(rawNum);
+    const number = !isNaN(parsedNum) ? parsedNum : rawNum;
+    const chPremium = Boolean(ch.isPremium || ch.is_premium || ch.isLocked || ch.is_locked);
+    return {
+      number: number,
+      title: String(ch.title || ch.name || ('Chapter ' + number)).trim(),
+      url: normalizeAsuraScansChapterUrl_(seriesSlug, number, ch.url),
+      isPremium: chPremium,
+      isLocked: chPremium
+    };
+  });
+
+  const title = (seriesName && chapterNumber !== undefined && chapterNumber !== null && chapterNumber !== '')
+    ? (seriesName + ' - Chapter ' + chapterNumber)
+    : (chapterTitle || seriesName || '');
+
+  return {
+    ok: true,
+    mode: 'chapter',
+    url: cleanUrl,
+    seriesSlug: seriesSlug,
+    seriesName: seriesName,
+    chapterNumber: chapterNumber !== undefined ? chapterNumber : null,
+    chapterTitle: chapterTitle,
+    title: title,
+    isLocked: isLocked,
+    isPremium: isPremium,
+    unlockTime: unlockTime,
+    images: images,
+    imageCount: images.length,
+    prevChapter: prevChapter,
+    nextChapter: nextChapter,
+    chapters: chapters
+  };
+}
+
+function testAsuraScansChapter(payload) {
+  try {
+    const targetUrl = typeof payload === 'string'
+      ? payload.trim()
+      : String((payload && (payload.url || payload.chapterUrl || payload.seriesUrl)) || '').trim();
+    if (!targetUrl) {
+      return { ok: false, error: 'Missing url parameter' };
+    }
+    if (!isAllowedAsuraScansUrl_(targetUrl)) {
+      return { ok: false, error: 'URL must be on asurascans.com' };
+    }
+
+    const fetchRes = fetchAsuraScansHtmlWithAllowlist_(targetUrl);
+    if (!fetchRes.ok) {
+      return { ok: false, error: fetchRes.error };
+    }
+    const resp = fetchRes.response;
+    const code = fetchRes.code;
+    if (code !== 200) {
+      return { ok: false, error: 'HTTP ' + code + ' fetching Asura Scans page' };
+    }
+
+    const html = resp.getContentText('UTF-8') || resp.getContentText();
+    const isChapterUrl = /\/chapter\/[\d.]+/i.test(targetUrl);
+    if (isChapterUrl || extractAstroIslandProps_(html, 'ChapterReader')) {
+      return parseAsuraScansChapterHtml_(html, targetUrl);
+    }
+    return parseAsuraScansSeriesHtml_(html, targetUrl);
+  } catch (err) {
+    return { ok: false, error: err.toString() };
+  }
+}
+
+function proxyAsuraScansImage(payload) {
+  try {
+    let imageUrl = '';
+    let imageUrls = null;
+
+    if (typeof payload === 'string') {
+      imageUrl = payload.trim();
+    } else if (payload && typeof payload === 'object') {
+      if (Array.isArray(payload.imageUrls)) {
+        imageUrls = payload.imageUrls;
+      } else {
+        imageUrl = String(payload.imageUrl || payload.url || '').trim();
+      }
+    }
+
+    if (imageUrls && Array.isArray(imageUrls) && imageUrls.length > 0) {
+      const items = imageUrls.map(function(u) {
+        const cleanU = String(u || '').trim();
+        if (!isAllowedAsuraScansUrl_(cleanU)) {
+          return { imageUrl: cleanU, error: 'Disallowed host (SSRF guard)', success: false };
+        }
+        return null;
+      });
+      const validIndices = [];
+      const requests = [];
+      for (let i = 0; i < imageUrls.length; i++) {
+        if (items[i] !== null) continue;
+        validIndices.push(i);
+        requests.push({
+          url: String(imageUrls[i]).trim(),
+          method: 'get',
+          muteHttpExceptions: true,
+          followRedirects: false,
+          headers: getAsuraScansImageHeaders_()
+        });
+      }
+      if (requests.length > 0) {
+        const responses = UrlFetchApp.fetchAll(requests);
+        for (let j = 0; j < responses.length; j++) {
+          const origIdx = validIndices[j];
+          const u = String(imageUrls[origIdx]).trim();
+          const resp = responses[j];
+          const code = resp.getResponseCode();
+          if (code >= 300 && code < 400) {
+            items[origIdx] = {
+              imageUrl: u,
+              error: 'Blocked redirect (HTTP ' + code + ')',
+              success: false
+            };
+          } else if (code === 200) {
+            const blob = resp.getBlob();
+            const mime = blob.getContentType() || (u.indexOf('.webp') !== -1 ? 'image/webp' : 'image/jpeg');
+            items[origIdx] = {
+              imageUrl: u,
+              dataUrl: 'data:' + mime + ';base64,' + Utilities.base64Encode(blob.getBytes()),
+              contentType: mime,
+              success: true
+            };
+          } else {
+            items[origIdx] = {
+              imageUrl: u,
+              error: 'HTTP ' + code,
+              success: false
+            };
+          }
+        }
+      }
+      return { ok: true, success: true, items: items };
+    }
+
+    if (!imageUrl) {
+      return { ok: false, error: 'No imageUrl provided' };
+    }
+    if (imageUrl.indexOf('data:') === 0) {
+      return { ok: true, success: true, dataUrl: imageUrl };
+    }
+    if (!isAllowedAsuraScansUrl_(imageUrl)) {
+      return { ok: false, error: 'Disallowed host: only asurascans.com is permitted' };
+    }
+
+    const resp = UrlFetchApp.fetch(imageUrl, {
+      method: 'get',
+      muteHttpExceptions: true,
+      followRedirects: false,
+      headers: getAsuraScansImageHeaders_()
+    });
+    const code = resp.getResponseCode();
+    if (code >= 300 && code < 400) {
+      return { ok: false, error: 'Blocked redirect (HTTP ' + code + ')' };
+    }
+    if (code !== 200) {
+      return { ok: false, error: 'Failed to fetch image: HTTP ' + code };
+    }
+
+    const blob = resp.getBlob();
+    const contentType = blob.getContentType() || (imageUrl.indexOf('.webp') !== -1 ? 'image/webp' : 'image/jpeg');
+    const bytes = blob.getBytes();
+    const dataUrl = 'data:' + contentType + ';base64,' + Utilities.base64Encode(bytes);
+
+    return {
+      ok: true,
+      success: true,
+      dataUrl: dataUrl,
+      contentType: contentType,
+      size: bytes.length
+    };
+  } catch (err) {
+    return { ok: false, error: err.toString() };
+  }
+}
+
+function scrapeAsuraScansTitleUrl_(url) {
+  try {
+    const cleanUrl = String(url || '').trim();
+    if (!isAllowedAsuraScansUrl_(cleanUrl)) {
+      return { success: false, error: 'URL must be on asurascans.com' };
+    }
+    const slug = extractAsuraScansSlugFromUrl_(cleanUrl);
+    const seriesUrl = slug ? ('https://asurascans.com/comics/' + slug) : cleanUrl;
+
+    const fetchRes = fetchAsuraScansHtmlWithAllowlist_(seriesUrl);
+    if (!fetchRes.ok) {
+      return { success: false, error: fetchRes.error };
+    }
+    const resp = fetchRes.response;
+    const code = fetchRes.code;
+    if (code !== 200) {
+      return { success: false, error: 'HTTP Code: ' + code };
+    }
+
+    const html = resp.getContentText('UTF-8') || resp.getContentText();
+    const parsed = parseAsuraScansSeriesHtml_(html, seriesUrl);
+    const latestFree = parsed.latestFreeChapter;
+    if (!latestFree) {
+      return {
+        success: false,
+        error: parsed.totalChapters > 0
+          ? 'No free chapters found on Asura Scans'
+          : 'No chapters found on Asura Scans'
+      };
+    }
+
+    const latestNum = parseFloat(latestFree.number) || 0;
+    return {
+      success: true,
+      rawText: 'Chapter ' + latestNum,
+      chapterCount: latestNum,
+      url: seriesUrl,
+      latestChapterUrl: latestFree.url,
+      timestamp: new Date().toISOString()
+    };
+  } catch (err) {
+    return { success: false, error: err.toString() };
   }
 }
 
