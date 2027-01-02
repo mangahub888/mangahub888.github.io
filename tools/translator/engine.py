@@ -9,12 +9,13 @@ import re
 import shutil
 import subprocess
 import time
-from collections import Counter
+from collections import Counter, deque
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
 from .context_store import RollingContext, extract_recent_tail
+from .en_ocr_cleaner import clean_en_ocr_text, extract_latin_glossary_terms
 from .gdocs_client import GlossaryData, GlossaryEntry
 from .glossary_reconciler import TermConflict, _any_variant_in_text, split_variants
 from .rules import (
@@ -41,6 +42,7 @@ _THAI_RE = re.compile(r"[\u0e00-\u0e7f]")
 _PART2_HEADER_RE = re.compile(r"(?m)^\s*(?:#+\s*)?ส่วนที่\s*2[^\n]*$")
 _PART3_HEADER_RE = re.compile(r"(?m)^\s*(?:#+\s*)?ส่วนที่\s*3[^\n]*$")
 _PART1_HEADER_RE = re.compile(r"\A\s*(?:#+\s*)?ส่วนที่\s*1[^\n]*\n?")
+_PART1_HEADER_LINE_RE = re.compile(r"(?m)^\s*(?:#+\s*)?ส่วนที่\s*1[^\n]*$")
 _DEFAULT_PART2_HEADER = "| จีน | ไทยที่เสนอ | ประเภท | ตอน-บอลลูนที่เจอ | ความมั่นใจ | ตัวเลือกอื่น |"
 _DEFAULT_PART2_SEP = "| --- | --- | --- | --- | --- | --- |"
 
@@ -262,6 +264,86 @@ def _strip_balloon_prefix(line: str) -> str:
     return _BALLOON_ID_RE.sub(r"\2", line, count=1).strip()
 
 
+def _extract_source_balloon_line(bid: str, block_text: str) -> str:
+    """Extract a single normalized `[#id] <source>` line from a parsed source balloon block."""
+    body_parts: list[str] = []
+    started = False
+    for raw_line in block_text.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        m = _BALLOON_ID_RE.match(line)
+        if m:
+            started = True
+            body = m.group(2).strip()
+            if body:
+                body_parts.append(body)
+        elif started:
+            body_parts.append(line)
+    joined = " ".join(body_parts).strip()
+    return f"{bid} {joined}" if joined else bid
+
+
+def _repair_single_line_output(
+    raw_output: str,
+    batch_balloons: list[tuple[str, str]],
+) -> str:
+    """Prepend `[#id] <source>` to single-line `[#id] <thai>` blocks in Part 1 while keeping 2-line blocks untouched."""
+    if not raw_output or not raw_output.strip() or not batch_balloons:
+        return raw_output
+
+    source_queues: dict[str, deque[str]] = {}
+    for bid, block_text in batch_balloons:
+        source_queues.setdefault(bid, deque()).append(
+            _extract_source_balloon_line(bid, block_text)
+        )
+
+    m2 = _PART2_HEADER_RE.search(raw_output)
+    m3 = _PART3_HEADER_RE.search(raw_output)
+    marker_positions = [m.start() for m in (m2, m3) if m is not None]
+    split_pos = min(marker_positions) if marker_positions else len(raw_output)
+
+    head = raw_output[:split_pos]
+    tail = raw_output[split_pos:]
+
+    header_match = _PART1_HEADER_LINE_RE.search(head)
+    part1_header = header_match.group(0).strip() if header_match else ""
+    part1_body = head[header_match.end() :] if header_match else head
+
+    groups = _group_output_balloons(part1_body)
+    if not groups:
+        return raw_output
+
+    repaired_blocks: list[str] = []
+    changed = False
+    for bid, lines in groups:
+        id_line_count = sum(1 for ln in lines if _BALLOON_ID_RE.match(ln))
+        q = source_queues.get(bid)
+        src_line = q.popleft() if q else None
+        if (
+            id_line_count == 1
+            and src_line is not None
+            and _strip_balloon_prefix(lines[0]) != _strip_balloon_prefix(src_line)
+        ):
+            repaired_blocks.append(f"{src_line}\n" + "\n".join(lines))
+            changed = True
+        else:
+            repaired_blocks.append("\n".join(lines))
+
+    if not changed:
+        return raw_output
+
+    repaired_part1 = "\n\n".join(repaired_blocks)
+    if part1_header:
+        repaired_head = f"{part1_header}\n{repaired_part1}"
+    else:
+        repaired_head = repaired_part1
+
+    if tail.strip():
+        return f"{repaired_head}\n\n{tail.lstrip()}"
+    return repaired_head
+
+
 def _split_balloon_source_thai(lines: list[str]) -> tuple[str, str]:
     """Split a balloon's grouped lines into (source_text, thai_text), handling multi-line source and continuation lines."""
     if len(lines) == 1:
@@ -305,7 +387,7 @@ def validate_batch_translation(
         src_text, thai_text = _split_balloon_source_thai(lines)
         scoped_cjk_exemptions: list[str] = []
 
-        if src_text and locked_parsed:
+        if src_text and locked_parsed and not thai_text.startswith("ดึงคำไม่สำเร็จ"):
             for entry, src_vars, thai_vars in locked_parsed:
                 if _any_variant_in_text(src_vars, src_text):
                     if not _any_variant_in_text(thai_vars, thai_text):
@@ -723,12 +805,15 @@ class GeminiTranslatorEngine:
         temperature: float,
         max_retries: int,
         label: str = "",
+        batch_balloons: list[tuple[str, str]] | None = None,
     ) -> tuple[str, BatchQAResult]:
         output = self._generate(
             contents=prompt,
             system_instruction=system_instruction,
             temperature=temperature,
         )
+        if batch_balloons:
+            output = _repair_single_line_output(output, batch_balloons)
         if not expected_ids:
             return output, BatchQAResult([], [], [])
 
@@ -741,7 +826,7 @@ class GeminiTranslatorEngine:
                 f"\n\n=== ข้อควรระวัง (ลองใหม่ครั้งที่ {retries}) ===\n"
                 f"ผลแปลรอบก่อนหน้าตกบอลลูนต่อไปนี้: {', '.join(qa.missing_ids)}\n"
                 "กรุณาแปลให้ครบทุกบอลลูนในชุดนี้ ห้ามข้ามหรือรวมบอลลูน "
-                "และใส่เลข [#n] นำหน้าทั้งบรรทัดต้นฉบับและบรรทัดคำแปลทุกคู่"
+                "และใส่เลข [#n] นำหน้าบรรทัดคำแปลทุกบอลลูน (1 บรรทัดต่อบอลลูน: [#n] คำแปล)"
             )
             logger.warning(
                 "QA missing IDs%s (%s); retrying %d/%d",
@@ -755,6 +840,8 @@ class GeminiTranslatorEngine:
                 system_instruction=system_instruction,
                 temperature=temperature,
             )
+            if batch_balloons:
+                output = _repair_single_line_output(output, batch_balloons)
             qa = validate_batch_translation(expected_ids, output, locked_glossary)
             cand_has_p1 = bool(_split_output_parts(output)[0].strip())
             best_has_p1 = bool(_split_output_parts(best_output)[0].strip())
@@ -783,6 +870,7 @@ class GeminiTranslatorEngine:
         passes: int = 1,
         translate_temperature: float = DEFAULT_TRANSLATE_TEMPERATURE,
         polish_temperature: float = DEFAULT_POLISH_TEMPERATURE,
+        clean_en_ocr: bool = True,
     ) -> str:
         """Case ข: Translate a chapter with locked Glossary, Reference style, adaptive batching, QA gate, and optional Pass 2 polish."""
         recent_ref_tabs = (
@@ -808,6 +896,22 @@ class GeminiTranslatorEngine:
                 f"wuxia={stats['wuxia']}, modern={stats['modern']})"
             )
         system_instruction = build_translation_system_instruction(resolved_mode)
+
+        if clean_en_ocr:
+            extra_terms: list[str] = [e.source for e in glossary.locked if e.source]
+            if glossary_md and glossary_md.strip():
+                extra_terms.extend(extract_latin_glossary_terms(glossary_md))
+            cleaned_source, ocr_stats = clean_en_ocr_text(
+                source_text, glossary_terms=extra_terms
+            )
+            if ocr_stats.get("applied"):
+                logger.info(
+                    "🧹 EN OCR pre-cleaner applied (watermarks=%d, noise=%d, tokens_fixed=%d)",
+                    ocr_stats.get("filtered_watermarks", 0),
+                    ocr_stats.get("filtered_noise", 0),
+                    ocr_stats.get("tokens_fixed", 0),
+                )
+                source_text = cleaned_source
 
         preamble, balloons = _parse_source_with_markers(source_text)
         use_batching = batch_size > 0 and len(balloons) > batch_size
@@ -869,6 +973,7 @@ class GeminiTranslatorEngine:
                     temperature=translate_temperature,
                     max_retries=batch_max_retries,
                     label=label,
+                    batch_balloons=batch,
                 )
                 batch_outputs.append(out)
                 new_tail = extract_recent_tail(out, max_bubbles=tail_size)
@@ -926,6 +1031,7 @@ class GeminiTranslatorEngine:
                 locked_glossary=glossary.locked,
                 temperature=translate_temperature,
                 max_retries=batch_max_retries,
+                batch_balloons=balloons,
             )
             if qa.has_issues:
                 all_warnings.extend(qa.format_warnings())
@@ -962,6 +1068,11 @@ class GeminiTranslatorEngine:
             for bid, lines in pass1_groups
             if sum(1 for ln in lines if _BALLOON_ID_RE.match(ln)) >= 2
         )
+        pass1_source_balloons: list[tuple[str, str]] = []
+        for bid, lines in pass1_groups:
+            src_text, _ = _split_balloon_source_thai(lines)
+            if src_text:
+                pass1_source_balloons.append((bid, f"{bid} {src_text}"))
 
         locked_lines = [
             f"- {e.source} => {e.thai} ({e.category})"
@@ -971,7 +1082,7 @@ class GeminiTranslatorEngine:
             "=== ภารกิจ Pass 2: ขัดเกลาสำนวนทั้งตอน ===",
             "โปรดขัดเกลาบทแปลส่วนที่ 1 ด้านล่างให้ลื่นไหลเป็นธรรมชาติ เชื่อมรอยต่อระหว่างช่วงให้เนียน "
             "ตรวจสรรพนามและระดับความสุภาพให้สม่ำเสมอ และกระชับพอดีกับบอลลูนมังงะ "
-            "ห้ามตัด รวม หรือสลับลำดับเลขบอลลูน [#n] และต้องคงบรรทัดต้นฉบับคู่กับบรรทัดคำแปลทุกคู่",
+            "ห้ามตัด รวม หรือสลับลำดับเลขบอลลูน [#n] และส่งเฉพาะบรรทัดคำแปล 1 บรรทัดต่อบอลลูนในรูปแบบ [#n] คำแปล",
             "=== Glossary (สถานะ: ล็อกแล้ว — ห้ามเปลี่ยนคำเหล่านี้) ===\n"
             + ("\n".join(locked_lines) if locked_lines else "(ไม่มีรายการ)"),
         ]
@@ -989,6 +1100,8 @@ class GeminiTranslatorEngine:
             system_instruction=system_instruction,
             temperature=polish_temperature,
         )
+        if pass1_source_balloons:
+            polished_raw = _repair_single_line_output(polished_raw, pass1_source_balloons)
         polished_part1, _, _ = _split_output_parts(polished_raw)
         if not polished_part1.strip():
             logger.warning("Pass 2 polish returned empty output; falling back to Pass 1 output")
